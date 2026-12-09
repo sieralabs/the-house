@@ -56,6 +56,7 @@ export async function fetchCoinGeckoSimplePrice(
   const response = await fetch(url, {
     headers: { "x-cg-pro-api-key": config.apiKey },
     cache: "no-store",
+    redirect: "error",
     signal: AbortSignal.timeout(config.timeoutMs),
   });
 
