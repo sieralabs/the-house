@@ -1,68 +1,13 @@
 import type { CoinGeckoSimplePriceResponse } from "@/lib/contracts";
-
+import { parseCoinGeckoSimplePriceResponse } from "@/lib/contracts";
+import { HARD_CALL_BUDGET, MAX_CONCURRENCY, MAX_REQUESTS_PER_PAGE, callBudget } from "@/lib/pipeline";
 const DEFAULT_BASE_URL = "https://pro-api.coingecko.com/api/v3";
 const DEFAULT_TIMEOUT_MS = 10_000;
-
-export interface CoinGeckoConfig {
-  apiKey: string;
-  baseUrl: string;
-  timeoutMs: number;
-}
-
-export function getCoinGeckoConfig(
-  env: NodeJS.ProcessEnv = process.env,
-): CoinGeckoConfig {
-  const apiKey = env.COINGECKO_API_KEY?.trim();
-  if (!apiKey) {
-    throw new Error("COINGECKO_API_KEY is required for live CoinGecko access.");
-  }
-
-  const timeoutValue = Number(env.COINGECKO_TIMEOUT_MS);
-  const timeoutMs = Number.isFinite(timeoutValue) && timeoutValue > 0
-    ? timeoutValue
-    : DEFAULT_TIMEOUT_MS;
-
-  return {
-    apiKey,
-    baseUrl: env.COINGECKO_BASE_URL?.trim() || DEFAULT_BASE_URL,
-    timeoutMs,
-  };
-}
-
-/**
- * Live access is opt-in: callers must invoke this function explicitly.
- * Pages and builds use the checked-in snapshot and never call this client.
- */
-export async function fetchCoinGeckoSimplePrice(
-  coinIds: string[],
-  config: CoinGeckoConfig = getCoinGeckoConfig(),
-): Promise<CoinGeckoSimplePriceResponse> {
-  if (coinIds.length === 0) {
-    return {};
-  }
-
-  const baseUrl = config.baseUrl.endsWith("/")
-    ? config.baseUrl
-    : `${config.baseUrl}/`;
-  const url = new URL("simple/price", baseUrl);
-  if (url.protocol !== "https:") {
-    throw new Error("CoinGecko base URL must use HTTPS.");
-  }
-  url.searchParams.set("ids", coinIds.join(","));
-  url.searchParams.set("vs_currencies", "usd");
-  url.searchParams.set("include_24hr_change", "true");
-  url.searchParams.set("include_market_cap", "true");
-
-  const response = await fetch(url, {
-    headers: { "x-cg-pro-api-key": config.apiKey },
-    cache: "no-store",
-    redirect: "error",
-    signal: AbortSignal.timeout(config.timeoutMs),
-  });
-
-  if (!response.ok) {
-    throw new Error(`CoinGecko request failed with status ${response.status}.`);
-  }
-
-  return (await response.json()) as CoinGeckoSimplePriceResponse;
-}
+const ALLOWED_PATHS = new Set(["/api/v3/simple/price", "/api/v3/coins/markets"]);
+export interface CoinGeckoConfig { apiKey: string; baseUrl: string; timeoutMs: number; maxConcurrency: number; maxPages: number; }
+export function getCoinGeckoConfig(env: NodeJS.ProcessEnv = process.env): CoinGeckoConfig { const apiKey = env.COINGECKO_API_KEY?.trim(); if (!apiKey) throw new Error("COINGECKO_API_KEY is required for live CoinGecko access."); if (env.NEXT_PUBLIC_COINGECKO_API_KEY) throw new Error("Public CoinGecko API keys are not supported."); const timeout = Number(env.COINGECKO_TIMEOUT_MS); const maxPages = Number(env.COINGECKO_MAX_PAGES); return { apiKey, baseUrl: env.COINGECKO_BASE_URL?.trim() || DEFAULT_BASE_URL, timeoutMs: Number.isFinite(timeout) && timeout > 0 ? Math.min(timeout, 30_000) : DEFAULT_TIMEOUT_MS, maxConcurrency: MAX_CONCURRENCY, maxPages: Number.isInteger(maxPages) && maxPages > 0 ? Math.min(maxPages, 20) : 1 }; }
+function safeUrl(path: string, baseUrl: string): URL { const base = new URL(baseUrl); if (base.protocol !== "https:") throw new Error("CoinGecko base URL must use HTTPS."); const url = new URL(path, base); if (url.origin !== base.origin || !ALLOWED_PATHS.has(url.pathname)) throw new Error("CoinGecko path is not allowlisted."); return url; }
+async function request(path: string, params: Record<string, string>, config: CoinGeckoConfig): Promise<unknown> { const url = safeUrl(path, config.baseUrl); for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value); try { const response = await fetch(url, { headers: { "x-cg-pro-api-key": config.apiKey }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(config.timeoutMs) }); if (!response.ok) throw new Error(`status ${response.status}`); return await response.json(); } catch { throw new Error("CoinGecko request failed; credentials and response details were redacted."); } }
+export async function fetchCoinGeckoSimplePrice(coinIds: string[], config: CoinGeckoConfig = getCoinGeckoConfig()): Promise<CoinGeckoSimplePriceResponse> { if (coinIds.length === 0) return {}; if (coinIds.length > MAX_REQUESTS_PER_PAGE) throw new Error(`CoinGecko request exceeds page limit ${MAX_REQUESTS_PER_PAGE}.`); callBudget(1, 1); return parseCoinGeckoSimplePriceResponse(await request("/api/v3/simple/price", { ids: coinIds.join(","), vs_currencies: "usd", include_24hr_change: "true", include_market_cap: "true" }, config)); }
+export async function fetchCoinGeckoMarkets(page: number, config: CoinGeckoConfig = getCoinGeckoConfig()): Promise<unknown[]> { if (!Number.isInteger(page) || page < 1 || page > config.maxPages) throw new Error("CoinGecko page is outside the configured bound."); callBudget(config.maxPages, 1); const response = await request("/api/v3/coins/markets", { vs_currency: "usd", page: String(page), per_page: String(MAX_REQUESTS_PER_PAGE), order: "market_cap_desc" }, config); if (!Array.isArray(response)) throw new Error("CoinGecko response shape was invalid."); return response; }
+export { HARD_CALL_BUDGET };
