@@ -130,7 +130,7 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
   const seenPoolIds = new Set<string>();
   let pagesFetched = 0;
   for (let page = 1; page <= pageLimit; page += 1) {
-    const pools = await fetchSolanaPoolMegafilter({ networks: [SOLANA], page, sort: "h24_volume_usd_desc" }, config);
+    const pools = await fetchSolanaPoolMegafilter({ networks: [SOLANA], page, sort: "h24_volume_usd_desc", include: "base_token" }, config);
     pagesFetched += 1;
     includedRows.push(...(pools.included ?? []));
     for (const pool of Array.isArray(pools.data) ? pools.data : []) {
@@ -160,7 +160,13 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
     if (!candidate) { gaps.push(`${token.id}: token metadata missing`); continue; }
     let tokenRows = 0;
     for (let page = 1; page <= pageLimit; page += 1) {
-      const response = await fetchTokenTopTraders(SOLANA, candidate.address, config, page);
+      let response;
+      try {
+        response = await fetchTokenTopTraders(SOLANA, candidate.address, config, page);
+      } catch (error) {
+        gaps.push(`${token.id}: top-trader fetch failed (${error instanceof Error ? error.message : "unknown"})`);
+        break;
+      }
       const mapped = topTraderRows(response).map((row) => topTraderToRecord(row, token, new Date().toISOString())).filter((row): row is WalletTokenRecord => row !== null);
       records.push(...mapped); tokenRows += mapped.length;
       if (!Array.isArray(response.data) || response.data.length === 0 || response.links?.next === undefined && response.data.length < MAX_TOP_TRADERS_PAGE) break;
