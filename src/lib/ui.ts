@@ -9,6 +9,7 @@ export interface WalletVerdictSnapshot {
   winRatePercent: number | null;
   tokenCount: number | null;
   verdict: string | null;
+  reason: string | null;
   source: "fixture" | "snapshot";
 }
 
@@ -19,6 +20,7 @@ export const walletVerdictFixture: WalletVerdictSnapshot = {
   winRatePercent: null,
   tokenCount: null,
   verdict: null,
+  reason: null,
   source: "fixture",
 };
 
@@ -40,6 +42,7 @@ export function walletVerdictFromSnapshot(
     winRatePercent: wallet.winRatePercent,
     tokenCount: wallet.tokenCount,
     verdict: null,
+    reason: null,
     source: source === "fixture" ? "fixture" : "snapshot",
   };
 }

@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { snapshot } from "@/data/snapshot";
+import { concentrationDistribution, labelCoverage, overlapEdges, tokenByParam, topTraderProfitShare } from "@/lib/analytics";
+import type { HouseSnapshot } from "@/lib/contracts";
+
+describe("dashboard analytics", () => {
+  it("returns an explicit insufficient-data state for a one-wallet fixture", () => {
+    expect(topTraderProfitShare(snapshot).value).toBeNull();
+    expect(topTraderProfitShare(snapshot).label).toBe("Insufficient data");
+  });
+
+  it("calculates top-trader share from positive realized profit only", () => {
+    const data = { ...snapshot, wallets: [
+      { ...snapshot.wallets[0], realizedPnlUsd: 300 },
+      { ...snapshot.wallets[0], address: "2", rank: 2, realizedPnlUsd: 100 },
+      { ...snapshot.wallets[0], address: "3", rank: 3, realizedPnlUsd: -50 },
+    ] };
+    expect(topTraderProfitShare(data).value).toBeCloseTo(0.75);
+  });
+
+  it("derives overlap and concentration without mutating the snapshot", () => {
+    const data: HouseSnapshot = { ...snapshot, walletEvidence: [
+      snapshot.walletEvidence[0],
+      { ...snapshot.walletEvidence[0], address: "2", observations: [snapshot.walletEvidence[0].observations[0]] },
+    ] };
+    expect(overlapEdges(data)).toEqual([{ left: snapshot.walletEvidence[0].address, right: "2", overlap: 1 }]);
+    expect(concentrationDistribution(data)[0]?.count).toBe(2);
+  });
+
+  it("supports labelled/unlabelled fallback and token route params", () => {
+    const data: HouseSnapshot = { ...snapshot, tokens: [{ ...snapshot.tokens[0], mint: "mint-alpha", labelled: false }, { ...snapshot.tokens[0], id: "two", symbol: "TWO", labelled: true }] };
+    expect(labelCoverage(data)).toEqual({ labelled: 1, unlabelled: 1, total: 2 });
+    expect(tokenByParam(data, "mint-alpha")?.id).toBe(snapshot.tokens[0].id);
+    expect(tokenByParam(data, "TWO")?.id).toBe("two");
+  });
+});

@@ -61,7 +61,7 @@ For systemd, use:
 ```bash
 sudo systemctl enable --now the-house.service
 sudo systemctl is-active --quiet the-house.service
-curl --fail http://127.0.0.1:3000/api/health
+curl --fail http://127.0.0.1:3011/api/health
 sudo journalctl -u the-house.service -n 100 --no-pager
 ```
 
@@ -93,7 +93,7 @@ To verify a systemd rollback:
 ```bash
 sudo ln -sfn /opt/the-house/releases/PREVIOUS_COMMIT /opt/the-house/current
 sudo systemctl restart the-house.service
-curl --fail http://127.0.0.1:3000/api/health
+curl --fail http://127.0.0.1:3011/api/health
 ```
 
 A rollback is successful when the service is active and the endpoint returns `status: "ok"`. Snapshot contents are not rolled back by these commands because the live snapshot pipeline is not wired into this branch.

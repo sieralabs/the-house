@@ -3,17 +3,12 @@ set -Eeuo pipefail
 umask 022
 
 # Operator-run only. CI must not invoke this script or receive API credentials.
-# Set SNAPSHOT_JOB_COMMAND to the real pipeline command when that pipeline exists.
+# SNAPSHOT_JOB_COMMAND may override the real pipeline command for controlled operations/tests.
 # The command must write a complete temporary snapshot; this wrapper validates and atomically publishes latest.json.
 
 snapshot_dir="${SNAPSHOT_DIR:-/var/lib/the-house/snapshots}"
 lock_path="${SNAPSHOT_LOCK_PATH:-/run/lock/the-house-snapshot.lock}"
-job_command="${SNAPSHOT_JOB_COMMAND:-}"
-
-if [[ -z "$job_command" ]]; then
-  echo "SNAPSHOT_JOB_COMMAND is not configured; refusing to invent data or call a live API." >&2
-  exit 2
-fi
+job_command="${SNAPSHOT_JOB_COMMAND:-node --no-warnings --experimental-strip-types ${SNAPSHOT_APP_DIR:-/opt/the-house/current}/scripts/run-snapshot.mts}"
 
 mkdir -p "$snapshot_dir" "$(dirname "$lock_path")"
 exec 9>"$lock_path"
@@ -60,8 +55,9 @@ def require_field(row, field, label):
 
 wallets = snapshot.get("wallets")
 tokens = snapshot.get("tokens")
-if not isinstance(wallets, list) or not isinstance(tokens, list):
-    raise SystemExit("snapshot.wallets and snapshot.tokens must be arrays")
+evidence = snapshot.get("walletEvidence")
+if not isinstance(wallets, list) or not isinstance(tokens, list) or not isinstance(evidence, list):
+    raise SystemExit("snapshot.wallets, snapshot.tokens, and snapshot.walletEvidence must be arrays")
 for index, row in enumerate(wallets):
     if not isinstance(row, dict) or not isinstance(row.get("address"), str) or not row["address"]:
         raise SystemExit(f"snapshot.wallets[{index}].address is invalid")

@@ -8,6 +8,7 @@ Type=oneshot
 User=the-house-refresh
 Group=the-house-data
 EnvironmentFile=-/etc/the-house/the-house.env
+WorkingDirectory=/opt/the-house/current
 ExecStart=/usr/local/lib/the-house/snapshot-job.sh
 NoNewPrivileges=true
 PrivateTmp=true
