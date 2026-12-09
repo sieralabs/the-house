@@ -22,7 +22,7 @@ let liveTokens = false;
 let coverage: SnapshotCoverage | undefined;
 let walletEnrichment: Map<string, { pnlUsd: number | null; tradesAvailable: boolean }> | undefined;
 if (!hasOfflineOverride && process.env.COINGECKO_API_KEY?.trim()) {
-  const live = await buildLiveSolanaSnapshot({ smallUniverse, universeLimit: Number(process.env.LIVE_UNIVERSE_LIMIT) || undefined, maxPages: Number(process.env.COINGECKO_MAX_PAGES) || undefined, enrichWallets: /^(1|true|yes)$/i.test(process.env.ENRICH_WALLETS ?? "1") }, getCoinGeckoConfig());
+  const live = await buildLiveSolanaSnapshot({ smallUniverse, universeLimit: Number(process.env.LIVE_UNIVERSE_LIMIT) || undefined, maxPages: Number(process.env.COINGECKO_MAX_PAGES) || undefined, enrichWallets: /^(1|true|yes)$/i.test(process.env.ENRICH_WALLETS ?? "1"), enrichTokens: /^(1|true|yes)$/i.test(process.env.ENRICH_TOKENS ?? "1") }, getCoinGeckoConfig());
   records = live.records;
   tokens = live.tokens;
   coverage = live.coverage;

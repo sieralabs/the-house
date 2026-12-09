@@ -4,6 +4,9 @@ import {
   createCoinGeckoRefreshBudget,
   fetchSolanaPoolMegafilter,
   fetchTokenTopTraders,
+  fetchHoldersChart,
+  fetchTopHolders,
+  fetchTokenOhlcv,
   fetchWalletPnl,
   fetchWalletTrades,
   type CoinGeckoConfig,
@@ -21,6 +24,7 @@ export interface LiveSnapshotInput {
   universeLimit?: number;
   maxPages?: number;
   enrichWallets?: boolean;
+  enrichTokens?: boolean;
 }
 export interface LiveSnapshotCoverage {
   targetUniverse: number;
@@ -104,6 +108,15 @@ function responseNumber(value: unknown, keys: string[]): number | null {
   return null;
 }
 
+function responseRows(value: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): CoinGeckoJsonApiResource[] { return Array.isArray(value.data) ? value.data : [value.data]; }
+function parseOhlcv(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["ohlcv"]> {
+  const points: NonNullable<TokenSnapshot["ohlcv"]> = [];
+  for (const row of responseRows(response)) { const attrs = row.attributes as Record<string, unknown>; const raw = attrs.ohlcv_list; if (Array.isArray(raw)) for (const item of raw) if (Array.isArray(item) && item.length >= 6) { const values = item.map(finiteNumber); if (values.every((v): v is number => v !== null)) points.push({ time: new Date(values[0] * 1000).toISOString(), open: values[1], high: values[2], low: values[3], close: values[4], volume: values[5] }); } const time = nonEmptyString(attrs.time) ?? nonEmptyString(attrs.timestamp); const values = ["open", "high", "low", "close", "volume"].map((key) => finiteNumber(attrs[key])); if (time && values.every((v): v is number => v !== null)) points.push({ time, open: values[0], high: values[1], low: values[2], close: values[3], volume: values[4] }); }
+  return points.slice(0, 100);
+}
+function parseHolders(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["holders"]> { return responseRows(response).flatMap((row) => { const attrs = row.attributes as Record<string, unknown>; const time = nonEmptyString(attrs.time) ?? nonEmptyString(attrs.timestamp); const count = finiteNumber(attrs.count) ?? finiteNumber(attrs.holders); return time && count !== null ? [{ time, count }] : []; }).slice(0, 100); }
+function parseTopHolders(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["topHolders"]> { return responseRows(response).flatMap((row) => { const attrs = row.attributes as Record<string, unknown>; const address = nonEmptyString(attrs.address) ?? nonEmptyString(attrs.wallet_address); const sharePercent = finiteNumber(attrs.share_percentage) ?? finiteNumber(attrs.percentage); return address ? [{ address, sharePercent }] : []; }).slice(0, 100); }
+
 export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: CoinGeckoConfig): Promise<LiveSnapshotData> {
   const requestedLimit = input.universeLimit ?? DEFAULT_UNIVERSE_LIMIT;
   if (!Number.isInteger(requestedLimit) || requestedLimit < 1) throw new Error("Live universe limit must be a positive integer.");
@@ -134,6 +147,13 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
   const universe = buildUniverse(uniqueCandidates, { smallUniverse: input.smallUniverse, smallUniverseLimit: limit, limit });
   const tokenById = new Map(uniqueCandidates.map((token) => [token.id, token]));
   const tokens: TokenSnapshot[] = universe.map(({ id }) => tokenById.get(id)).filter((token): token is NonNullable<typeof token> => token !== null).map((token) => ({ id: token.id, symbol: token.symbol, name: token.name, mint: token.mint, priceUsd: token.priceUsd, priceChange24hPercent: token.priceChange24hPercent, marketCapUsd: token.marketCapUsd }));
+  if (input.enrichTokens) for (const token of tokens.slice(0, 10)) {
+    const address = token.mint;
+    if (!address) continue;
+    try { token.ohlcv = parseOhlcv(await fetchTokenOhlcv(SOLANA, address, "day", config)); } catch { gaps.push(`${token.id}: OHLCV endpoint unavailable`); }
+    try { token.holders = parseHolders(await fetchHoldersChart(SOLANA, address, config)); } catch { gaps.push(`${token.id}: holders chart endpoint unavailable`); }
+    try { token.topHolders = parseTopHolders(await fetchTopHolders(SOLANA, address, config)); } catch { gaps.push(`${token.id}: top holders endpoint unavailable`); }
+  }
   const records: WalletTokenRecord[] = [];
   for (const token of universe) {
     const candidate = tokenById.get(token.id);
