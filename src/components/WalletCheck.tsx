@@ -16,16 +16,20 @@ function formatUsd(value: number | null) {
 
 export function WalletCheck() {
   const [address, setAddress] = useState("");
+  const [checkedAddress, setCheckedAddress] = useState("");
   const [result, setResult] = useState<WalletCheckResponse | null>(null);
   const [error, setError] = useState("");
+  const [shareError, setShareError] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
 
   async function checkWallet(nextAddress = address) {
     setError("");
+    setShareError("");
     setResult(null);
     setCopied(false);
-    if (!isValidSolanaAddress(nextAddress)) {
+    const candidate = nextAddress.trim();
+    if (!isValidSolanaAddress(candidate)) {
       setError("Enter a canonical Solana address (base58, 32 bytes). No transaction is signed.");
       return;
     }
@@ -35,14 +39,15 @@ export function WalletCheck() {
       const response = await fetch("/api/wallet/check", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ address: nextAddress }),
+        body: JSON.stringify({ address: candidate }),
       });
       const payload = await response.json() as WalletCheckResponse | { error?: string };
       if (!response.ok || !("ok" in payload)) {
         setError("error" in payload ? payload.error ?? "Wallet check failed." : "Wallet check failed.");
         return;
       }
-      setAddress(nextAddress);
+      setAddress(candidate);
+      setCheckedAddress(candidate);
       setResult(payload);
     } catch {
       setError("The wallet evidence route is unavailable. Try again.");
@@ -54,11 +59,18 @@ export function WalletCheck() {
   async function shareResult() {
     if (!result) return;
     const verdict = result.verdict === "qualified-exit-liquidity" ? "qualified as exit liquidity" : result.verdict.replaceAll("-", " ");
-    const text = `The House: ${address.slice(0, 4)}…${address.slice(-4)} ${verdict}. Snapshot ${result.snapshot.analysisWindow}.`;
-    if (navigator.share) await navigator.share({ title: "The House wallet result", text });
-    else {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
+    const text = `The House: ${checkedAddress.slice(0, 4)}…${checkedAddress.slice(-4)} ${verdict}. Snapshot ${result.snapshot.analysisWindow}.`;
+    setShareError("");
+    try {
+      if (navigator.share) await navigator.share({ title: "The House wallet result", text });
+      else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        setCopied(true);
+      } else {
+        setShareError("Sharing is unavailable in this browser. Copy the result text manually.");
+      }
+    } catch {
+      setShareError("Sharing was canceled or blocked. Copy the result text manually.");
     }
   }
 
@@ -84,6 +96,7 @@ export function WalletCheck() {
         <p>{result.reason}</p>
         {result.evidence && <div className="evidence-list">{result.evidence.observations.map((observation) => <div className="evidence-row" key={observation.tokenId}><strong>{observation.tokenSymbol}</strong><span>Your PnL {formatUsd(observation.userPnlUsd)}</span><span>Repeat winner {formatUsd(observation.repeatWinnerPnlUsd)}</span></div>)}</div>}
         <div className="result-meta"><span>{result.snapshot.analysisWindow}</span><span>{result.evidence?.pnlMethod ?? "Evidence is not present in this snapshot."}</span></div>
+        {shareError && <p className="form-error" role="alert">{shareError}</p>}
         <button className="share-button" type="button" onClick={() => void shareResult()}>{copied ? "Copied result" : "Share result card"}</button>
       </div>}
     </section>
