@@ -1,0 +1,63 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  CoinGeckoRefreshBudget,
+  createCoinGeckoRefreshBudget,
+  fetchSolanaPoolMegafilter,
+  fetchTokenOhlcv,
+  fetchTokenTopTraders,
+  getCoinGeckoConfig,
+} from "@/lib/server/coingecko";
+
+const config = (budget = createCoinGeckoRefreshBudget()) => ({ apiKey: "test-key", baseUrl: "https://example.test/api/v3", timeoutMs: 100, maxConcurrency: 8, maxPages: 2, budget });
+const response = (data: unknown = [{ id: "1", type: "pool", attributes: {} }], status = 200, headers?: Headers) => new Response(JSON.stringify({ data }), { status, headers: headers ?? { "content-type": "application/json" } });
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("CoinGecko Onchain client", () => {
+  it("constructs typed top-trader requests with server-only auth", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(response());
+    await fetchTokenTopTraders("solana", "So11111111111111111111111111111111111111112", config());
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe("https://example.test/api/v3/onchain/networks/solana/tokens/So11111111111111111111111111111111111111112/top_traders");
+    expect((init as RequestInit).headers).toEqual({ "x-cg-pro-api-key": "test-key" });
+  });
+
+  it("constructs megafilter parameters and falls back to network pools", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(response({}, 404))
+      .mockResolvedValueOnce(response({}, 404))
+      .mockResolvedValueOnce(response());
+    const result = await fetchSolanaPoolMegafilter({ networks: ["solana", "solana-beta"], page: 2, minLiquidity: 1000, minVolume24h: 2000 }, config());
+    expect(result.data).toHaveLength(1);
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/pools/megafilter?networks=solana%2Csolana-beta&page=2");
+    expect(String(fetchMock.mock.calls[0][0])).toContain("reserve_usd_min=1000");
+    expect(String(fetchMock.mock.calls[1][0])).toContain("/networks/solana/pools");
+    expect(String(fetchMock.mock.calls[2][0])).toContain("/networks/solana-beta/pools");
+  });
+
+  it("counts retries against a refresh budget and stays below 5000", async () => {
+    const budget = new CoinGeckoRefreshBudget(3);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(response({}, 429));
+    await expect(fetchTokenOhlcv("solana", "token", "day", config(budget))).rejects.toThrow(/rate limit|budget/i);
+    expect(budget.used).toBe(3);
+    expect(budget.used).toBeLessThan(5000);
+  });
+
+  it("constructs holders chart requests without exposing credentials", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(response());
+    const { fetchHoldersChart } = await import("@/lib/server/coingecko");
+    await fetchHoldersChart("solana", "Token/Address", config());
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/holders_chart");
+    expect((fetchMock.mock.calls[0][1] as RequestInit).headers).toEqual({ "x-cg-pro-api-key": "test-key" });
+  });
+
+  it("rejects malformed on-chain response data", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(response([{ id: "1", type: "pool" }]));
+    await expect(fetchTokenTopTraders("solana", "token", config())).rejects.toThrow(/resource fields|invalid/i);
+  });
+
+  it("rejects a public API key and a budget at the hard limit", () => {
+    expect(() => getCoinGeckoConfig({ COINGECKO_API_KEY: "secret", NEXT_PUBLIC_COINGECKO_API_KEY: "bad" })).toThrow(/Public/);
+    expect(() => new CoinGeckoRefreshBudget(5000)).toThrow(/below/);
+  });
+});
