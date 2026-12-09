@@ -6,10 +6,9 @@
 
 > **The House finds repeat winners across Solana tokens and checks whether a wallet's recorded losses overlap with their realized gains.**
 
-<!-- Screenshot placeholder: replace with an owner-approved product screenshot. -->
-![The House dashboard screenshot placeholder](docs/assets/the-house-dashboard-placeholder.png)
+![The House dashboard](docs/assets/the-house-dashboard.png)
 
-<!-- Banner placeholder: replace with an owner-approved project banner. -->
+![The House banner](docs/assets/the-house-banner.svg)
 
 ## What it does
 
@@ -17,8 +16,7 @@ The House presents a read-only snapshot of wallets, token context, and wallet ev
 
 The app does not sign transactions, request private keys, infer missing PnL, or provide a buy or copy-trading signal. A result is only as complete as the snapshot that produced it.
 
-<!-- Owner-supplied demo video placeholder: add the approved demo URL here. -->
-**Demo video:** `[Owner-supplied demo video URL]`
+**Demo video:** The repository includes the runnable demo flow below. A hosted video URL is intentionally omitted until an approved recording exists.
 
 ## Local setup
 
@@ -69,6 +67,7 @@ Operator-run snapshot job (outside PR CI)
 The main routes are:
 
 - `/` renders the dashboard from the loaded snapshot.
+- `/weekly` renders the latest evidence report and coverage gaps without inventing week-over-week history.
 - `/wallet/[address]` renders a shareable read-only wallet card.
 - `GET /api/health` reports snapshot availability, source, and generation time.
 - `POST /api/wallet/check` accepts `{ "address": "..." }`, validates the address, and returns `qualified-exit-liquidity`, `not-qualified`, or `insufficient-data`.
@@ -116,6 +115,8 @@ CI runs dependency installation, lint, typecheck, tests, and build without API s
 5. Confirm that the result shows the fixture source and the declared analysis window.
 6. Try an unknown valid address to see `insufficient-data`; no fabricated verdict is produced.
 7. Use `curl --fail http://localhost:3000/api/health` for a local development health check.
+
+The dashboard also links to the weekly report, methodology, business model, token evidence, and read-only Phantom/Solflare connection flow.
 
 ## Limitations
 
