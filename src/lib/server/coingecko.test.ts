@@ -5,6 +5,8 @@ import {
   fetchSolanaPoolMegafilter,
   fetchTokenOhlcv,
   fetchTokenTopTraders,
+  fetchWalletPnl,
+  fetchWalletTrades,
   getCoinGeckoConfig,
 } from "@/lib/server/coingecko";
 
@@ -49,6 +51,15 @@ describe("CoinGecko Onchain client", () => {
     await fetchHoldersChart("solana", "So11111111111111111111111111111111111111112", config());
     expect(String(fetchMock.mock.calls[0][0])).toContain("/holders_chart");
     expect((fetchMock.mock.calls[0][1] as RequestInit).headers).toEqual({ "x-cg-pro-api-key": "test-key" });
+  });
+
+  it("uses the documented wallet PnL and trade paths", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => response());
+    const address = "11111111111111111111111111111111";
+    await fetchWalletPnl("solana", address, config());
+    await fetchWalletTrades("solana", address, config());
+    expect(String(fetchMock.mock.calls[0][0])).toContain(`/onchain/wallets/${address}/pnl?networks=solana`);
+    expect(String(fetchMock.mock.calls[1][0])).toContain(`/onchain/networks/solana/wallets/${address}/trades`);
   });
 
   it("rejects malformed on-chain response data", async () => {
