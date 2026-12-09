@@ -72,10 +72,11 @@ function poolToToken(resource: CoinGeckoJsonApiResource, included: CoinGeckoJson
   const relationshipData = relationship && typeof relationship === "object" && !Array.isArray(relationship) ? (relationship as Record<string, unknown>).data : null;
   const relatedId = relationshipData && typeof relationshipData === "object" && !Array.isArray(relationshipData) ? nonEmptyString((relationshipData as Record<string, unknown>).id) : null;
   const related = relatedId ? included.find((item) => item.id === relatedId) : undefined;
-  const address = related ? tokenAddress(related) ?? tokenAddress(resource) : tokenAddress(resource);
+  const address = relatedId ? (related ? tokenAddress(related) : null) : tokenAddress(resource);
   const id = (relatedId ?? nonEmptyString(resource.id))?.toLowerCase();
-  const symbol = nonEmptyString(attrs.symbol);
-  const name = nonEmptyString(attrs.name);
+  const relatedAttrs = related?.attributes ?? {};
+  const symbol = nonEmptyString(attrs.symbol) ?? nonEmptyString(relatedAttrs.symbol);
+  const name = relatedId ? nonEmptyString(relatedAttrs.name) : nonEmptyString(attrs.name);
   if (!address || !id || !symbol || !name) return null;
   const priceUsd = finiteNumber(attrs.base_token_price_usd) ?? finiteNumber(attrs.price_usd);
   const change = finiteNumber(attrs.price_change_percentage_24h) ?? finiteNumber((attrs.price_change_percentage as Record<string, unknown> | undefined)?.h24);
