@@ -28,7 +28,6 @@ temporary="$snapshot_dir/latest.json.tmp.$$"
 cleanup() { rm -f "$temporary"; }
 trap cleanup EXIT
 
-if [[ -f "$previous" ]]; then cp -- "$previous" "$backup"; fi
 SNAPSHOT_OUTPUT_PATH="$temporary" bash -c "$job_command"
 [[ -s "$temporary" ]] || { echo "Snapshot command produced no output; retaining the previous snapshot." >&2; exit 1; }
 chmod 0644 -- "$temporary"
@@ -47,7 +46,7 @@ if snapshot.get("schemaVersion") != 1:
     raise SystemExit("snapshot.schemaVersion must be 1")
 if snapshot.get("source") not in {"fixture", "coingecko"}:
     raise SystemExit("snapshot.source is invalid")
-if snapshot.get("generatedAt") is not None and not isinstance(snapshot["generatedAt"], str):
+if "generatedAt" not in snapshot or (snapshot["generatedAt"] is not None and not isinstance(snapshot["generatedAt"], str)):
     raise SystemExit("snapshot.generatedAt is invalid")
 
 def nullable_number(value, label):
@@ -81,6 +80,7 @@ for index, row in enumerate(tokens):
     for field in ("priceUsd", "priceChange24hPercent", "marketCapUsd"):
         nullable_number(require_field(row, field, f"snapshot.tokens[{index}]"), f"snapshot.tokens[{index}].{field}")
 PY
+if [[ -f "$previous" ]]; then cp -- "$previous" "$backup"; fi
 mv -f -- "$temporary" "$previous"
 chmod 0644 -- "$previous"
 if [[ -f "$backup" ]]; then chmod 0644 -- "$backup"; fi
