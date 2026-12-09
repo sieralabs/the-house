@@ -73,7 +73,7 @@ function poolToToken(resource: CoinGeckoJsonApiResource, included: CoinGeckoJson
   const relatedId = relationshipData && typeof relationshipData === "object" && !Array.isArray(relationshipData) ? nonEmptyString((relationshipData as Record<string, unknown>).id) : null;
   const related = relatedId ? included.find((item) => item.id === relatedId) : undefined;
   const address = related ? tokenAddress(related) ?? tokenAddress(resource) : tokenAddress(resource);
-  const id = nonEmptyString(resource.id)?.toLowerCase();
+  const id = (relatedId ?? nonEmptyString(resource.id))?.toLowerCase();
   const symbol = nonEmptyString(attrs.symbol);
   const name = nonEmptyString(attrs.name);
   if (!address || !id || !symbol || !name) return null;
