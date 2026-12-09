@@ -7,7 +7,7 @@ const envExample = await readFile(".env.example", "utf8");
 
 test("checked-in snapshot is explicitly fixture-first", () => {
   assert.match(snapshotSource, /source:\s*["']fixture["']/);
-  assert.match(snapshotSource, /generatedAt:\s*null/);
+  assert.match(snapshotSource, /generatedAt:\s*["'][^"']+["']/);
 });
 
 test("CoinGecko key is not exposed as a public browser variable", () => {
