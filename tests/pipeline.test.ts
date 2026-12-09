@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixture from "@/fixtures/pipeline.json";
 import { parseHouseSnapshot, parseCoinGeckoSimplePriceResponse } from "@/lib/contracts";
-import { callBudget, canonicalTokenId, completeness, deduplicateRecords, profitShare, rankWallets, tokenOverlap, utcWindow } from "@/lib/pipeline";
+import { buildUniverse, callBudget, canonicalTokenId, completeness, concentrationDistribution, crossTokenRepeatWalletOverlap, deduplicateRecords, houseSnapshotFromRecords, labelledBreakdown, profitShare, rankWallets, sensitivityByOverlap, tokenOverlap, utcWindow, ingestTopTraders } from "@/lib/pipeline";
 import { getCoinGeckoConfig } from "@/lib/server/coingecko";
 const records = [
   { walletAddress: "A", tokenId: " SOL ", realizedPnlUsd: 100, won: true, observedAt: "2026-01-01T00:00:00Z" },
@@ -25,3 +25,25 @@ describe("offline pipeline", () => {
 });
 
 describe("pure helpers", () => { it("rejects unsafe token ids", () => expect(() => canonicalTokenId("solana/../secret")).toThrow()); });
+
+describe("real pipeline orchestration", () => {
+  it("builds a deterministic bounded hour-0 universe", () => {
+    expect(buildUniverse([{ id: "B", symbol: "B", name: "B", priority: 1 }, { id: "a", symbol: "A", name: "A", priority: 2 }, { id: "b", symbol: "B", name: "dup" }], { smallUniverse: true, smallUniverseLimit: 2 }).map((token) => token.id)).toEqual(["a", "b"]);
+  });
+  it("orchestrates bounded top-trader pages without network access", async () => {
+    const result = await ingestTopTraders([{ id: "sol", symbol: "SOL", name: "Sol" }, { id: "jup", symbol: "JUP", name: "Jup" }], async (token, page) => ({ records: [{ walletAddress: "W", tokenId: token.id, realizedPnlUsd: page, won: true, observedAt: `2026-01-0${page}` }], nextPage: page < 2 ? page + 1 : undefined }), { maxPages: 2, retries: 0, concurrency: 2 });
+    expect(result).toHaveLength(4);
+  });
+  it("calculates overlap, concentration, sensitivity, labels, and a contract snapshot", () => {
+    const rows = [
+      { walletAddress: "A", tokenId: "one", realizedPnlUsd: 100, won: true, observedAt: "1" },
+      { walletAddress: "A", tokenId: "two", realizedPnlUsd: 50, won: true, observedAt: "1" },
+      { walletAddress: "B", tokenId: "one", realizedPnlUsd: 50, won: false, observedAt: "1" },
+    ];
+    expect(crossTokenRepeatWalletOverlap(rows)[0]).toMatchObject({ walletAddress: "a", overlapCount: 2 });
+    expect(concentrationDistribution(rows).shares[0]).toBeCloseTo(0.75);
+    expect(sensitivityByOverlap(rows).map((row) => row.walletCount)).toEqual([1, 0, 0]);
+    expect(labelledBreakdown(rows, { a: "fund" })[0].label).toBe("fund");
+    expect(houseSnapshotFromRecords(rows, [{ id: "one", symbol: "ONE", name: "One", priceUsd: null, priceChange24hPercent: null, marketCapUsd: null }], "window").wallets[0]).toMatchObject({ address: "a", rank: 1, tokenCount: 2 });
+  });
+});
