@@ -1,6 +1,21 @@
-import { snapshot } from "@/data/snapshot";
-import type { HouseSnapshot } from "@/lib/contracts";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { snapshot as fixtureSnapshot } from "@/data/snapshot";
+import { parseHouseSnapshot, type HouseSnapshot } from "@/lib/contracts";
 
-export function getSnapshot(): HouseSnapshot {
-  return snapshot;
+export const DEFAULT_SNAPSHOT_PATH = "/var/lib/the-house/snapshots/latest.json";
+
+export function getSnapshotPath(env: NodeJS.ProcessEnv = process.env): string {
+  return resolve(env.SNAPSHOT_PATH?.trim() || DEFAULT_SNAPSHOT_PATH);
+}
+
+export function getSnapshot(env: NodeJS.ProcessEnv = process.env): HouseSnapshot {
+  const path = getSnapshotPath(env);
+  if (!existsSync(path)) return fixtureSnapshot;
+
+  try {
+    return parseHouseSnapshot(JSON.parse(readFileSync(path, "utf8")));
+  } catch {
+    return fixtureSnapshot;
+  }
 }

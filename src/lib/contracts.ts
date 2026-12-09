@@ -1,34 +1,22 @@
 export type SnapshotSource = "fixture" | "coingecko";
-
-export interface TokenSnapshot {
-  id: string;
-  symbol: string;
-  name: string;
-  priceUsd: number | null;
-  priceChange24hPercent: number | null;
-  marketCapUsd: number | null;
+export interface TokenSnapshot { id: string; symbol: string; name: string; priceUsd: number | null; priceChange24hPercent: number | null; marketCapUsd: number | null; }
+export interface WalletSnapshot { address: string; rank: number; realizedPnlUsd: number | null; winRatePercent: number | null; tokenCount: number; }
+export interface HouseSnapshot { schemaVersion: 1; generatedAt: string | null; source: SnapshotSource; wallets: WalletSnapshot[]; tokens: TokenSnapshot[]; }
+export interface CoinGeckoSimplePriceResponse { [coinId: string]: { usd?: number | null; usd_24h_change?: number | null; usd_market_cap?: number | null; }; }
+export interface WalletTokenRecord { walletAddress: string; tokenId: string; realizedPnlUsd: number; won: boolean; observedAt: string; }
+export interface RankedWallet { walletAddress: string; score: number; overlapCount: number; profitShare: number; }
+export class ContractError extends Error { constructor(message: string) { super(message); this.name = "ContractError"; } }
+function objectRecord(value: unknown, label: string): Record<string, unknown> { if (typeof value !== "object" || value === null || Array.isArray(value)) throw new ContractError(`${label} must be an object`); return value as Record<string, unknown>; }
+function stringField(value: unknown, label: string): string { if (typeof value !== "string" || value.length === 0) throw new ContractError(`${label} must be a non-empty string`); return value; }
+function nullableNumber(value: unknown, label: string): number | null { if (value === null) return null; if (typeof value !== "number" || !Number.isFinite(value)) throw new ContractError(`${label} must be a finite number or null`); return value; }
+export function parseHouseSnapshot(value: unknown): HouseSnapshot {
+  const root = objectRecord(value, "snapshot");
+  if (root.schemaVersion !== 1) throw new ContractError("snapshot.schemaVersion must be 1");
+  if (root.source !== "fixture" && root.source !== "coingecko") throw new ContractError("snapshot.source is invalid");
+  if (!("generatedAt" in root) || (root.generatedAt !== null && typeof root.generatedAt !== "string")) throw new ContractError("snapshot.generatedAt is invalid");
+  if (!Array.isArray(root.wallets) || !Array.isArray(root.tokens)) throw new ContractError("snapshot.wallets and snapshot.tokens must be arrays");
+  const wallets = root.wallets.map((item, index) => { const row = objectRecord(item, `snapshot.wallets[${index}]`); if (typeof row.rank !== "number" || !Number.isInteger(row.rank) || row.rank < 1) throw new ContractError(`snapshot.wallets[${index}].rank is invalid`); if (typeof row.tokenCount !== "number" || !Number.isInteger(row.tokenCount) || row.tokenCount < 0) throw new ContractError(`snapshot.wallets[${index}].tokenCount is invalid`); return { address: stringField(row.address, `snapshot.wallets[${index}].address`), rank: row.rank, realizedPnlUsd: nullableNumber(row.realizedPnlUsd, `snapshot.wallets[${index}].realizedPnlUsd`), winRatePercent: nullableNumber(row.winRatePercent, `snapshot.wallets[${index}].winRatePercent`), tokenCount: row.tokenCount }; });
+  const tokens = root.tokens.map((item, index) => { const row = objectRecord(item, `snapshot.tokens[${index}]`); return { id: stringField(row.id, `snapshot.tokens[${index}].id`), symbol: stringField(row.symbol, `snapshot.tokens[${index}].symbol`), name: stringField(row.name, `snapshot.tokens[${index}].name`), priceUsd: nullableNumber(row.priceUsd, `snapshot.tokens[${index}].priceUsd`), priceChange24hPercent: nullableNumber(row.priceChange24hPercent, `snapshot.tokens[${index}].priceChange24hPercent`), marketCapUsd: nullableNumber(row.marketCapUsd, `snapshot.tokens[${index}].marketCapUsd`) }; });
+  return { schemaVersion: 1, generatedAt: root.generatedAt as string | null, source: root.source, wallets, tokens };
 }
-
-export interface WalletSnapshot {
-  address: string;
-  rank: number;
-  realizedPnlUsd: number | null;
-  winRatePercent: number | null;
-  tokenCount: number;
-}
-
-export interface HouseSnapshot {
-  schemaVersion: 1;
-  generatedAt: string | null;
-  source: SnapshotSource;
-  wallets: WalletSnapshot[];
-  tokens: TokenSnapshot[];
-}
-
-export interface CoinGeckoSimplePriceResponse {
-  [coinId: string]: {
-    usd?: number;
-    usd_24h_change?: number | null;
-    usd_market_cap?: number;
-  };
-}
+export function parseCoinGeckoSimplePriceResponse(value: unknown): CoinGeckoSimplePriceResponse { const root = objectRecord(value, "CoinGecko response"); return Object.fromEntries(Object.entries(root).map(([id, raw]) => { const row = objectRecord(raw, `CoinGecko response.${id}`); for (const key of ["usd", "usd_24h_change", "usd_market_cap"]) if (row[key] !== undefined && row[key] !== null && (typeof row[key] !== "number" || !Number.isFinite(row[key] as number))) throw new ContractError(`CoinGecko response.${id}.${key} is invalid`); return [id, { usd: row.usd as number | null | undefined, usd_24h_change: row.usd_24h_change as number | null | undefined, usd_market_cap: row.usd_market_cap as number | null | undefined }]; })); }

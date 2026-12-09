@@ -1,0 +1,45 @@
+import type { SnapshotSource, WalletSnapshot } from "@/lib/contracts";
+
+export type ViewState = "ready" | "loading" | "empty" | "error";
+
+export interface WalletVerdictSnapshot {
+  address: string | null;
+  status: ViewState;
+  realizedPnlUsd: number | null;
+  winRatePercent: number | null;
+  tokenCount: number | null;
+  verdict: string | null;
+  source: "fixture" | "snapshot";
+}
+
+export const walletVerdictFixture: WalletVerdictSnapshot = {
+  address: null,
+  status: "empty",
+  realizedPnlUsd: null,
+  winRatePercent: null,
+  tokenCount: null,
+  verdict: null,
+  source: "fixture",
+};
+
+export function walletVerdictFromSnapshot(
+  wallet: WalletSnapshot | undefined,
+  source: SnapshotSource = "coingecko",
+): WalletVerdictSnapshot {
+  if (!wallet) {
+    return {
+      ...walletVerdictFixture,
+      source: source === "fixture" ? "fixture" : "snapshot",
+    };
+  }
+
+  return {
+    address: wallet.address,
+    status: "ready",
+    realizedPnlUsd: wallet.realizedPnlUsd,
+    winRatePercent: wallet.winRatePercent,
+    tokenCount: wallet.tokenCount,
+    verdict: null,
+    source: source === "fixture" ? "fixture" : "snapshot",
+  };
+}
