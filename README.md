@@ -22,7 +22,7 @@ The app does not sign transactions, request private keys, infer missing PnL, or 
 
 ## Local setup
 
-Requirements: Node.js >=22.6.0 and npm. The snapshot runner uses native `--experimental-strip-types` support.
+Requirements: Node.js >=22.12.0 and npm. The snapshot runner uses native `--experimental-strip-types` support, and the current Vitest/Rolldown toolchain requires Node 22.12 or newer.
 
 ```bash
 git clone <repository-url>
@@ -129,7 +129,7 @@ CI runs dependency installation, lint, typecheck, tests, and build without API s
 
 ## VPS deployment
 
-1. Install Node.js >=22.6.0, create separate `the-house-web` and `the-house-refresh` service users plus a `the-house-data` group, and make both users members of that group. Create `/var/lib/the-house/snapshots` owned by `the-house-refresh:the-house-data` with mode `0750`, giving the web service group read/search access. Keep `/etc/the-house` owned by `root:root` (mode `0755`), and keep both environment files owned by `root:root` (mode `0600`); systemd reads them before switching to the distinct `User=` identities.
+1. Install Node.js >=22.12.0, create separate `the-house-web` and `the-house-refresh` service users plus a `the-house-data` group, and make both users members of that group. Create `/var/lib/the-house/snapshots` owned by `the-house-refresh:the-house-data` with mode `0750`, giving the web service group read/search access. Keep `/etc/the-house` owned by `root:root` (mode `0755`), and keep both environment files owned by `root:root` (mode `0600`); systemd reads them before switching to the distinct `User=` identities.
 2. Copy the release to a new immutable directory such as `/opt/the-house/releases/<commit>`. Run `npm ci --omit=dev` only after the release has passed CI. Keep `/opt/the-house/current` as a symlink to the active release.
 3. Copy `.env.example` to `/etc/the-house/the-house.env` for the snapshot writer, retaining `COINGECKO_API_KEY` only there, then run `sudo chown root:root /etc/the-house/the-house.env && sudo chmod 0600 /etc/the-house/the-house.env`. Copy `deploy/the-house-web.env.example` to `/etc/the-house/the-house-web.env`, set a long random `WALLET_SIGNIN_SECRET`, and never copy `COINGECKO_API_KEY` into the web environment. Keep both files `root:root` mode `0600`. For the systemd units, keep `SNAPSHOT_DIR=/var/lib/the-house/snapshots`, `SNAPSHOT_LOCK_PATH=/run/lock/the-house-snapshot.lock`, and the published filename `latest.json`. If a non-default snapshot directory is required, set the same `SNAPSHOT_DIR` in the writer environment and add a systemd drop-in granting the snapshot unit write access and the web unit read access to that exact directory; if a non-default filename is required, put only the matching `SNAPSHOT_PATH` in the web file. Never give the web service writer credentials. Do not put secrets in Git, Docker image layers, or CI logs.
 4. Install `deploy/the-house.service` into `/etc/systemd/system/`, then run `sudo systemctl daemon-reload`, `sudo systemctl enable --now the-house.service`, and `curl --fail http://127.0.0.1:3011/api/health`.
