@@ -52,6 +52,11 @@ def nullable_number(value, label):
     if value is not None and (not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value)):
         raise SystemExit(f"{label} must be a finite number or null")
 
+def require_field(row, field, label):
+    if field not in row:
+        raise SystemExit(f"{label}.{field} is required")
+    return row[field]
+
 wallets = snapshot.get("wallets")
 tokens = snapshot.get("tokens")
 if not isinstance(wallets, list) or not isinstance(tokens, list):
@@ -63,8 +68,8 @@ for index, row in enumerate(wallets):
         raise SystemExit(f"snapshot.wallets[{index}].rank is invalid")
     if not isinstance(row.get("tokenCount"), int) or isinstance(row["tokenCount"], bool) or row["tokenCount"] < 0:
         raise SystemExit(f"snapshot.wallets[{index}].tokenCount is invalid")
-    nullable_number(row.get("realizedPnlUsd"), f"snapshot.wallets[{index}].realizedPnlUsd")
-    nullable_number(row.get("winRatePercent"), f"snapshot.wallets[{index}].winRatePercent")
+    nullable_number(require_field(row, "realizedPnlUsd", f"snapshot.wallets[{index}]"), f"snapshot.wallets[{index}].realizedPnlUsd")
+    nullable_number(require_field(row, "winRatePercent", f"snapshot.wallets[{index}]"), f"snapshot.wallets[{index}].winRatePercent")
 for index, row in enumerate(tokens):
     if not isinstance(row, dict):
         raise SystemExit(f"snapshot.tokens[{index}] must be an object")
@@ -72,7 +77,7 @@ for index, row in enumerate(tokens):
         if not isinstance(row.get(field), str) or not row[field]:
             raise SystemExit(f"snapshot.tokens[{index}].{field} is invalid")
     for field in ("priceUsd", "priceChange24hPercent", "marketCapUsd"):
-        nullable_number(row.get(field), f"snapshot.tokens[{index}].{field}")
+        nullable_number(require_field(row, field, f"snapshot.tokens[{index}]"), f"snapshot.tokens[{index}].{field}")
 PY
 mv -f -- "$temporary" "$previous"
 if [[ -f "$backup" ]]; then
