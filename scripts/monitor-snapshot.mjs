@@ -38,14 +38,23 @@ if (!snapshot || typeof snapshot !== "object") {
   console.log(`SNAPSHOT_MONITOR_OK: generated=${snapshot.generatedAt} ageHours=${ageHours.toFixed(1)} tokens=${tokens} wallets=${wallets} evidence=${evidence} gaps=${gaps.length}`);
 }
 
-try {
-  const response = await fetch(healthUrl, { signal: AbortSignal.timeout(5000), headers: { accept: "application/json" } });
-  if (!response.ok) fail(`health endpoint returned HTTP ${response.status}`);
-  else {
-    const health = await response.json();
-    if (health?.status !== "ok" || health?.snapshot?.available !== true) fail("health endpoint did not report an available snapshot");
-    else console.log(`SNAPSHOT_MONITOR_HEALTH_OK: ${healthUrl}`);
+let healthError = "unknown error";
+for (let attempt = 1; attempt <= 5; attempt += 1) {
+  try {
+    const response = await fetch(healthUrl, { signal: AbortSignal.timeout(2000), headers: { accept: "application/json" } });
+    if (!response.ok) healthError = `HTTP ${response.status}`;
+    else {
+      const health = await response.json();
+      if (health?.status !== "ok" || health?.snapshot?.available !== true) healthError = "endpoint did not report an available snapshot";
+      else {
+        console.log(`SNAPSHOT_MONITOR_HEALTH_OK: ${healthUrl}`);
+        healthError = "";
+        break;
+      }
+    }
+  } catch (error) {
+    healthError = error instanceof Error ? error.message : "unknown error";
   }
-} catch (error) {
-  fail(`health endpoint unavailable: ${error instanceof Error ? error.message : "unknown error"}`);
+  if (attempt < 5) await new Promise((resolve) => setTimeout(resolve, 1000));
 }
+if (healthError) fail(`health endpoint unavailable after retries: ${healthError}`);
