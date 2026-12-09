@@ -48,6 +48,11 @@ export interface SnapshotCoverage {
   gaps: string[];
 }
 
+export interface WalletEvidenceEnrichment {
+  pnlUsd: number | null;
+  tradesAvailable: boolean;
+}
+
 export interface HouseSnapshot {
   schemaVersion: 1;
   generatedAt: string | null;
