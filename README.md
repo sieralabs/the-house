@@ -31,7 +31,7 @@ The examples below assume a Debian or Ubuntu VPS and a deploy user with access t
 
 1. Install Node 20, create the `the-house` service user, and create `/etc/the-house` and `/var/lib/the-house/snapshots` owned by that user.
 2. Copy the release to a new immutable directory such as `/opt/the-house/releases/<commit>`. Run `npm ci --omit=dev` only after the release has passed CI. Keep `/opt/the-house/current` as a symlink to the active release.
-3. Copy `.env.example` to `/etc/the-house/the-house.env`. Set `SNAPSHOT_PATH`, `SNAPSHOT_LOCK_PATH`, and any operator-only API credential there. Do not put secrets in Git, Docker image layers, or CI logs.
+3. Copy `.env.example` to `/etc/the-house/the-house.env` for the snapshot writer. Set `SNAPSHOT_DIR`, `SNAPSHOT_PATH`, `SNAPSHOT_LOCK_PATH`, and any operator-only API credential there. If the reader uses a non-default path, put only `SNAPSHOT_PATH=/path/to/latest.json` in `/etc/the-house/the-house-web.env`; never give the web service writer credentials. Do not put secrets in Git, Docker image layers, or CI logs.
 4. Install `deploy/the-house.service` into `/etc/systemd/system/`, then run `sudo systemctl daemon-reload`, `sudo systemctl enable --now the-house.service`, and `curl --fail http://127.0.0.1:3000/api/health`.
 5. Put a reverse proxy and TLS termination in front of port 3000. Expose only the proxy port to the public network.
 
