@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 # Operator-run only. CI must not invoke this script or receive API credentials.
 # Set SNAPSHOT_JOB_COMMAND to the real pipeline command when that pipeline exists.
-# The command must write a complete temporary snapshot and atomically publish latest.json.
+# The command must write a complete temporary snapshot; this wrapper validates and atomically publishes latest.json.
 
 snapshot_dir="${SNAPSHOT_DIR:-/var/lib/the-house/snapshots}"
 lock_path="${SNAPSHOT_LOCK_PATH:-/run/lock/the-house-snapshot.lock}"
@@ -30,7 +30,53 @@ trap cleanup EXIT
 if [[ -f "$previous" ]]; then cp -- "$previous" "$backup"; fi
 SNAPSHOT_OUTPUT_PATH="$temporary" bash -c "$job_command"
 [[ -s "$temporary" ]] || { echo "Snapshot command produced no output; retaining the previous snapshot." >&2; exit 1; }
-python3 -m json.tool "$temporary" >/dev/null
+python3 - "$temporary" <<'PY'
+import json
+import math
+import sys
+
+path = sys.argv[1]
+with open(path, encoding="utf-8") as handle:
+    snapshot = json.load(handle)
+
+if not isinstance(snapshot, dict):
+    raise SystemExit("snapshot must be an object")
+if snapshot.get("schemaVersion") != 1:
+    raise SystemExit("snapshot.schemaVersion must be 1")
+if snapshot.get("source") not in {"fixture", "coingecko"}:
+    raise SystemExit("snapshot.source is invalid")
+if snapshot.get("generatedAt") is not None and not isinstance(snapshot["generatedAt"], str):
+    raise SystemExit("snapshot.generatedAt is invalid")
+
+def nullable_number(value, label):
+    if value is not None and (not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value)):
+        raise SystemExit(f"{label} must be a finite number or null")
+
+wallets = snapshot.get("wallets")
+tokens = snapshot.get("tokens")
+if not isinstance(wallets, list) or not isinstance(tokens, list):
+    raise SystemExit("snapshot.wallets and snapshot.tokens must be arrays")
+for index, row in enumerate(wallets):
+    if not isinstance(row, dict) or not isinstance(row.get("address"), str) or not row["address"]:
+        raise SystemExit(f"snapshot.wallets[{index}].address is invalid")
+    if not isinstance(row.get("rank"), int) or isinstance(row["rank"], bool) or row["rank"] < 1:
+        raise SystemExit(f"snapshot.wallets[{index}].rank is invalid")
+    if not isinstance(row.get("tokenCount"), int) or isinstance(row["tokenCount"], bool) or row["tokenCount"] < 0:
+        raise SystemExit(f"snapshot.wallets[{index}].tokenCount is invalid")
+    nullable_number(row.get("realizedPnlUsd"), f"snapshot.wallets[{index}].realizedPnlUsd")
+    nullable_number(row.get("winRatePercent"), f"snapshot.wallets[{index}].winRatePercent")
+for index, row in enumerate(tokens):
+    if not isinstance(row, dict):
+        raise SystemExit(f"snapshot.tokens[{index}] must be an object")
+    for field in ("id", "symbol", "name"):
+        if not isinstance(row.get(field), str) or not row[field]:
+            raise SystemExit(f"snapshot.tokens[{index}].{field} is invalid")
+    for field in ("priceUsd", "priceChange24hPercent", "marketCapUsd"):
+        nullable_number(row.get(field), f"snapshot.tokens[{index}].{field}")
+PY
 mv -f -- "$temporary" "$previous"
-rm -f -- "$backup"
-echo "Published snapshot to $previous"
+if [[ -f "$backup" ]]; then
+  echo "Published snapshot to $previous; rollback copy retained at $backup"
+else
+  echo "Published snapshot to $previous"
+fi
