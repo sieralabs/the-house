@@ -1,6 +1,6 @@
-import type { CoinGeckoSimplePriceResponse } from "@/lib/contracts";
-import { parseCoinGeckoSimplePriceResponse } from "@/lib/contracts";
-import { HARD_CALL_BUDGET, MAX_CONCURRENCY, MAX_REQUESTS_PER_PAGE, MAX_RETRIES } from "@/lib/pipeline";
+import type { CoinGeckoSimplePriceResponse } from "../contracts.ts";
+import { parseCoinGeckoSimplePriceResponse } from "../contracts.ts";
+import { HARD_CALL_BUDGET, MAX_CONCURRENCY, MAX_REQUESTS_PER_PAGE, MAX_RETRIES } from "../pipeline/index.ts";
 
 const DEFAULT_BASE_URL = "https://pro-api.coingecko.com/api/v3";
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -41,7 +41,11 @@ export function getCoinGeckoConfig(env: NodeJS.ProcessEnv = process.env): CoinGe
   return { apiKey, baseUrl: env.COINGECKO_BASE_URL?.trim() || DEFAULT_BASE_URL, timeoutMs: Number.isFinite(timeout) && timeout > 0 ? Math.min(timeout, 30_000) : DEFAULT_TIMEOUT_MS, maxConcurrency: MAX_CONCURRENCY, maxPages: Number.isInteger(maxPages) && maxPages > 0 ? Math.min(maxPages, 20) : 1 };
 }
 
-class CoinGeckoHttpError extends Error { constructor(readonly status: number, readonly retryAfterMs = 0) { super(`CoinGecko status ${status}`); } }
+class CoinGeckoHttpError extends Error {
+  readonly status: number;
+  readonly retryAfterMs: number;
+  constructor(status: number, retryAfterMs = 0) { super(`CoinGecko status ${status}`); this.status = status; this.retryAfterMs = retryAfterMs; }
+}
 function safeUrl(path: string, baseUrl: string): URL {
   const base = new URL(baseUrl);
   if (base.protocol !== "https:" && !(base.protocol === "http:" && base.hostname === "localhost")) throw new Error("CoinGecko base URL must use HTTPS.");

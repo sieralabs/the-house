@@ -1,0 +1,37 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildLiveSolanaSnapshot } from "@/lib/server/live-snapshot";
+import { createCoinGeckoRefreshBudget } from "@/lib/server/coingecko";
+
+const config = {
+  apiKey: "test-key",
+  baseUrl: "https://example.test/api/v3",
+  timeoutMs: 100,
+  maxConcurrency: 8,
+  maxPages: 1,
+  budget: createCoinGeckoRefreshBudget(20),
+};
+const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("live snapshot builder", () => {
+  it("maps only validated pool and top-trader fixture attributes", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(json({ data: [{ id: "pool-1", type: "pool", attributes: { address: "Token111", symbol: "AAA", name: "Alpha", base_token_price_usd: 1.25, price_change_percentage_24h: 2, market_cap_usd: 1000 } }] }))
+      .mockResolvedValueOnce(json({ data: [{ id: "trader-1", type: "top_trader", attributes: { address: "Wallet111", realized_profit_usd: 42, won: true, observed_at: "2026-01-01T00:00:00Z", ignored: "not mapped" } }, { id: "bad", type: "top_trader", attributes: { address: "Wallet222", realized_profit_usd: "42", won: true } }] }));
+    const result = await buildLiveSolanaSnapshot({ smallUniverse: true, universeLimit: 1 }, config);
+    expect(result.universe.map((token) => token.id)).toEqual(["pool-1"]);
+    expect(result.tokens[0]).toMatchObject({ id: "pool-1", symbol: "AAA", priceUsd: 1.25 });
+    expect(result.records).toEqual([{ walletAddress: "Wallet111", tokenId: "pool-1", realizedPnlUsd: 42, won: true, observedAt: "2026-01-01T00:00:00.000Z" }]);
+    expect(result.coverageGaps).toEqual([]);
+  });
+
+  it("reports a coverage gap instead of fabricating malformed trader rows", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(json({ data: [{ id: "pool-1", type: "pool", attributes: { address: "Token111", symbol: "AAA", name: "Alpha" } }] }))
+      .mockResolvedValueOnce(json({ data: [{ id: "bad", type: "top_trader", attributes: { address: "Wallet111", realized_profit_usd: "unknown", won: true } }] }));
+    const result = await buildLiveSolanaSnapshot({ smallUniverse: true, universeLimit: 1 }, config);
+    expect(result.records).toEqual([]);
+    expect(result.coverageGaps).toContain("pool-1: no top-trader rows had validated wallet, realized PnL, won, and timestamp fields");
+  });
+});
