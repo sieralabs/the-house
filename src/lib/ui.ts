@@ -1,4 +1,4 @@
-import type { WalletSnapshot } from "@/lib/contracts";
+import type { SnapshotSource, WalletSnapshot } from "@/lib/contracts";
 
 export type ViewState = "ready" | "loading" | "empty" | "error";
 
@@ -24,6 +24,7 @@ export const walletVerdictFixture: WalletVerdictSnapshot = {
 
 export function walletVerdictFromSnapshot(
   wallet: WalletSnapshot | undefined,
+  source: SnapshotSource = "coingecko",
 ): WalletVerdictSnapshot {
   if (!wallet) return walletVerdictFixture;
 
@@ -34,6 +35,6 @@ export function walletVerdictFromSnapshot(
     winRatePercent: wallet.winRatePercent,
     tokenCount: wallet.tokenCount,
     verdict: null,
-    source: "snapshot",
+    source: source === "fixture" ? "fixture" : "snapshot",
   };
 }
