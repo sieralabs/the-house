@@ -11,6 +11,7 @@ import { getHealthResponse } from "@/lib/server/health";
 import { walletVerdictFromSnapshot } from "@/lib/ui";
 import { isValidSolanaAddress } from "@/lib/wallet";
 import { POST as walletCheck } from "@/app/api/wallet/check/route";
+import { POST as walletSignIn } from "@/app/api/wallet/sign-in/route";
 
 const snapshotJob = join(process.cwd(), "scripts/snapshot-job.sh");
 const validAddress = "11111111111111111111111111111111";
@@ -102,12 +103,40 @@ describe("offline main flow and contracts", () => {
     await expect(response.json()).resolves.toEqual({ error: "Enter a valid Solana address." });
   });
 
+  it("rejects oversized sign-in bodies with and without Content-Length", async () => {
+    const oversized = JSON.stringify({ message: "x".repeat(5000) });
+    const declared = await walletSignIn(new Request("http://localhost/api/wallet/sign-in", {
+      method: "POST",
+      headers: { "content-type": "application/json", "content-length": String(Buffer.byteLength(oversized)) },
+      body: oversized,
+    }));
+    expect(declared.status).toBe(413);
+
+    const unknownLength = await walletSignIn(new Request("http://localhost/api/wallet/sign-in", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(oversized));
+          controller.close();
+        },
+      }),
+      duplex: "half",
+    } as RequestInit & { duplex: "half" }));
+    expect(unknownLength.status).toBe(413);
+  });
+
   it("refuses an unconfigured live refresh instead of writing an empty snapshot", () => {
     const output = join(mkdtempSync(join(tmpdir(), "the-house-runner-")), "latest.json");
-    expect(() => execFileSync(process.execPath, ["--no-warnings", "--experimental-strip-types", join(process.cwd(), "scripts/run-snapshot.mts")], {
-      env: { ...process.env, SNAPSHOT_OUTPUT_PATH: output, COINGECKO_API_KEY: "", PIPELINE_INPUT_PATH: "", PIPELINE_RECORDS_JSON: "", PIPELINE_TOKENS_JSON: "" },
-      stdio: "pipe",
-    })).toThrow();
+    try {
+      execFileSync(process.execPath, ["--no-warnings", "--experimental-strip-types", join(process.cwd(), "scripts/run-snapshot.mts")], {
+        env: { ...process.env, SNAPSHOT_OUTPUT_PATH: output, COINGECKO_API_KEY: "", PIPELINE_INPUT_PATH: "", PIPELINE_RECORDS_JSON: "", PIPELINE_TOKENS_JSON: "" },
+        stdio: "pipe",
+      });
+      throw new Error("expected refresh to fail");
+    } catch (error) {
+      expect((error as { stderr?: Buffer }).stderr?.toString()).toContain("Configure COINGECKO_API_KEY for live refresh or provide an explicit offline pipeline input.");
+    }
   });
 
   it("keeps deployed service and snapshot release paths explicit", () => {

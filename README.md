@@ -22,7 +22,7 @@ The app does not sign transactions, request private keys, infer missing PnL, or 
 
 ## Local setup
 
-Requirements: Node.js 20 and npm.
+Requirements: Node.js >=22.6.0 and npm. The snapshot runner uses native `--experimental-strip-types` support.
 
 ```bash
 git clone <repository-url>
@@ -129,9 +129,9 @@ CI runs dependency installation, lint, typecheck, tests, and build without API s
 
 ## VPS deployment
 
-1. Install Node 20, create separate `the-house-web` and `the-house-refresh` service users plus a `the-house-data` group, and make both users members of that group. Create `/var/lib/the-house/snapshots` owned by `the-house-refresh:the-house-data` with mode `0750`, giving the web service group read/search access. Keep `/etc/the-house` owned by `root:root` (mode `0755`), and keep both environment files owned by `root:root` (mode `0600`); systemd reads them before switching to the distinct `User=` identities.
+1. Install Node.js >=22.6.0, create separate `the-house-web` and `the-house-refresh` service users plus a `the-house-data` group, and make both users members of that group. Create `/var/lib/the-house/snapshots` owned by `the-house-refresh:the-house-data` with mode `0750`, giving the web service group read/search access. Keep `/etc/the-house` owned by `root:root` (mode `0755`), and keep both environment files owned by `root:root` (mode `0600`); systemd reads them before switching to the distinct `User=` identities.
 2. Copy the release to a new immutable directory such as `/opt/the-house/releases/<commit>`. Run `npm ci --omit=dev` only after the release has passed CI. Keep `/opt/the-house/current` as a symlink to the active release.
-3. Copy `.env.example` to `/etc/the-house/the-house.env` for the snapshot writer, then run `sudo chown root:root /etc/the-house/the-house.env && sudo chmod 0600 /etc/the-house/the-house.env`. For the systemd units, keep `SNAPSHOT_DIR=/var/lib/the-house/snapshots`, `SNAPSHOT_LOCK_PATH=/run/lock/the-house-snapshot.lock`, and the published filename `latest.json`; put any operator-only API credential in this writer-only file. If a non-default snapshot directory is required, set the same `SNAPSHOT_DIR` in the writer environment and add a systemd drop-in granting the snapshot unit write access and the web unit read access to that exact directory; if a non-default filename is required, put only the matching `SNAPSHOT_PATH=/path/to/latest.json` in `/etc/the-house/the-house-web.env`. Keep that reader file `root:root` mode `0600` as well. Never give the web service writer credentials. Do not put secrets in Git, Docker image layers, or CI logs.
+3. Copy `.env.example` to `/etc/the-house/the-house.env` for the snapshot writer, retaining `COINGECKO_API_KEY` only there, then run `sudo chown root:root /etc/the-house/the-house.env && sudo chmod 0600 /etc/the-house/the-house.env`. Copy `deploy/the-house-web.env.example` to `/etc/the-house/the-house-web.env`, set a long random `WALLET_SIGNIN_SECRET`, and never copy `COINGECKO_API_KEY` into the web environment. Keep both files `root:root` mode `0600`. For the systemd units, keep `SNAPSHOT_DIR=/var/lib/the-house/snapshots`, `SNAPSHOT_LOCK_PATH=/run/lock/the-house-snapshot.lock`, and the published filename `latest.json`. If a non-default snapshot directory is required, set the same `SNAPSHOT_DIR` in the writer environment and add a systemd drop-in granting the snapshot unit write access and the web unit read access to that exact directory; if a non-default filename is required, put only the matching `SNAPSHOT_PATH` in the web file. Never give the web service writer credentials. Do not put secrets in Git, Docker image layers, or CI logs.
 4. Install `deploy/the-house.service` into `/etc/systemd/system/`, then run `sudo systemctl daemon-reload`, `sudo systemctl enable --now the-house.service`, and `curl --fail http://127.0.0.1:3011/api/health`.
 5. Put a reverse proxy and TLS termination in front of port 3011. Expose only the proxy port to the public network.
 
@@ -158,7 +158,7 @@ The job uses `flock` to prevent overlap. It validates JSON, writes to a temporar
 
 ## Rollback
 
-For an application rollback, point `/opt/the-house/current` to the previous release and run `sudo systemctl restart the-house.service`. Verify a route supported by that release, then inspect `sudo journalctl -u the-house.service -n 100`; do not require `/api/health` when rolling back to a release that predates that route.
+For an application rollback, point `/opt/the-house/current` to the previous release and run `sudo systemctl restart the-house.service`. Roll back the refresh wrapper and timer with the same release, or explicitly set a compatible `SNAPSHOT_JOB_COMMAND` and `WorkingDirectory` in the snapshot unit/drop-in before starting refresh again. Verify a route supported by that release, then inspect `sudo journalctl -u the-house.service -n 100`; do not require `/api/health` when rolling back to a release that predates that route.
 
 For a snapshot rollback, stop both the timer and `the-house-snapshot.service`, wait for the service to stop, restore `latest.json.previous` to `latest.json` with an atomic `mv`, verify `/api/health`, then start the timer again. Never edit `latest.json` in place while the service is running.
 

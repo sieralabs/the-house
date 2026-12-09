@@ -55,6 +55,23 @@ describe("Solana wallet validation", () => {
     expect(evaluateWalletEvidence({ ...evidence, observations: [evidence.observations[0]] }, evidence.analysisWindow).verdict).toBe("not-qualified");
   });
 
+  it("does not count repeated rows for one token as multiple covered tokens", () => {
+    const evidence = {
+      address: "11111111111111111111111111111111",
+      analysisWindow: "2025-12-02 to 2026-01-01",
+      quoteCurrency: "USD" as const,
+      pnlMethod: "realized trade PnL from snapshot" as const,
+      observations: [
+        { tokenId: "a", tokenSymbol: "A", userPnlUsd: -10, repeatWinnerPnlUsd: 20, userExitedBeforeWinner: true },
+        { tokenId: "a", tokenSymbol: "A", userPnlUsd: -8, repeatWinnerPnlUsd: 18, userExitedBeforeWinner: true },
+      ],
+    };
+    expect(evaluateWalletEvidence(evidence, evidence.analysisWindow)).toEqual({
+      verdict: "not-qualified",
+      reason: "The 30-day snapshot contains this wallet, but fewer than two covered comparisons show a wallet loss beside positive House exit PnL.",
+    });
+  });
+
   it("builds a deterministic 1200x630 share payload", () => {
     expect(createShareResultPayload("11111111111111111111111111111111", "insufficient-data", "30-day window")).toEqual({
       width: 1200,
