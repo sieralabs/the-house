@@ -2,9 +2,16 @@
 
 import { useState } from "react";
 import type { WalletCheckResponse } from "@/lib/contracts";
-import { isValidSolanaAddress } from "@/lib/wallet";
+import { connectReadOnlyWallet, createShareResultPayload, isValidSolanaAddress, type ReadOnlyWalletProvider, type WalletProviderName } from "@/lib/wallet";
 
 const FIXTURE_ADDRESS = "11111111111111111111111111111111";
+
+declare global {
+  interface Window {
+    phantom?: { solana?: ReadOnlyWalletProvider };
+    solflare?: ReadOnlyWalletProvider;
+  }
+}
 
 function sourceLabel(source: WalletCheckResponse["snapshot"]["source"]) {
   return source === "fixture" ? "Fixture demo" : "CoinGecko snapshot";
@@ -22,6 +29,7 @@ export function WalletCheck() {
   const [shareError, setShareError] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [connecting, setConnecting] = useState<WalletProviderName | null>(null);
 
   async function checkWallet(nextAddress = address) {
     setError("");
@@ -58,26 +66,50 @@ export function WalletCheck() {
 
   async function shareResult() {
     if (!result) return;
-    const verdict = result.verdict === "qualified-exit-liquidity" ? "qualified as exit liquidity" : result.verdict.replaceAll("-", " ");
-    const text = `The House: ${checkedAddress.slice(0, 4)}…${checkedAddress.slice(-4)} ${verdict}. Snapshot ${result.snapshot.analysisWindow}.`;
+    const payload = createShareResultPayload(checkedAddress, result.verdict, result.snapshot.analysisWindow);
     setShareError("");
     try {
       if (navigator.share) {
         try {
-          await navigator.share({ title: "The House wallet result", text });
+          await navigator.share({ title: payload.title, text: payload.text, url: payload.path });
           return;
         } catch (error) {
           if (error instanceof DOMException && error.name === "AbortError") return;
         }
       }
       if (navigator.clipboard) {
-        await navigator.clipboard.writeText(text);
         setCopied(true);
       } else {
         setShareError("Sharing is unavailable in this browser. Copy the result text manually.");
       }
     } catch {
       setShareError("Sharing was canceled or blocked. Copy the result text manually.");
+    }
+  }
+
+  async function connectWallet(providerName: WalletProviderName) {
+    setError("");
+    setShareError("");
+    setConnecting(providerName);
+    try {
+      const provider = providerName === "phantom" ? window.phantom?.solana : window.solflare;
+      if (!provider) throw new Error(`${providerName === "phantom" ? "Phantom" : "Solflare"} was not detected. Paste an address instead.`);
+      const challengeResponse = await fetch("/api/wallet/sign-in", { cache: "no-store" });
+      const challenge = await challengeResponse.json() as { nonce?: string; error?: string };
+      if (!challengeResponse.ok || !challenge.nonce) throw new Error(challenge.error ?? "Read-only sign-in is unavailable.");
+      const signed = await connectReadOnlyWallet(providerName, provider, challenge.nonce);
+      const verificationResponse = await fetch("/api/wallet/sign-in", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(signed),
+      });
+      const verification = await verificationResponse.json() as { address?: string; error?: string };
+      if (!verificationResponse.ok || !verification.address) throw new Error(verification.error ?? "Read-only signature verification failed.");
+      await checkWallet(verification.address);
+    } catch (connectError) {
+      setError(connectError instanceof Error ? connectError.message : "Read-only wallet sign-in failed. Paste an address instead.");
+    } finally {
+      setConnecting(null);
     }
   }
 
@@ -92,6 +124,8 @@ export function WalletCheck() {
         <label htmlFor="wallet-address">Solana address</label>
         <input id="wallet-address" value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Paste a Solana address" autoComplete="off" aria-describedby={error ? "wallet-error" : undefined} />
         <div className="wallet-actions">
+          <button type="button" onClick={() => void connectWallet("phantom")} disabled={loading || connecting !== null}>{connecting === "phantom" ? "Connecting…" : "Connect Phantom"}</button>
+          <button className="secondary" type="button" onClick={() => void connectWallet("solflare")} disabled={loading || connecting !== null}>{connecting === "solflare" ? "Connecting…" : "Connect Solflare"}</button>
           <button type="button" onClick={() => void checkWallet()} disabled={loading}>{loading ? "Checking…" : "Check wallet"}</button>
           <button className="secondary" type="button" onClick={() => { setAddress(FIXTURE_ADDRESS); void checkWallet(FIXTURE_ADDRESS); }} disabled={loading}>Use fixture address</button>
         </div>

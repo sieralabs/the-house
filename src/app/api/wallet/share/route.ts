@@ -1,0 +1,13 @@
+import { NextResponse } from "next/server";
+import { getSnapshot } from "@/lib/server/snapshot";
+import { evaluateWalletEvidence } from "@/lib/server/wallet-verdict";
+import { createShareResultPayload, isValidSolanaAddress } from "@/lib/wallet";
+
+export async function GET(request: Request) {
+  const address = new URL(request.url).searchParams.get("address");
+  if (!isValidSolanaAddress(address)) return NextResponse.json({ error: "Enter a valid Solana address." }, { status: 400 });
+  const snapshot = getSnapshot();
+  const evidence = snapshot.walletEvidence.find((item) => item.address === address) ?? null;
+  const result = evaluateWalletEvidence(evidence, snapshot.analysisWindow);
+  return NextResponse.json(createShareResultPayload(address, result.verdict, snapshot.analysisWindow), { headers: { "Cache-Control": "no-store" } });
+}

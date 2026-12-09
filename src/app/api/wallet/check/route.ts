@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSnapshot } from "@/lib/server/snapshot";
 import type { WalletCheckResponse } from "@/lib/contracts";
 import { isValidSolanaAddress } from "@/lib/wallet";
+import { evaluateWalletEvidence } from "@/lib/server/wallet-verdict";
 
 const MAX_BODY_BYTES = 512;
 
@@ -25,14 +26,7 @@ export async function POST(request: Request) {
   const address = (body as { address: string }).address;
   const snapshot = getSnapshot();
   const evidence = snapshot.walletEvidence.find((item) => item.address === address) ?? null;
-  const observations = evidence?.observations ?? [];
-  const hasLosses = observations.some((item) => item.userPnlUsd !== null && item.userPnlUsd < 0);
-  const hasWinnerEvidence = observations.some((item) => item.repeatWinnerPnlUsd !== null && item.repeatWinnerPnlUsd > 0);
-  const verdict = evidence && observations.length >= 2 && hasLosses && hasWinnerEvidence
-    ? "qualified-exit-liquidity"
-    : evidence
-      ? "not-qualified"
-      : "insufficient-data";
+  const { verdict, reason } = evaluateWalletEvidence(evidence, snapshot.analysisWindow);
 
   const response: WalletCheckResponse = {
     ok: true,
@@ -43,11 +37,7 @@ export async function POST(request: Request) {
       source: snapshot.source,
       analysisWindow: snapshot.analysisWindow,
     },
-    reason: evidence
-      ? verdict === "qualified-exit-liquidity"
-        ? "The snapshot records losses across at least two covered tokens while the repeat winner recorded positive realized PnL."
-        : "The snapshot contains this wallet, but it does not meet the evidence threshold for an exit-liquidity qualification."
-      : "This snapshot has no wallet evidence for the address, so no verdict is issued.",
+    reason,
   };
 
   return NextResponse.json(response, { headers: { "Cache-Control": "no-store" } });
