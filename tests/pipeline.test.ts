@@ -13,11 +13,12 @@ describe("offline pipeline", () => {
   it("canonicalizes and deduplicates token records", () => expect(deduplicateRecords([...records]).length).toBe(2));
   it("uses one case-insensitive wallet identity across aggregation and ranking", () => {
     const variants = [{ ...records[0], walletAddress: "Wallet-A" }, { ...records[1], walletAddress: " wallet-a " }];
-    expect(deduplicateRecords(variants)).toHaveLength(1);
-    expect(profitShare(variants).get("wallet-a")).toBe(1);
-    expect(rankWallets(variants)).toHaveLength(1);
+    expect(deduplicateRecords(variants)).toHaveLength(2);
+    expect(deduplicateRecords(variants).map((row) => row.walletAddress)).toEqual(["Wallet-A", "wallet-a"]);
+    expect(profitShare(variants).get("Wallet-A")).toBe(0.5);
+    expect(rankWallets(variants)).toHaveLength(2);
   });
-  it("calculates overlap, profit share, and deterministic ranking", () => { expect(tokenOverlap([...records], [{ ...records[0], tokenId: "sol" }])).toEqual(["sol"]); expect(profitShare([...records]).get("a")).toBeCloseTo(0.8); expect(rankWallets([...records])[0].walletAddress).toBe("a"); });
+  it("calculates overlap, profit share, and deterministic ranking", () => { expect(tokenOverlap([...records], [{ ...records[0], tokenId: "sol" }])).toEqual(["sol"]); expect(profitShare([...records]).get("A")).toBeCloseTo(0.8); expect(rankWallets([...records])[0].walletAddress).toBe("A"); });
   it("normalizes UTC windows and reports completeness", () => { expect(utcWindow("2026-01-01", "2026-01-02").start).toBe("2026-01-01T00:00:00.000Z"); expect(completeness(["a", "b"], ["a"], (x) => x)).toEqual({ complete: false, missing: ["b"] }); });
   it("enforces the hard call budget including retries", () => { expect(callBudget(10, 100, 4)).toBe(5000); expect(() => callBudget(10, 101, 4)).toThrow(/5000/); });
   it("rejects malformed runtime responses and public secrets", () => { expect(() => parseCoinGeckoSimplePriceResponse({ solana: { usd: "100" } })).toThrow(); expect(() => getCoinGeckoConfig({ NODE_ENV: "test", COINGECKO_API_KEY: "secret", NEXT_PUBLIC_COINGECKO_API_KEY: "bad" })).toThrow(/Public/); });
@@ -40,10 +41,11 @@ describe("real pipeline orchestration", () => {
       { walletAddress: "A", tokenId: "two", realizedPnlUsd: 50, won: true, observedAt: "1" },
       { walletAddress: "B", tokenId: "one", realizedPnlUsd: 50, won: false, observedAt: "1" },
     ];
-    expect(crossTokenRepeatWalletOverlap(rows)[0]).toMatchObject({ walletAddress: "a", overlapCount: 2 });
-    expect(concentrationDistribution(rows).shares[0]).toBeCloseTo(0.75);
+    expect(crossTokenRepeatWalletOverlap(rows)[0]).toMatchObject({ walletAddress: "A", overlapCount: 2 });
+    expect(concentrationDistribution(rows).shares[0]).toBeCloseTo(0.25);
+    expect(concentrationDistribution(rows).gini).toBeCloseTo(0.25);
     expect(sensitivityByOverlap(rows).map((row) => row.walletCount)).toEqual([1, 0, 0]);
-    expect(labelledBreakdown(rows, { a: "fund" })[0].label).toBe("fund");
-    expect(houseSnapshotFromRecords(rows, [{ id: "one", symbol: "ONE", name: "One", priceUsd: null, priceChange24hPercent: null, marketCapUsd: null }], "window").wallets[0]).toMatchObject({ address: "a", rank: 1, tokenCount: 2 });
+    expect(labelledBreakdown(rows, { A: "fund" })[0]).toMatchObject({ label: "fund", walletCount: 1, profitShare: 0.75 });
+    expect(houseSnapshotFromRecords(rows, [{ id: "one", symbol: "ONE", name: "One", priceUsd: null, priceChange24hPercent: null, marketCapUsd: null }], "window").wallets[0]).toMatchObject({ address: "A", rank: 1, tokenCount: 2 });
   });
 });

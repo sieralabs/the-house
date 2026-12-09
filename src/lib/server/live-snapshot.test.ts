@@ -21,8 +21,10 @@ describe("live snapshot builder", () => {
       .mockResolvedValueOnce(json({ data: [{ id: "trader-1", type: "top_trader", attributes: { address: "Wallet111", realized_profit_usd: 42, won: true, observed_at: "2026-01-01T00:00:00Z", ignored: "not mapped" } }, { id: "bad", type: "top_trader", attributes: { address: "Wallet222", realized_profit_usd: "42", won: true } }] }));
     const result = await buildLiveSolanaSnapshot({ smallUniverse: true, universeLimit: 1 }, config);
     expect(result.universe.map((token) => token.id)).toEqual(["pool-1"]);
-    expect(result.tokens[0]).toMatchObject({ id: "pool-1", symbol: "AAA", priceUsd: 1.25 });
-    expect(result.records).toEqual([{ walletAddress: "Wallet111", tokenId: "pool-1", realizedPnlUsd: 42, won: true, observedAt: "2026-01-01T00:00:00.000Z" }]);
+    expect(result.tokens[0]).toMatchObject({ id: "pool-1", mint: "Token111", symbol: "AAA", priceUsd: 1.25 });
+    expect(result.records).toHaveLength(2);
+    expect(result.records[0]).toMatchObject({ walletAddress: "Wallet111", tokenId: "pool-1", realizedPnlUsd: 42, won: true, observedAt: "2026-01-01T00:00:00.000Z" });
+    expect(result.records[1]).toMatchObject({ walletAddress: "Wallet222", realizedPnlUsd: 42 });
     expect(result.coverageGaps).toEqual([]);
   });
 
@@ -34,4 +36,13 @@ describe("live snapshot builder", () => {
     expect(result.records).toEqual([]);
     expect(result.coverageGaps).toContain("pool-1: no top-trader rows had validated wallet, realized PnL, won, and timestamp fields");
   });
+  it("accepts numeric strings and object-shaped top traders while preserving mint case", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(json({ data: [{ id: "POOL-X", type: "pool", attributes: { symbol: "AAA", name: "Alpha", base_token_price_usd: "1.25", price_change_percentage_24h: "2", market_cap_usd: "1000" }, relationships: { base_token: { data: { id: "token-x" } } } }], included: [{ id: "token-x", type: "token", attributes: { address: "MintCase" } }] }))
+      .mockResolvedValueOnce(json({ data: { id: "traders", type: "top_traders", attributes: { traders: [{ address: "WalletCase", realized_profit_usd: "42", won: true, observed_at: "2026-01-01T00:00:00Z" }] } } }));
+    const result = await buildLiveSolanaSnapshot({ smallUniverse: true, universeLimit: 1 }, config);
+    expect(result.tokens[0]).toMatchObject({ id: "pool-x", mint: "MintCase", priceUsd: 1.25 });
+    expect(result.records[0]).toMatchObject({ walletAddress: "WalletCase", realizedPnlUsd: 42, tokenId: "pool-x" });
+  });
+
 });

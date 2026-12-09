@@ -14,6 +14,7 @@ export interface ReadOnlySignInResult {
   address: string;
   message: string;
   signatureBase64: string;
+  nonce: string;
 }
 
 export interface ShareResultPayload {
@@ -93,7 +94,7 @@ export async function connectReadOnlyWallet(providerName: WalletProviderName, pr
   const signed = await provider.signMessage(encoded, "utf8");
   const signature = signed instanceof Uint8Array ? signed : signed.signature;
   if (!(signature instanceof Uint8Array) || signature.length !== 64) throw new Error("The wallet returned an invalid read-only signature.");
-  return { provider: providerName, address, message, signatureBase64: bytesToBase64(signature) };
+  return { provider: providerName, address, message, signatureBase64: bytesToBase64(signature), nonce };
 }
 
 export function sharePathForAddress(address: string): string {

@@ -141,7 +141,7 @@ CI runs dependency installation, lint, typecheck, tests, and build without API s
 
 ## Snapshot job
 
-Snapshot refresh is intentionally separate from PR CI. `scripts/snapshot-job.sh` is the validated daily snapshot wrapper; start it through systemd with `sudo systemctl start the-house-snapshot.service` so `/etc/the-house/the-house.env` is loaded. By default it runs `node --no-warnings --experimental-strip-types scripts/run-snapshot.mts`; `SNAPSHOT_JOB_COMMAND` is available for controlled operations and tests. A failed command keeps the previous snapshot and exits non-zero. The command must write JSON to `SNAPSHOT_OUTPUT_PATH` and must not fabricate data.
+Snapshot refresh is intentionally separate from PR CI. `scripts/snapshot-job.sh` is the validated daily snapshot wrapper; start it through systemd with `sudo systemctl start the-house-snapshot.service` so `/etc/the-house/the-house.env` is loaded. By default it runs `node --no-warnings --experimental-strip-types /opt/the-house/current/scripts/run-snapshot.mts` (or the `SNAPSHOT_APP_DIR` release path); `SNAPSHOT_JOB_COMMAND` is available for controlled operations and tests. A failed command keeps the previous snapshot and exits non-zero. The command must write JSON to `SNAPSHOT_OUTPUT_PATH` and must not fabricate data.
 
 For a daily systemd run:
 

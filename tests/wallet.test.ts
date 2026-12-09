@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encodeBase58, createReadOnlySignInMessage, createShareResultPayload, isValidSolanaAddress, validateReadOnlySignInMessage } from "@/lib/wallet";
+import { encodeBase58, connectReadOnlyWallet, createReadOnlySignInMessage, createShareResultPayload, isValidSolanaAddress, validateReadOnlySignInMessage } from "@/lib/wallet";
 import { evaluateWalletEvidence } from "@/lib/server/wallet-verdict";
 
 describe("Solana wallet validation", () => {
@@ -17,6 +17,11 @@ describe("Solana wallet validation", () => {
   it("base58 round trips a 32-byte public key", () => {
     const bytes = Uint8Array.from({ length: 32 }, (_, index) => index);
     expect(encodeBase58(bytes)).toBe("1thX6LZfHDZZKUs92febYZhYRcXddmzfzF2NvTkPNE");
+  });
+
+  it("preserves the nonce in the signed payload", async () => {
+    const provider = { connect: async () => ({ publicKey: { toString: () => "11111111111111111111111111111111" } }), signMessage: async () => new Uint8Array(64) };
+    await expect(connectReadOnlyWallet("phantom", provider, "challenge-123")).resolves.toMatchObject({ nonce: "challenge-123" });
   });
 
   it("creates and validates the exact read-only signing message", () => {

@@ -229,8 +229,8 @@ button.secondary, button.share-button { background: transparent; border: 1px sol
 .detail-card.wide { grid-column: 1 / -1; }
 .detail-card span, .detail-card small { color: var(--muted); font-size: .72rem; }
 .detail-card strong { font-size: 2rem; }
-.ohlcv-path { align-items: end; border-bottom: 1px solid var(--line); display: flex; gap: 5px; height: 120px; padding-top: 12px; }
-.ohlcv-path span { background: var(--lime); display: block; flex: 1; min-width: 4px; }
+.ohlcv-path { align-items: end; border-bottom: 1px solid var(--line); display: flex; gap: 5px; height: 120px; min-width: 0; overflow: hidden; padding-top: 12px; width: 100%; }
+.ohlcv-path span { background: var(--lime); display: block; flex: 1 1 0; min-width: 0; }
 .detail-attribution { border-top: 1px solid var(--soft-line); color: var(--muted); font-size: .75rem; line-height: 1.5; margin-top: 35px; padding-top: 16px; }
 .embed-card { background: var(--panel); border: 1px solid var(--line); margin: 8vh auto; max-width: 620px; padding: clamp(25px, 6vw, 55px); }
 .embed-card h1 { font-size: clamp(3rem, 10vw, 6rem); letter-spacing: -.1em; margin: 40px 0 12px; }

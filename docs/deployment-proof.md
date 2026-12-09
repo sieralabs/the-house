@@ -61,7 +61,7 @@ For systemd, use:
 ```bash
 sudo systemctl enable --now the-house.service
 sudo systemctl is-active --quiet the-house.service
-curl --fail http://127.0.0.1:3000/api/health
+curl --fail http://127.0.0.1:3011/api/health
 sudo journalctl -u the-house.service -n 100 --no-pager
 ```
 

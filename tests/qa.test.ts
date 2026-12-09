@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync as readTextFileSync } from "node:fs";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -99,6 +100,20 @@ describe("offline main flow and contracts", () => {
     }));
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({ error: "Enter a valid Solana address." });
+  });
+
+  it("refuses an unconfigured live refresh instead of writing an empty snapshot", () => {
+    const output = join(mkdtempSync(join(tmpdir(), "the-house-runner-")), "latest.json");
+    expect(() => execFileSync(process.execPath, ["--no-warnings", "--experimental-strip-types", join(process.cwd(), "scripts/run-snapshot.mts")], {
+      env: { ...process.env, SNAPSHOT_OUTPUT_PATH: output, COINGECKO_API_KEY: "", PIPELINE_INPUT_PATH: "", PIPELINE_RECORDS_JSON: "", PIPELINE_TOKENS_JSON: "" },
+      stdio: "pipe",
+    })).toThrow();
+  });
+
+  it("keeps deployed service and snapshot release paths explicit", () => {
+    expect(readTextFileSync(join(process.cwd(), "deploy/the-house.service"), "utf8")).toMatch(/Environment=PORT=3011/);
+    expect(readTextFileSync(join(process.cwd(), "deploy/the-house-snapshot.service"), "utf8")).toMatch(/WorkingDirectory=\/opt\/the-house\/current/);
+    expect(readTextFileSync(join(process.cwd(), "scripts/snapshot-job.sh"), "utf8")).toMatch(/SNAPSHOT_APP_DIR/);
   });
 });
 

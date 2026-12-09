@@ -77,10 +77,16 @@ export function WalletCheck() {
           if (error instanceof DOMException && error.name === "AbortError") return;
         }
       }
-      if (navigator.clipboard) {
+      const copyText = `${payload.text} ${new URL(payload.path, window.location.origin).toString()}`;
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(copyText);
         setCopied(true);
       } else {
-        setShareError("Sharing is unavailable in this browser. Copy the result text manually.");
+        const textarea = document.createElement("textarea");
+        textarea.value = copyText; textarea.setAttribute("readonly", ""); textarea.style.position = "fixed"; textarea.style.opacity = "0";
+        document.body.appendChild(textarea); textarea.select();
+        const copiedFallback = document.execCommand("copy"); textarea.remove();
+        if (copiedFallback) setCopied(true); else setShareError("Sharing is unavailable in this browser. Copy the result text manually.");
       }
     } catch {
       setShareError("Sharing was canceled or blocked. Copy the result text manually.");
@@ -118,7 +124,7 @@ export function WalletCheck() {
       <div className="section-heading">
         <p className="eyebrow">Read-only wallet check</p>
         <h2 id="wallet-heading">Were you their exit liquidity?</h2>
-        <p>Paste a Solana address to inspect the read-only snapshot. The House never requests a transaction, signature, or private key.</p>
+        <p>Paste an address for a signature-free read-only lookup. Optional Connect buttons use signMessage only; they never request a transaction or private key.</p>
       </div>
       <div className="wallet-form">
         <label htmlFor="wallet-address">Solana address</label>
