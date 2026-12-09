@@ -77,14 +77,16 @@ The contract parser rejects malformed snapshot fields instead of coercing them. 
 
 ## CoinGecko API usage
 
-CoinGecko is optional market context for an operator-run snapshot refresh. The server client allowlists these HTTPS endpoints:
+CoinGecko Onchain is the live ingestion source for an operator-run snapshot refresh. The server client allowlists these HTTPS endpoints:
 
-- `/api/v3/simple/price` for USD price, 24-hour change, and market cap.
-- `/api/v3/coins/markets` for paged market data.
+- `/api/v3/onchain/pools/megafilter` and network pool lists for a bounded Solana token universe.
+- `/api/v3/onchain/networks/{network}/tokens/{token}/top_traders` for repeat-winner evidence.
+- `/api/v3/onchain/wallets/{address}/pnl` and `/api/v3/onchain/networks/{network}/wallets/{address}/trades` for the read-only wallet flow.
+- Token holder charts, top holders, and OHLCV endpoints for token evidence panels.
 
 The client sends `COINGECKO_API_KEY` in the server-side `x-cg-pro-api-key` header. It enforces an HTTPS base URL, an allowlisted path, a request timeout, bounded concurrency, page limits, and a hard call budget. Request failures are redacted before they reach callers.
 
-PR CI and local fixture tests never call CoinGecko. Live refresh belongs outside CI in the separately configured snapshot job. The snapshot job must write validated JSON to its configured output path; it refuses to run without an explicit command and preserves the previous snapshot when publication fails.
+PR CI and local fixture tests never call CoinGecko. Live refresh belongs outside CI in the separately configured snapshot job. With `COINGECKO_API_KEY` set and no offline input override, the default runner builds the bounded Solana universe, fetches top traders, reports coverage gaps, and writes validated JSON to its configured output path. Offline input variables remain available for tests and controlled replays. The wrapper preserves the previous snapshot when publication fails.
 
 ## Solana usage
 
@@ -105,13 +107,6 @@ npm run build
 
 CI runs dependency installation, lint, typecheck, tests, and build without API secrets. It must never be changed to call CoinGecko, Solana RPC, or another live service. If a test needs external data, add a reviewed fixture or cached snapshot instead of adding a network call.
 
-```bash
-cp .env.example .env
-mkdir -p var/lib/the-house/snapshots
-docker compose up --build
-curl http://127.0.0.1:3011/api/health
-```
-
 ## Demo walkthrough
 
 1. Run `npm ci` and `npm run dev`.
@@ -120,7 +115,7 @@ curl http://127.0.0.1:3011/api/health
 4. Select the displayed fixture wallet or choose **Use fixture address** in the wallet-check panel.
 5. Confirm that the result shows the fixture source and the declared analysis window.
 6. Try an unknown valid address to see `insufficient-data`; no fabricated verdict is produced.
-7. Use `curl --fail http://localhost:3000/api/health` to verify the loaded snapshot metadata.
+7. Use `curl --fail http://localhost:3000/api/health` for a local development health check.
 
 ## Limitations
 
@@ -131,6 +126,8 @@ curl http://127.0.0.1:3011/api/health
 - Missing evidence returns an empty or insufficient state instead of an inferred score.
 - The wallet check is read-only and does not establish causality between a user's exit and another wallet's gain.
 - This product is research evidence, not financial advice, a buy signal, or a copy-trading service.
+
+## VPS deployment
 
 1. Install Node 20, create separate `the-house-web` and `the-house-refresh` service users plus a `the-house-data` group, and make both users members of that group. Create `/var/lib/the-house/snapshots` owned by `the-house-refresh:the-house-data` with mode `0750`, giving the web service group read/search access. Keep `/etc/the-house` owned by `root:root` (mode `0755`), and keep both environment files owned by `root:root` (mode `0600`); systemd reads them before switching to the distinct `User=` identities.
 2. Copy the release to a new immutable directory such as `/opt/the-house/releases/<commit>`. Run `npm ci --omit=dev` only after the release has passed CI. Keep `/opt/the-house/current` as a symlink to the active release.
@@ -144,7 +141,7 @@ curl http://127.0.0.1:3011/api/health
 
 ## Snapshot job
 
-Snapshot refresh is intentionally separate from PR CI. `scripts/snapshot-job.sh` is the validated daily snapshot wrapper; start it through systemd with `sudo systemctl start the-house-snapshot.service` so `/etc/the-house/the-house.env` is loaded and the job runs as `the-house-refresh`, keeping the shared lock writable by the timer. It runs the configured real snapshot producer through `SNAPSHOT_JOB_COMMAND`; if the command is absent or fails, the wrapper keeps the previous snapshot and exits non-zero. The command must write JSON to `SNAPSHOT_OUTPUT_PATH` and must not fabricate data.
+Snapshot refresh is intentionally separate from PR CI. `scripts/snapshot-job.sh` is the validated daily snapshot wrapper; start it through systemd with `sudo systemctl start the-house-snapshot.service` so `/etc/the-house/the-house.env` is loaded. By default it runs `node --no-warnings --experimental-strip-types scripts/run-snapshot.mts`; `SNAPSHOT_JOB_COMMAND` is available for controlled operations and tests. A failed command keeps the previous snapshot and exits non-zero. The command must write JSON to `SNAPSHOT_OUTPUT_PATH` and must not fabricate data.
 
 For a daily systemd run:
 
@@ -161,7 +158,7 @@ The job uses `flock` to prevent overlap. It validates JSON, writes to a temporar
 
 ## Rollback
 
-For an application rollback, point `/opt/the-house/current` to the previous release and run `sudo systemctl restart the-house.service`. Verify `/api/health` and inspect `sudo journalctl -u the-house.service -n 100`.
+For an application rollback, point `/opt/the-house/current` to the previous release and run `sudo systemctl restart the-house.service`. Verify a route supported by that release, then inspect `sudo journalctl -u the-house.service -n 100`; do not require `/api/health` when rolling back to a release that predates that route.
 
 For a snapshot rollback, stop both the timer and `the-house-snapshot.service`, wait for the service to stop, restore `latest.json.previous` to `latest.json` with an atomic `mv`, verify `/api/health`, then start the timer again. Never edit `latest.json` in place while the service is running.
 
