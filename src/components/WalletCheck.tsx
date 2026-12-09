@@ -62,8 +62,15 @@ export function WalletCheck() {
     const text = `The House: ${checkedAddress.slice(0, 4)}…${checkedAddress.slice(-4)} ${verdict}. Snapshot ${result.snapshot.analysisWindow}.`;
     setShareError("");
     try {
-      if (navigator.share) await navigator.share({ title: "The House wallet result", text });
-      else if (navigator.clipboard) {
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: "The House wallet result", text });
+          return;
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") return;
+        }
+      }
+      if (navigator.clipboard) {
         await navigator.clipboard.writeText(text);
         setCopied(true);
       } else {
@@ -75,7 +82,7 @@ export function WalletCheck() {
   }
 
   return (
-    <section className="wallet-panel" aria-labelledby="wallet-heading">
+    <section className="wallet-panel" aria-labelledby="wallet-heading" aria-busy={loading}>
       <div className="section-heading">
         <p className="eyebrow">Read-only wallet check</p>
         <h2 id="wallet-heading">Were you their exit liquidity?</h2>
@@ -83,13 +90,13 @@ export function WalletCheck() {
       </div>
       <div className="wallet-form">
         <label htmlFor="wallet-address">Solana address</label>
-        <input id="wallet-address" value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Paste a Solana address" autoComplete="off" />
+        <input id="wallet-address" value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Paste a Solana address" autoComplete="off" aria-describedby={error ? "wallet-error" : undefined} />
         <div className="wallet-actions">
           <button type="button" onClick={() => void checkWallet()} disabled={loading}>{loading ? "Checking…" : "Check wallet"}</button>
           <button className="secondary" type="button" onClick={() => { setAddress(FIXTURE_ADDRESS); void checkWallet(FIXTURE_ADDRESS); }} disabled={loading}>Use fixture address</button>
         </div>
       </div>
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && <p className="form-error" id="wallet-error" role="alert">{error}</p>}
       {result && <div className={`result-card result-${result.verdict}`} aria-live="polite">
         <div className="result-topline"><span className="result-kicker">Snapshot result</span><span className="provenance">{sourceLabel(result.snapshot.source)}</span></div>
         <h3>{result.verdict === "qualified-exit-liquidity" ? "Qualified exit-liquidity pattern" : result.verdict === "insufficient-data" ? "Insufficient data" : "Not qualified"}</h3>

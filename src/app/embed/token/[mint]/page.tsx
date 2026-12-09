@@ -1,0 +1,5 @@
+import { getSnapshot } from "@/lib/server/snapshot";
+import { tokenByParam } from "@/lib/analytics";
+import Link from "next/link";
+export const dynamic = "force-dynamic";
+export default async function TokenEmbed({ params }: { params: Promise<{ mint: string }> }) { const { mint } = await params; const snapshot = getSnapshot(); const token = tokenByParam(snapshot, decodeURIComponent(mint)); return <main className="embed-card">{token ? <><p className="eyebrow">Token snapshot</p><h1>{token.symbol}</h1><p>{token.name}</p><dl><div><dt>House-sold</dt><dd>{token.houseSoldPercent === null || token.houseSoldPercent === undefined ? "Insufficient data" : `${token.houseSoldPercent}%`}</dd></div><div><dt>OHLCV</dt><dd>{token.ohlcv?.length ? `${token.ohlcv.length} points` : "Unavailable"}</dd></div><div><dt>Source</dt><dd>{snapshot.source}</dd></div></dl><Link href={`/token/${encodeURIComponent(token.mint ?? token.id)}`}>Open full token evidence →</Link></> : <p>Token not found in this snapshot.</p>}</main>; }

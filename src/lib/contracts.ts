@@ -8,6 +8,10 @@ export interface TokenSnapshot {
   priceUsd: number | null;
   priceChange24hPercent: number | null;
   marketCapUsd: number | null;
+  mint?: string | null;
+  houseSoldPercent?: number | null;
+  labelled?: boolean | null;
+  ohlcv?: Array<{ time: string; open: number; high: number; low: number; close: number; volume: number }>;
 }
 
 export interface WalletSnapshot {
@@ -131,6 +135,14 @@ export function parseHouseSnapshot(value: unknown): HouseSnapshot {
 
   const tokens = root.tokens.map((item, index) => {
     const row = objectRecord(item, `snapshot.tokens[${index}]`);
+    const ohlcv = row.ohlcv === undefined || row.ohlcv === null ? [] : Array.isArray(row.ohlcv) ? row.ohlcv.map((point, pointIndex) => {
+      const entry = objectRecord(point, `snapshot.tokens[${index}].ohlcv[${pointIndex}]`);
+      if (typeof entry.time !== "string" || ["open", "high", "low", "close", "volume"].some((key) => typeof entry[key] !== "number" || !Number.isFinite(entry[key] as number))) throw new ContractError(`snapshot.tokens[${index}].ohlcv is invalid`);
+      return { time: entry.time, open: entry.open as number, high: entry.high as number, low: entry.low as number, close: entry.close as number, volume: entry.volume as number };
+    }) : (() => { throw new ContractError(`snapshot.tokens[${index}].ohlcv must be an array`); })();
+    if (row.mint !== undefined && row.mint !== null && typeof row.mint !== "string") throw new ContractError(`snapshot.tokens[${index}].mint is invalid`);
+    if (row.houseSoldPercent !== undefined && row.houseSoldPercent !== null && (typeof row.houseSoldPercent !== "number" || !Number.isFinite(row.houseSoldPercent))) throw new ContractError(`snapshot.tokens[${index}].houseSoldPercent is invalid`);
+    if (row.labelled !== undefined && row.labelled !== null && typeof row.labelled !== "boolean") throw new ContractError(`snapshot.tokens[${index}].labelled is invalid`);
     return {
       id: stringField(row.id, `snapshot.tokens[${index}].id`),
       symbol: stringField(row.symbol, `snapshot.tokens[${index}].symbol`),
@@ -138,6 +150,10 @@ export function parseHouseSnapshot(value: unknown): HouseSnapshot {
       priceUsd: nullableNumber(row.priceUsd, `snapshot.tokens[${index}].priceUsd`),
       priceChange24hPercent: nullableNumber(row.priceChange24hPercent, `snapshot.tokens[${index}].priceChange24hPercent`),
       marketCapUsd: nullableNumber(row.marketCapUsd, `snapshot.tokens[${index}].marketCapUsd`),
+      mint: row.mint as string | null | undefined,
+      houseSoldPercent: row.houseSoldPercent as number | null | undefined,
+      labelled: row.labelled as boolean | null | undefined,
+      ohlcv,
     };
   });
 
