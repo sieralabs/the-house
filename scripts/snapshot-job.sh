@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+umask 022
 
 # Operator-run only. CI must not invoke this script or receive API credentials.
 # Set SNAPSHOT_JOB_COMMAND to the real pipeline command when that pipeline exists.
@@ -30,6 +31,7 @@ trap cleanup EXIT
 if [[ -f "$previous" ]]; then cp -- "$previous" "$backup"; fi
 SNAPSHOT_OUTPUT_PATH="$temporary" bash -c "$job_command"
 [[ -s "$temporary" ]] || { echo "Snapshot command produced no output; retaining the previous snapshot." >&2; exit 1; }
+chmod 0644 -- "$temporary"
 python3 - "$temporary" <<'PY'
 import json
 import math
@@ -80,6 +82,8 @@ for index, row in enumerate(tokens):
         nullable_number(require_field(row, field, f"snapshot.tokens[{index}]"), f"snapshot.tokens[{index}].{field}")
 PY
 mv -f -- "$temporary" "$previous"
+chmod 0644 -- "$previous"
+if [[ -f "$backup" ]]; then chmod 0644 -- "$backup"; fi
 if [[ -f "$backup" ]]; then
   echo "Published snapshot to $previous; rollback copy retained at $backup"
 else
