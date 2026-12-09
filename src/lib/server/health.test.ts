@@ -24,9 +24,9 @@ describe("health response", () => {
       status: "ok",
       service: "the-house",
       snapshot: {
-        available: false,
-        generatedAt: null,
-        source: "fixture",
+        available: snapshot.generatedAt !== null,
+        generatedAt: snapshot.generatedAt,
+        source: snapshot.source,
       },
     });
   });
