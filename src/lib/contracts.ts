@@ -38,6 +38,16 @@ export interface WalletEvidence {
   pnlMethod: "realized trade PnL from snapshot";
 }
 
+export interface SnapshotCoverage {
+  targetUniverse: number;
+  candidateCount: number;
+  validatedTokenCount: number;
+  pagesFetched: number;
+  pageLimit: number;
+  complete: boolean;
+  gaps: string[];
+}
+
 export interface HouseSnapshot {
   schemaVersion: 1;
   generatedAt: string | null;
@@ -46,6 +56,7 @@ export interface HouseSnapshot {
   wallets: WalletSnapshot[];
   tokens: TokenSnapshot[];
   walletEvidence: WalletEvidence[];
+  coverage?: SnapshotCoverage;
 }
 
 export interface WalletCheckResponse {
@@ -181,7 +192,16 @@ export function parseHouseSnapshot(value: unknown): HouseSnapshot {
     };
   });
 
-  return { schemaVersion: 1, generatedAt: root.generatedAt as string | null, source: root.source, analysisWindow: root.analysisWindow, wallets, tokens, walletEvidence };
+  let coverage: SnapshotCoverage | undefined;
+  if (root.coverage !== undefined) {
+    const row = objectRecord(root.coverage, "snapshot.coverage");
+    const numericKeys = ["targetUniverse", "candidateCount", "validatedTokenCount", "pagesFetched", "pageLimit"] as const;
+    if (numericKeys.some((key) => typeof row[key] !== "number" || !Number.isInteger(row[key]) || (row[key] as number) < 0) || typeof row.complete !== "boolean" || !Array.isArray(row.gaps) || row.gaps.some((gap) => typeof gap !== "string")) {
+      throw new ContractError("snapshot.coverage is invalid");
+    }
+    coverage = { targetUniverse: row.targetUniverse as number, candidateCount: row.candidateCount as number, validatedTokenCount: row.validatedTokenCount as number, pagesFetched: row.pagesFetched as number, pageLimit: row.pageLimit as number, complete: row.complete as boolean, gaps: row.gaps as string[] };
+  }
+  return { schemaVersion: 1, generatedAt: root.generatedAt as string | null, source: root.source, analysisWindow: root.analysisWindow, wallets, tokens, walletEvidence, coverage };
 }
 
 export function parseCoinGeckoSimplePriceResponse(value: unknown): CoinGeckoSimplePriceResponse {
