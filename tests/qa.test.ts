@@ -4,10 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import fixture from "@/fixtures/pipeline.json";
+import { snapshot as appSnapshot } from "@/data/snapshot";
 import { parseHouseSnapshot } from "@/lib/contracts";
 import { getHealthResponse } from "@/lib/server/health";
 import { walletVerdictFromSnapshot } from "@/lib/ui";
 import { isValidSolanaAddress } from "@/lib/wallet";
+import { POST as walletCheck } from "@/app/api/wallet/check/route";
 
 const snapshotJob = join(process.cwd(), "scripts/snapshot-job.sh");
 const validAddress = "11111111111111111111111111111111";
@@ -61,6 +63,42 @@ describe("offline main flow and contracts", () => {
         source: "fixture",
       },
     });
+  });
+
+  it("keeps dashboard metrics consistent with the fixture snapshot", async () => {
+    const snapshot = parseHouseSnapshot(appSnapshot);
+    const evidenceRows = snapshot.walletEvidence.reduce((sum, wallet) => sum + wallet.observations.length, 0);
+    expect(snapshot.wallets).toHaveLength(1);
+    expect(snapshot.tokens).toHaveLength(2);
+    expect(evidenceRows).toBe(2);
+    expect(new Set(snapshot.walletEvidence.flatMap((wallet) => wallet.observations.map((row) => row.tokenId)))).toEqual(
+      new Set(snapshot.tokens.map((token) => token.id)),
+    );
+  });
+
+  it("returns insufficient-data for an unknown valid wallet without fabricating evidence", async () => {
+    const response = await walletCheck(new Request("http://localhost/api/wallet/check", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ address: "11111111111111111111111111111112" }),
+    }));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      ok: true,
+      verdict: "insufficient-data",
+      evidence: null,
+      snapshot: { source: "fixture" },
+    });
+  });
+
+  it("rejects invalid wallet input before any lookup", async () => {
+    const response = await walletCheck(new Request("http://localhost/api/wallet/check", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ address: "not-a-wallet" }),
+    }));
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ error: "Enter a valid Solana address." });
   });
 });
 

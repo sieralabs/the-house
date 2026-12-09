@@ -1,20 +1,109 @@
 # The House
 
-The House is a Next.js application for studying repeat-winner Solana wallets. The production shape is a standalone Node 20 service with a read-only snapshot volume.
+[![CI](https://img.shields.io/badge/CI-offline%20fixture%20only-2f6f5e)](#testing-and-ci)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org/)
+[![Solana](https://img.shields.io/badge/Solana-read--only-9945ff)](https://solana.com/)
 
-## Local checks
+> **The House finds repeat winners across Solana tokens and checks whether a wallet's recorded losses overlap with their realized gains.**
+
+<!-- Screenshot placeholder: replace with an owner-approved product screenshot. -->
+![The House dashboard screenshot placeholder](docs/assets/the-house-dashboard-placeholder.png)
+
+<!-- Banner placeholder: replace with an owner-approved project banner. -->
+
+## What it does
+
+The House presents a read-only snapshot of wallets, token context, and wallet evidence for a stated analysis window. It ranks the wallets present in the snapshot, shows the evidence rows behind the pattern, and lets a visitor check a canonical Solana address against that same snapshot.
+
+The app does not sign transactions, request private keys, infer missing PnL, or provide a buy or copy-trading signal. A result is only as complete as the snapshot that produced it.
+
+<!-- Owner-supplied demo video placeholder: add the approved demo URL here. -->
+**Demo video:** `[Owner-supplied demo video URL]`
+
+## Local setup
+
+Requirements: Node.js 20 and npm.
 
 ```bash
+git clone <repository-url>
+cd the-house
 npm ci
+cp .env.example .env
+npm run dev
+```
+
+Open <http://localhost:3000>. The app uses the checked-in fixture when `SNAPSHOT_PATH` is unset or when the configured snapshot is missing or invalid. The fixture address shown by the UI is `11111111111111111111111111111111`.
+
+`.env.example` contains names and safe defaults only. Copy it to `.env` for local configuration, keep real credentials out of Git, and never expose `COINGECKO_API_KEY` through a `NEXT_PUBLIC_*` variable. Fixture-only development does not need a CoinGecko key.
+
+For a local Docker run:
+
+```bash
+cp .env.example .env
+mkdir -p var/lib/the-house/snapshots
+docker compose up --build
+curl --fail http://127.0.0.1:3000/api/health
+```
+
+The app reads `SNAPSHOT_PATH`, which defaults to `/var/lib/the-house/snapshots/latest.json`. Runtime snapshots are not committed.
+
+## Architecture
+
+```text
+Browser
+  ├─ Next.js dashboard and wallet-check form
+  └─ POST /api/wallet/check
+          │
+          ▼
+  Snapshot loader
+  ├─ valid JSON at SNAPSHOT_PATH → parsed snapshot
+  └─ missing or invalid file      → checked-in fixture
+          │
+          ├─ GET /api/health
+          └─ read-only UI metrics, wallet evidence, and verdict
+
+Operator-run snapshot job (outside PR CI)
+  └─ optional CoinGecko request → validated latest.json
+```
+
+The main routes are:
+
+- `/` renders the dashboard from the loaded snapshot.
+- `/wallet/[address]` renders a shareable read-only wallet card.
+- `GET /api/health` reports snapshot availability, source, and generation time.
+- `POST /api/wallet/check` accepts `{ "address": "..." }`, validates the address, and returns `qualified-exit-liquidity`, `not-qualified`, or `insufficient-data`.
+
+The contract parser rejects malformed snapshot fields instead of coercing them. The loader falls back to the fixture when a runtime snapshot cannot be parsed.
+
+## CoinGecko API usage
+
+CoinGecko is optional market context for an operator-run snapshot refresh. The server client allowlists these HTTPS endpoints:
+
+- `/api/v3/simple/price` for USD price, 24-hour change, and market cap.
+- `/api/v3/coins/markets` for paged market data.
+
+The client sends `COINGECKO_API_KEY` in the server-side `x-cg-pro-api-key` header. It enforces an HTTPS base URL, an allowlisted path, a request timeout, bounded concurrency, page limits, and a hard call budget. Request failures are redacted before they reach callers.
+
+PR CI and local fixture tests never call CoinGecko. Live refresh belongs outside CI in the separately configured snapshot job. The snapshot job must write validated JSON to its configured output path; it refuses to run without an explicit command and preserves the previous snapshot when publication fails.
+
+## Solana usage
+
+The app uses Solana addresses as identifiers. It validates canonical base58 public keys as 32-byte values before a wallet check. It does not connect to Solana RPC, read chain state, submit transactions, request signatures, or handle private keys.
+
+## Testing and CI
+
+Install dependencies and run the same checks used by CI:
+
+```bash
 npm run lint
 npm run typecheck
 npm test
 npm run build
 ```
 
-The test suite uses only local fixtures. CI runs the same checks and never receives API secrets or calls CoinGecko, Solana RPC, or another live API.
+`npm test` runs Vitest unit and contract tests plus Node smoke tests. The suite reads only checked-in fixtures and temporary local files. It covers snapshot parsing, deterministic ranking and metric invariants, malformed-data rejection, unknown-wallet no-result behavior, route validation, secret non-exposure, and atomic snapshot publication.
 
-## Local Docker run
+CI runs dependency installation, lint, typecheck, tests, and build without API secrets. It must never be changed to call CoinGecko, Solana RPC, or another live service. If a test needs external data, add a reviewed fixture or cached snapshot instead of adding a network call.
 
 ```bash
 cp .env.example .env
@@ -23,11 +112,25 @@ docker compose up --build
 curl http://127.0.0.1:3011/api/health
 ```
 
-`SNAPSHOT_PATH` points to `latest.json`. If the file is absent or invalid, the app serves the checked-in empty fixture. Runtime snapshots belong under `/var/lib/the-house/snapshots` and are not committed.
+## Demo walkthrough
 
-## SSH deployment
+1. Run `npm ci` and `npm run dev`.
+2. Open `/` and confirm the badge says `Fixture demo` or `Not live`.
+3. Review the analysis window, wallet count, token count, and evidence-row count.
+4. Select the displayed fixture wallet or choose **Use fixture address** in the wallet-check panel.
+5. Confirm that the result shows the fixture source and the declared analysis window.
+6. Try an unknown valid address to see `insufficient-data`; no fabricated verdict is produced.
+7. Use `curl --fail http://localhost:3000/api/health` to verify the loaded snapshot metadata.
 
-The examples below assume a Debian or Ubuntu VPS and a deploy user with access to `/opt/the-house`.
+## Limitations
+
+- The fixture is demonstration data, not live analytics.
+- A runtime snapshot covers only its declared wallets, tokens, method, and analysis window.
+- CoinGecko market context does not prove wallet profit or wallet ownership.
+- Realized PnL depends on the upstream snapshot and its declared method.
+- Missing evidence returns an empty or insufficient state instead of an inferred score.
+- The wallet check is read-only and does not establish causality between a user's exit and another wallet's gain.
+- This product is research evidence, not financial advice, a buy signal, or a copy-trading service.
 
 1. Install Node 20, create separate `the-house-web` and `the-house-refresh` service users plus a `the-house-data` group, and make both users members of that group. Create `/var/lib/the-house/snapshots` owned by `the-house-refresh:the-house-data` with mode `0750`, giving the web service group read/search access. Keep `/etc/the-house` owned by `root:root` (mode `0755`), and keep both environment files owned by `root:root` (mode `0600`); systemd reads them before switching to the distinct `User=` identities.
 2. Copy the release to a new immutable directory such as `/opt/the-house/releases/<commit>`. Run `npm ci --omit=dev` only after the release has passed CI. Keep `/opt/the-house/current` as a symlink to the active release.
@@ -35,7 +138,9 @@ The examples below assume a Debian or Ubuntu VPS and a deploy user with access t
 4. Install `deploy/the-house.service` into `/etc/systemd/system/`, then run `sudo systemctl daemon-reload`, `sudo systemctl enable --now the-house.service`, and `curl --fail http://127.0.0.1:3011/api/health`.
 5. Put a reverse proxy and TLS termination in front of port 3011. Expose only the proxy port to the public network.
 
-The Docker path is equivalent: build the image on the VPS or in a trusted image pipeline, set `THE_HOUSE_DATA_GID` to the group ID owning the host snapshot directory, mount that directory read-only, and start `docker compose up -d`. The container runs as UID 1001 with that group for read/search access and has no write access to the mounted snapshot directory.
+## Repository notes
+
+`src/data/snapshot.ts` is the checked-in fallback used by the application. `src/fixtures/pipeline.json` is a small parser/pipeline fixture used by tests. `scripts/snapshot-job.sh` and the files under `deploy/` describe the operator-managed refresh path; they are intentionally separate from PR CI.
 
 ## Snapshot job
 
@@ -63,3 +168,5 @@ For a snapshot rollback, stop both the timer and `the-house-snapshot.service`, w
 ## CI and secrets policy
 
 `.github/workflows/ci.yml` is limited to dependency installation, lint, typecheck, unit tests, and build. It has no secret context and must not be changed to call live APIs. Live snapshot refresh, if enabled later, must remain an operator-controlled workflow or VPS timer outside PR CI.
+
+Do not commit `.env`, credentials, runtime snapshots, or owner-restricted media. Replace the screenshot, banner, and demo-video placeholders only with approved assets.
