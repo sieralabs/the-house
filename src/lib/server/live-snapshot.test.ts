@@ -46,7 +46,7 @@ describe("live snapshot builder", () => {
   it("accepts numeric strings and object-shaped top traders while preserving mint case", async () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(json({ data: [{ id: "POOL-X", type: "pool", attributes: { base_token_price_usd: "1.25", price_change_percentage_24h: "2", market_cap_usd: "1000" }, relationships: { base_token: { data: { id: "token-x" } } } }], included: [{ id: "token-x", type: "token", attributes: { address: "MintCase", symbol: "AAA", name: "Alpha" } }] }))
-      .mockResolvedValueOnce(json({ data: { id: "traders", type: "top_traders", attributes: { traders: [{ address: "WalletCase", realized_profit_usd: "42", won: true, observed_at: "2026-01-01T00:00:00Z" }] } } }));
+      .mockResolvedValueOnce(json({ data: { id: "traders", type: "top_traders", attributes: { traders: [{ address: "WalletCase", realized_profit_usd: "42" }] } } }));
     const result = await buildLiveSolanaSnapshot({ smallUniverse: true, universeLimit: 1 }, config);
     expect(result.tokens[0]).toMatchObject({ id: "token-x", mint: "MintCase", priceUsd: 1.25 });
     expect(result.records[0]).toMatchObject({ walletAddress: "WalletCase", realizedPnlUsd: 42, tokenId: "token-x" });
