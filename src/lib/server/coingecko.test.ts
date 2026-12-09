@@ -46,7 +46,7 @@ describe("CoinGecko Onchain client", () => {
   it("constructs holders chart requests without exposing credentials", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(response());
     const { fetchHoldersChart } = await import("@/lib/server/coingecko");
-    await fetchHoldersChart("solana", "Token/Address", config());
+    await fetchHoldersChart("solana", "So11111111111111111111111111111111111111112", config());
     expect(String(fetchMock.mock.calls[0][0])).toContain("/holders_chart");
     expect((fetchMock.mock.calls[0][1] as RequestInit).headers).toEqual({ "x-cg-pro-api-key": "test-key" });
   });
