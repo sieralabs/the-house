@@ -57,7 +57,7 @@ describe("CoinGecko Onchain client", () => {
   });
 
   it("rejects a public API key and a budget at the hard limit", () => {
-    expect(() => getCoinGeckoConfig({ COINGECKO_API_KEY: "secret", NEXT_PUBLIC_COINGECKO_API_KEY: "bad" })).toThrow(/Public/);
+    expect(() => getCoinGeckoConfig({ NODE_ENV: "test", COINGECKO_API_KEY: "secret", NEXT_PUBLIC_COINGECKO_API_KEY: "bad" })).toThrow(/Public/);
     expect(() => new CoinGeckoRefreshBudget(5000)).toThrow(/below/);
   });
 });
