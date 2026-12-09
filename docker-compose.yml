@@ -11,6 +11,8 @@ services:
       SNAPSHOT_PATH: /var/lib/the-house/snapshots/latest.json
     ports:
       - "127.0.0.1:${THE_HOUSE_PORT:-3000}:3000"
+    group_add:
+      - "${THE_HOUSE_DATA_GID:-1001}"
     volumes:
       - ${SNAPSHOT_DIR:-./var/lib/the-house/snapshots}:/var/lib/the-house/snapshots:ro
     read_only: true

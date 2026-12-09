@@ -35,11 +35,11 @@ The examples below assume a Debian or Ubuntu VPS and a deploy user with access t
 4. Install `deploy/the-house.service` into `/etc/systemd/system/`, then run `sudo systemctl daemon-reload`, `sudo systemctl enable --now the-house.service`, and `curl --fail http://127.0.0.1:3000/api/health`.
 5. Put a reverse proxy and TLS termination in front of port 3000. Expose only the proxy port to the public network.
 
-The Docker path is equivalent: build the image on the VPS or in a trusted image pipeline, mount the snapshot directory read-only, and start `docker compose up -d`. The container runs as UID 1001 and has no write access to the mounted snapshot directory.
+The Docker path is equivalent: build the image on the VPS or in a trusted image pipeline, set `THE_HOUSE_DATA_GID` to the group ID owning the host snapshot directory, mount that directory read-only, and start `docker compose up -d`. The container runs as UID 1001 with that group for read/search access and has no write access to the mounted snapshot directory.
 
 ## Snapshot job
 
-Snapshot refresh is intentionally separate from PR CI. `scripts/snapshot-job.sh` is a manual/daily skeleton and must always be run as `the-house-refresh` (for example, `sudo -u the-house-refresh -- /usr/local/lib/the-house/snapshot-job.sh`) so the shared lock remains writable by the systemd timer. It refuses to run until `SNAPSHOT_JOB_COMMAND` is configured, so it cannot fabricate data or make an accidental live API call. The configured command must write JSON to `SNAPSHOT_OUTPUT_PATH`.
+Snapshot refresh is intentionally separate from PR CI. `scripts/snapshot-job.sh` is a manual/daily skeleton; start it through systemd with `sudo systemctl start the-house-snapshot.service` so `/etc/the-house/the-house.env` is loaded and the job runs as `the-house-refresh`, keeping the shared lock writable by the timer. It refuses to run until `SNAPSHOT_JOB_COMMAND` is configured, so it cannot fabricate data or make an accidental live API call. The configured command must write JSON to `SNAPSHOT_OUTPUT_PATH`.
 
 For a daily systemd run:
 
