@@ -137,6 +137,8 @@ The dashboard also links to the weekly report, methodology, business model, toke
 
 ## VPS deployment
 
+Live demo: [the-house.sieralabs.com](https://the-house.sieralabs.com/). The public reverse proxy forwards to the application on port 3011; ports 3000 and 3010 belong to other services and are left untouched.
+
 1. Install Node.js >=22.12.0, create separate `the-house-web` and `the-house-refresh` service users plus a `the-house-data` group, and make both users members of that group. Create `/var/lib/the-house/snapshots` owned by `the-house-refresh:the-house-data` with mode `0750`, giving the web service group read/search access. Keep `/etc/the-house` owned by `root:root` (mode `0755`), and keep both environment files owned by `root:root` (mode `0600`); systemd reads them before switching to the distinct `User=` identities.
 2. Copy the release to a new immutable directory such as `/opt/the-house/releases/<commit>`. Run `npm ci --omit=dev` only after the release has passed CI. Keep `/opt/the-house/current` as a symlink to the active release.
 3. Copy `.env.example` to `/etc/the-house/the-house.env` for the snapshot writer, retaining `COINGECKO_API_KEY` only there, then run `sudo chown root:root /etc/the-house/the-house.env && sudo chmod 0600 /etc/the-house/the-house.env`. Copy `deploy/the-house-web.env.example` to `/etc/the-house/the-house-web.env`, set a long random `WALLET_SIGNIN_SECRET`, and never copy `COINGECKO_API_KEY` into the web environment. Keep both files `root:root` mode `0600`. For the systemd units, keep `SNAPSHOT_DIR=/var/lib/the-house/snapshots`, `SNAPSHOT_LOCK_PATH=/run/lock/the-house-snapshot.lock`, and the published filename `latest.json`. If a non-default snapshot directory is required, set the same `SNAPSHOT_DIR` in the writer environment and add a systemd drop-in granting the snapshot unit write access and the web unit read access to that exact directory; if a non-default filename is required, put only the matching `SNAPSHOT_PATH` in the web file. Never give the web service writer credentials. Do not put secrets in Git, Docker image layers, or CI logs.
@@ -163,6 +165,8 @@ systemctl list-timers the-house-snapshot.timer
 ```
 
 The job uses `flock` to prevent overlap. It validates JSON, writes to a temporary file, and atomically renames it to `latest.json`. A failed command leaves the previous snapshot in place. Keep the previous snapshot until the new file has passed application health checks; delete it only after a successful deployment window.
+
+The production monitor is separate from the writer. Install `deploy/the-house-monitor.service` and `deploy/the-house-monitor.timer` to check `/api/health`, snapshot freshness, non-empty token/wallet evidence, and declared coverage gaps every 15 minutes. Partial coverage produces a warning in the systemd journal; stale, empty, malformed, or unavailable snapshots produce a non-zero result. The monitor never reads or sends the CoinGecko key.
 
 ## Rollback
 
