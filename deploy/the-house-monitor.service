@@ -1,0 +1,18 @@
+[Unit]
+Description=The House snapshot health monitor
+After=network-online.target the-house.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=the-house-refresh
+Group=the-house-data
+WorkingDirectory=/opt/the-house/current
+Environment=SNAPSHOT_PATH=/var/lib/the-house/snapshots/latest.json
+Environment=HOUSE_HEALTH_URL=http://127.0.0.1:3011/api/health
+Environment=SNAPSHOT_MAX_AGE_HOURS=26
+ExecStart=/usr/bin/node /opt/the-house/current/scripts/monitor-snapshot.mjs
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadOnlyPaths=/var/lib/the-house/snapshots
