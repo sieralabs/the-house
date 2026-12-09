@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-01-01T00:00:00.000Z",
+  "source": "fixture",
+  "wallets": [{"address":"wallet-a","rank":1,"realizedPnlUsd":1200,"winRatePercent":66.7,"tokenCount":2}],
+  "tokens": [{"id":"solana","symbol":"SOL","name":"Solana","priceUsd":100,"priceChange24hPercent":1.5,"marketCapUsd":50000000000}]
+}

@@ -3,12 +3,8 @@
 # RPC-SAFE BY DESIGN:
 # - This workflow NEVER receives a CoinGecko API key and NEVER calls the live
 #   CoinGecko API (or any live RPC). It only builds, lints, and typechecks.
-# - The ONLY workflow that touches the live API is the daily snapshot cron
-#   (.github/workflows/snapshot.yml, added later with the data pipeline),
-#   which uses the COINGECKO_API_KEY repository secret, is capped at ~5,000
-#   calls per refresh, and runs once a day — never on push or pull_request.
-# - Do NOT add a live-API step to this workflow. If a live smoke test is ever
-#   needed, add it as a manual workflow_dispatch job, never automatic.
+# - Live snapshot refresh is an operator-run VPS job outside this workflow.
+# - Do NOT add a live-API step, secret, or credential context to this workflow.
 
 name: CI
 
@@ -35,4 +31,5 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm test
       - run: npm run build
