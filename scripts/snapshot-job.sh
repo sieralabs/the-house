@@ -8,7 +8,7 @@ umask 022
 
 snapshot_dir="${SNAPSHOT_DIR:-/var/lib/the-house/snapshots}"
 lock_path="${SNAPSHOT_LOCK_PATH:-/run/lock/the-house-snapshot.lock}"
-job_command="${SNAPSHOT_JOB_COMMAND:-node --experimental-strip-types scripts/run-snapshot.ts}"
+job_command="${SNAPSHOT_JOB_COMMAND:-node --experimental-strip-types scripts/run-snapshot.mts}"
 
 mkdir -p "$snapshot_dir" "$(dirname "$lock_path")"
 exec 9>"$lock_path"
