@@ -87,6 +87,8 @@ The client sends `COINGECKO_API_KEY` in the server-side `x-cg-pro-api-key` heade
 
 PR CI and local fixture tests never call CoinGecko. Live refresh belongs outside CI in the separately configured snapshot job. With `COINGECKO_API_KEY` set and no offline input override, the default runner builds the bounded Solana universe, fetches top traders, reports coverage gaps, and writes validated JSON to its configured output path. Offline input variables remain available for tests and controlled replays. The wrapper preserves the previous snapshot when publication fails.
 
+Live refresh also enables bounded wallet PnL/trades enrichment for up to 25 observed wallets and token OHLCV/holder enrichment for up to 10 tokens. Set `ENRICH_WALLETS=0` or `ENRICH_TOKENS=0` for a controlled replay; unavailable provider endpoints remain coverage gaps and are never replaced with fabricated values.
+
 ## Solana usage
 
 The app uses Solana addresses as identifiers. It validates canonical base58 public keys as 32-byte values before a wallet check. It does not connect to Solana RPC, read chain state, submit transactions, request signatures, or handle private keys.
@@ -100,9 +102,12 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+npm run e2e-smoke
 ```
 
 `npm test` runs Vitest unit and contract tests plus Node smoke tests. The suite reads only checked-in fixtures and temporary local files. It covers snapshot parsing, deterministic ranking and metric invariants, malformed-data rejection, unknown-wallet no-result behavior, route validation, secret non-exposure, and atomic snapshot publication.
+
+`npm run e2e-smoke` builds the production app, starts a separate local production server, checks the homepage, weekly report, methodology, health endpoint, and invalid wallet input, then terminates the server process.
 
 CI runs dependency installation, lint, typecheck, tests, and build without API secrets. It must never be changed to call CoinGecko, Solana RPC, or another live service. If a test needs external data, add a reviewed fixture or cached snapshot instead of adding a network call.
 
