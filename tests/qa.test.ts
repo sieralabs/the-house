@@ -10,7 +10,7 @@ import { walletVerdictFromSnapshot } from "@/lib/ui";
 import { isValidSolanaAddress } from "@/lib/wallet";
 
 const snapshotJob = join(process.cwd(), "scripts/snapshot-job.sh");
-const validAddress = "7Yj2n3b4c5D6e7F8g9H1i2J3k4L5m6N7o8P9q";
+const validAddress = "11111111111111111111111111111111";
 
 function runSnapshotJob(directory: string, payload: string) {
   return execFileSync(snapshotJob, [], {
