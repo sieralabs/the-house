@@ -45,6 +45,9 @@ export async function fetchCoinGeckoSimplePrice(
     ? config.baseUrl
     : `${config.baseUrl}/`;
   const url = new URL("simple/price", baseUrl);
+  if (url.protocol !== "https:") {
+    throw new Error("CoinGecko base URL must use HTTPS.");
+  }
   url.searchParams.set("ids", coinIds.join(","));
   url.searchParams.set("vs_currencies", "usd");
   url.searchParams.set("include_24hr_change", "true");

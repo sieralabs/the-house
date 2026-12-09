@@ -28,7 +28,7 @@ export interface HouseSnapshot {
 export interface CoinGeckoSimplePriceResponse {
   [coinId: string]: {
     usd?: number;
-    usd_24h_change?: number;
+    usd_24h_change?: number | null;
     usd_market_cap?: number;
   };
 }
