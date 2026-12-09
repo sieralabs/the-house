@@ -111,6 +111,8 @@ npm run e2e-smoke
 
 CI runs dependency installation, lint, typecheck, tests, and build without API secrets. It must never be changed to call CoinGecko, Solana RPC, or another live service. If a test needs external data, add a reviewed fixture or cached snapshot instead of adding a network call.
 
+The same checks run on every pull request before a release is merged.
+
 ## Demo walkthrough
 
 1. Run `npm ci` and `npm run dev`.
