@@ -6,6 +6,10 @@ import { isValidSolanaAddress } from "@/lib/wallet";
 
 const FIXTURE_ADDRESS = "11111111111111111111111111111111";
 
+function sourceLabel(source: WalletCheckResponse["snapshot"]["source"]) {
+  return source === "fixture" ? "Fixture demo" : "CoinGecko snapshot";
+}
+
 function formatUsd(value: number | null) {
   return value === null ? "Unavailable" : `${value < 0 ? "−" : ""}$${Math.abs(value).toLocaleString()}`;
 }
@@ -63,11 +67,11 @@ export function WalletCheck() {
       <div className="section-heading">
         <p className="eyebrow">Read-only wallet check</p>
         <h2 id="wallet-heading">Were you their exit liquidity?</h2>
-        <p>Connect means message-sign-in only. The House never requests a transaction or private key.</p>
+        <p>Paste a Solana address to inspect the read-only snapshot. The House never requests a transaction, signature, or private key.</p>
       </div>
       <div className="wallet-form">
         <label htmlFor="wallet-address">Solana address</label>
-        <input id="wallet-address" value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Paste a wallet address" autoComplete="off" />
+        <input id="wallet-address" value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Paste a Solana address" autoComplete="off" />
         <div className="wallet-actions">
           <button type="button" onClick={() => void checkWallet()} disabled={loading}>{loading ? "Checking…" : "Check wallet"}</button>
           <button className="secondary" type="button" onClick={() => { setAddress(FIXTURE_ADDRESS); void checkWallet(FIXTURE_ADDRESS); }} disabled={loading}>Use fixture address</button>
@@ -75,12 +79,12 @@ export function WalletCheck() {
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       {result && <div className={`result-card result-${result.verdict}`} aria-live="polite">
-        <div className="result-topline"><span className="result-kicker">Snapshot result</span><span className="provenance">{result.snapshot.source} fixture</span></div>
+        <div className="result-topline"><span className="result-kicker">Snapshot result</span><span className="provenance">{sourceLabel(result.snapshot.source)}</span></div>
         <h3>{result.verdict === "qualified-exit-liquidity" ? "Qualified exit-liquidity pattern" : result.verdict === "insufficient-data" ? "Insufficient data" : "Not qualified"}</h3>
         <p>{result.reason}</p>
         {result.evidence && <div className="evidence-list">{result.evidence.observations.map((observation) => <div className="evidence-row" key={observation.tokenId}><strong>{observation.tokenSymbol}</strong><span>Your PnL {formatUsd(observation.userPnlUsd)}</span><span>Repeat winner {formatUsd(observation.repeatWinnerPnlUsd)}</span></div>)}</div>}
         <div className="result-meta"><span>{result.snapshot.analysisWindow}</span><span>{result.evidence?.pnlMethod ?? "Evidence is not present in this snapshot."}</span></div>
-        <button className="share-button" type="button" onClick={() => void shareResult}>{copied ? "Copied result" : "Share result card"}</button>
+        <button className="share-button" type="button" onClick={() => void shareResult()}>{copied ? "Copied result" : "Share result card"}</button>
       </div>}
     </section>
   );
