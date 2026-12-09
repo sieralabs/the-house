@@ -1,6 +1,7 @@
 import { WalletVerdictCard } from "@/components/HouseUi";
 import { getSnapshot } from "@/lib/server/snapshot";
 import { walletVerdictFromSnapshot } from "@/lib/ui";
+import { isValidSolanaAddress } from "@/lib/wallet";
 import Link from "next/link";
 
 export default async function WalletPage({
@@ -10,7 +11,10 @@ export default async function WalletPage({
 }) {
   const { address } = await params;
   const snapshot = getSnapshot();
-  const wallet = snapshot.wallets.find((item) => item.address === decodeURIComponent(address));
+  const decodedAddress = decodeURIComponent(address);
+  const wallet = isValidSolanaAddress(decodedAddress)
+    ? snapshot.wallets.find((item) => item.address === decodedAddress)
+    : undefined;
 
   return (
     <main className="verdict-page">

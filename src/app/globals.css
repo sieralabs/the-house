@@ -118,3 +118,37 @@ em { color: var(--lime); font-style: normal; }
   .token-card-1 { margin-left: 15px; } .token-card-2 { margin-left: 28px; }
   .verdict-grid { gap: 16px; grid-template-columns: 1fr; }
 }
+
+.fixture-note {
+  color: var(--accent);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  margin-top: 1.5rem;
+  text-transform: uppercase;
+}
+
+.wallet-panel { border-top: 1px solid var(--border); margin-top: 5rem; padding-top: 4rem; }
+.section-heading { max-width: 600px; }
+.section-heading > p:last-child { color: var(--muted); line-height: 1.5; }
+.wallet-form { display: grid; gap: 0.65rem; margin-top: 2rem; max-width: 720px; }
+.wallet-form label { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; }
+.wallet-form input { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font: inherit; padding: 1rem; width: 100%; }
+.wallet-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.35rem; }
+button { background: var(--accent); border: 0; border-radius: 4px; color: #111; cursor: pointer; font: inherit; font-weight: 700; padding: 0.85rem 1rem; }
+button:disabled { cursor: wait; opacity: 0.6; }
+button.secondary, button.share-button { background: transparent; border: 1px solid var(--border); color: var(--text); }
+.form-error { color: #ff8e8e; margin-top: 1rem; }
+.result-card { border: 1px solid var(--accent); margin-top: 2rem; max-width: 720px; padding: 1.5rem; }
+.result-insufficient-data, .result-not-qualified { border-color: var(--border); }
+.result-topline, .result-meta, .evidence-row { display: flex; gap: 1rem; justify-content: space-between; }
+.result-kicker, .provenance { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; }
+.result-card h3 { font-size: 1.6rem; margin: 1rem 0 0.5rem; }
+.result-card p { color: var(--muted); line-height: 1.5; }
+.evidence-list { border-top: 1px solid var(--border); margin: 1.5rem 0; }
+.evidence-row { border-bottom: 1px solid var(--border); padding: 0.9rem 0; }
+.evidence-row span, .result-meta { color: var(--muted); font-size: 0.85rem; }
+.result-meta { align-items: flex-start; flex-wrap: wrap; margin-bottom: 1.25rem; }
+@media (max-width: 700px) {
+  .wallet-panel { margin-top: 4rem; padding-top: 3rem; }
+  .result-topline, .evidence-row { align-items: flex-start; flex-direction: column; gap: 0.35rem; }
+}

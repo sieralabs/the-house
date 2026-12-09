@@ -25,8 +25,7 @@ fi
 previous="$snapshot_dir/latest.json"
 backup="$snapshot_dir/latest.json.previous"
 temporary="$snapshot_dir/latest.json.tmp.$$"
-backup_temporary="$snapshot_dir/latest.json.previous.tmp.$$"
-cleanup() { rm -f "$temporary" "$backup_temporary"; }
+cleanup() { rm -f "$temporary"; }
 trap cleanup EXIT
 
 SNAPSHOT_OUTPUT_PATH="$temporary" bash -c "$job_command"
@@ -81,10 +80,7 @@ for index, row in enumerate(tokens):
     for field in ("priceUsd", "priceChange24hPercent", "marketCapUsd"):
         nullable_number(require_field(row, field, f"snapshot.tokens[{index}]"), f"snapshot.tokens[{index}].{field}")
 PY
-if [[ -f "$previous" ]]; then
-  cp -- "$previous" "$backup_temporary" || { echo "Unable to stage rollback copy; retaining the previous snapshot." >&2; exit 1; }
-  mv -f -- "$backup_temporary" "$backup" || { echo "Unable to publish rollback copy; retaining the previous snapshot." >&2; exit 1; }
-fi
+if [[ -f "$previous" ]]; then cp -- "$previous" "$backup"; fi
 mv -f -- "$temporary" "$previous"
 chmod 0644 -- "$previous"
 if [[ -f "$backup" ]]; then chmod 0644 -- "$backup"; fi

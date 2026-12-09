@@ -56,9 +56,9 @@ The job uses `flock` to prevent overlap. It validates JSON, writes to a temporar
 
 ## Rollback
 
-For an application rollback, point `/opt/the-house/current` to the previous release and run `sudo systemctl restart the-house.service`. Verify that the process is active, request the root page with `curl --fail http://127.0.0.1:3000/`, and inspect `sudo journalctl -u the-house.service -n 100`; use `/api/health` only when the target release provides that endpoint.
+For an application rollback, point `/opt/the-house/current` to the previous release and run `sudo systemctl restart the-house.service`. Verify `/api/health` and inspect `sudo journalctl -u the-house.service -n 100`.
 
-For a snapshot rollback, stop both the timer and `the-house-snapshot.service`, wait for the service to stop, restore `latest.json.previous` to `latest.json` with an atomic `mv`, verify that the application is active and its root page responds with `curl --fail http://127.0.0.1:3000/`, and use `/api/health` only when the target release provides that endpoint; then start the timer again. Never edit `latest.json` in place while the service is running.
+For a snapshot rollback, stop both the timer and `the-house-snapshot.service`, wait for the service to stop, restore `latest.json.previous` to `latest.json` with an atomic `mv`, verify `/api/health`, then start the timer again. Never edit `latest.json` in place while the service is running.
 
 ## CI and secrets policy
 
