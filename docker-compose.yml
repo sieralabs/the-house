@@ -5,14 +5,12 @@ services:
       dockerfile: Dockerfile
     image: the-house:local
     restart: unless-stopped
-    env_file:
-      - .env
     environment:
       NODE_ENV: production
       PORT: 3000
       SNAPSHOT_PATH: /var/lib/the-house/snapshots/latest.json
     ports:
-      - "${THE_HOUSE_PORT:-3000}:3000"
+      - "127.0.0.1:${THE_HOUSE_PORT:-3000}:3000"
     volumes:
       - ${SNAPSHOT_DIR:-./var/lib/the-house/snapshots}:/var/lib/the-house/snapshots:ro
     read_only: true
