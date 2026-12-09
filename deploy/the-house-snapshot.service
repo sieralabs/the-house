@@ -1,0 +1,15 @@
+[Unit]
+Description=The House snapshot refresh
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=the-house
+Group=the-house
+EnvironmentFile=-/etc/the-house/the-house.env
+ExecStart=/usr/local/lib/the-house/snapshot-job.sh
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/the-house/snapshots /run/lock
