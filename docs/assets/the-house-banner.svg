@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="640" viewBox="0 0 1600 640" role="img" aria-labelledby="title desc">
+  <title id="title">The House — Solana wallet intelligence</title>
+  <desc id="desc">A dark green editorial banner about finding repeat winners across Solana tokens.</desc>
+  <rect width="1600" height="640" fill="#0d0f0e"/>
+  <path d="M0 520 C300 380 440 590 760 420 S1260 120 1600 260" fill="none" stroke="#c6f05a" stroke-width="2" opacity=".45"/>
+  <path d="M0 570 C320 430 520 640 820 470 S1280 220 1600 330" fill="none" stroke="#91c9e8" stroke-width="2" opacity=".4"/>
+  <rect x="88" y="82" width="52" height="52" fill="#c6f05a"/>
+  <text x="114" y="118" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="30" font-weight="900" fill="#101110">H</text>
+  <text x="172" y="119" font-family="Arial,Helvetica,sans-serif" font-size="30" font-weight="700" letter-spacing="-1" fill="#f6f4ef">THE HOUSE</text>
+  <text x="88" y="300" font-family="Arial,Helvetica,sans-serif" font-size="86" font-weight="700" letter-spacing="-6" fill="#f6f4ef">Find repeat</text>
+  <text x="88" y="390" font-family="Arial,Helvetica,sans-serif" font-size="86" font-weight="700" letter-spacing="-6" fill="#c6f05a">winners.</text>
+  <text x="92" y="470" font-family="Arial,Helvetica,sans-serif" font-size="22" fill="#a4a6a0">Evidence-first Solana analytics · no signals · no copy trading</text>
+  <circle cx="1350" cy="310" r="140" fill="#151916" stroke="#c6f05a" stroke-width="2"/>
+  <circle cx="1350" cy="310" r="86" fill="none" stroke="#f09a61" stroke-width="2"/>
+  <circle cx="1350" cy="310" r="28" fill="#c6f05a"/>
+</svg>

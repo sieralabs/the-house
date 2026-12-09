@@ -1,8 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { houseSnapshotFromRecords, buildUniverse } from "../src/lib/pipeline/index.ts";
 import { getCoinGeckoConfig } from "../src/lib/server/coingecko.ts";
-import { buildLiveSolanaSnapshot } from "../src/lib/server/live-snapshot.ts";
-import type { TokenSnapshot, WalletTokenRecord } from "../src/lib/contracts.ts";
+import { buildLiveSolanaSnapshot, DEFAULT_ANALYSIS_WINDOW } from "../src/lib/server/live-snapshot.ts";
+import type { SnapshotCoverage, TokenSnapshot, WalletTokenRecord } from "../src/lib/contracts.ts";
 
 const output = process.env.SNAPSHOT_OUTPUT_PATH;
 if (!output) throw new Error("SNAPSHOT_OUTPUT_PATH is required");
@@ -19,10 +19,14 @@ if (process.env.PIPELINE_TOKENS_JSON) input.tokens = JSON.parse(process.env.PIPE
 let records = input.records ?? [];
 let tokens = input.tokens;
 let liveTokens = false;
+let coverage: SnapshotCoverage | undefined;
+let walletEnrichment: Map<string, { pnlUsd: number | null; tradesAvailable: boolean }> | undefined;
 if (!hasOfflineOverride && process.env.COINGECKO_API_KEY?.trim()) {
-  const live = await buildLiveSolanaSnapshot({ smallUniverse, universeLimit: Number(process.env.LIVE_UNIVERSE_LIMIT) || undefined }, getCoinGeckoConfig());
+  const live = await buildLiveSolanaSnapshot({ smallUniverse, universeLimit: Number(process.env.LIVE_UNIVERSE_LIMIT) || undefined, maxPages: Number(process.env.COINGECKO_MAX_PAGES) || undefined, enrichWallets: /^(1|true|yes)$/i.test(process.env.ENRICH_WALLETS ?? "1"), enrichTokens: /^(1|true|yes)$/i.test(process.env.ENRICH_TOKENS ?? "1") }, getCoinGeckoConfig());
   records = live.records;
   tokens = live.tokens;
+  coverage = live.coverage;
+  walletEnrichment = live.walletEnrichment;
   liveTokens = true;
   if (live.coverageGaps.length) process.stderr.write(`Snapshot coverage gaps: ${live.coverageGaps.join("; ")}\n`);
 }
@@ -36,5 +40,6 @@ const seedTokens = tokens ?? [
 const universe = buildUniverse(seedTokens, liveTokens ? {} : { smallUniverse, smallUniverseLimit: 2 });
 const selectedTokens = seedTokens.filter((token) => universe.some((item) => item.id === token.id));
 if (liveTokens && records.length === 0) throw new Error("Live refresh returned no validated top-trader records; refusing to publish an empty snapshot.");
-const snapshot = houseSnapshotFromRecords(records, selectedTokens, input.analysisWindow ?? `${process.env.SNAPSHOT_WINDOW_START ?? "hour-0"} to ${process.env.SNAPSHOT_WINDOW_END ?? new Date().toISOString()}`, new Date().toISOString(), liveTokens ? "coingecko" : "fixture");
+const snapshotWindow = input.analysisWindow ?? (liveTokens ? DEFAULT_ANALYSIS_WINDOW : `${process.env.SNAPSHOT_WINDOW_START ?? "hour-0"} to ${process.env.SNAPSHOT_WINDOW_END ?? new Date().toISOString()}`);
+const snapshot = houseSnapshotFromRecords(records, selectedTokens, snapshotWindow, new Date().toISOString(), liveTokens ? "coingecko" : "fixture", coverage, walletEnrichment);
 await writeFile(output, `${JSON.stringify(snapshot, null, 2)}\n`, { mode: 0o644 });

@@ -70,7 +70,7 @@ em { color: var(--lime); font-style: normal; }
 .state-loading .state-dot { background: var(--blue); }
 .state-error .state-dot { background: var(--red); }
 
-.metric-grid { border-bottom: 1px solid var(--line); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 55px; }
+.metric-grid { border-bottom: 1px solid var(--line); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 55px; }
 .metric-card { border-right: 1px solid var(--line); padding: 25px 20px 27px 0; }
 .metric-card:not(:first-child) { padding-left: 20px; }
 .metric-card:last-child { border: 0; }
@@ -218,6 +218,7 @@ button.secondary, button.share-button { background: transparent; border: 1px sol
 .methodology-grid p, .methodology-grid li, .methodology-grid dd { color: var(--muted); font-size: .85rem; line-height: 1.65; }
 .methodology-grid dl { margin: 0; }
 .methodology-grid dl div { border-bottom: 1px solid var(--soft-line); padding: 15px 0; }
+.report-value { color: var(--lime); font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
 .methodology-grid dt { font-size: .8rem; font-weight: 700; }
 .methodology-grid dd { margin: 7px 0 0; }
 .methodology-grid ul { color: var(--muted); display: grid; gap: 12px; padding-left: 20px; }

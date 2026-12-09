@@ -12,6 +12,8 @@ export interface TokenSnapshot {
   houseSoldPercent?: number | null;
   labelled?: boolean | null;
   ohlcv?: Array<{ time: string; open: number; high: number; low: number; close: number; volume: number }>;
+  holders?: Array<{ time: string; count: number }>;
+  topHolders?: Array<{ address: string; sharePercent: number | null }>;
 }
 
 export interface WalletSnapshot {
@@ -38,6 +40,21 @@ export interface WalletEvidence {
   pnlMethod: "realized trade PnL from snapshot";
 }
 
+export interface SnapshotCoverage {
+  targetUniverse: number;
+  candidateCount: number;
+  validatedTokenCount: number;
+  pagesFetched: number;
+  pageLimit: number;
+  complete: boolean;
+  gaps: string[];
+}
+
+export interface WalletEvidenceEnrichment {
+  pnlUsd: number | null;
+  tradesAvailable: boolean;
+}
+
 export interface HouseSnapshot {
   schemaVersion: 1;
   generatedAt: string | null;
@@ -46,6 +63,7 @@ export interface HouseSnapshot {
   wallets: WalletSnapshot[];
   tokens: TokenSnapshot[];
   walletEvidence: WalletEvidence[];
+  coverage?: SnapshotCoverage;
 }
 
 export interface WalletCheckResponse {
@@ -140,6 +158,8 @@ export function parseHouseSnapshot(value: unknown): HouseSnapshot {
       if (typeof entry.time !== "string" || ["open", "high", "low", "close", "volume"].some((key) => typeof entry[key] !== "number" || !Number.isFinite(entry[key] as number))) throw new ContractError(`snapshot.tokens[${index}].ohlcv is invalid`);
       return { time: entry.time, open: entry.open as number, high: entry.high as number, low: entry.low as number, close: entry.close as number, volume: entry.volume as number };
     }) : (() => { throw new ContractError(`snapshot.tokens[${index}].ohlcv must be an array`); })();
+    const holders = row.holders === undefined || row.holders === null ? [] : Array.isArray(row.holders) ? row.holders.map((point, pointIndex) => { const entry = objectRecord(point, `snapshot.tokens[${index}].holders[${pointIndex}]`); if (typeof entry.time !== "string" || typeof entry.count !== "number" || !Number.isFinite(entry.count)) throw new ContractError(`snapshot.tokens[${index}].holders is invalid`); return { time: entry.time, count: entry.count as number }; }) : (() => { throw new ContractError(`snapshot.tokens[${index}].holders must be an array`); })();
+    const topHolders = row.topHolders === undefined || row.topHolders === null ? [] : Array.isArray(row.topHolders) ? row.topHolders.map((holder, holderIndex) => { const entry = objectRecord(holder, `snapshot.tokens[${index}].topHolders[${holderIndex}]`); if (typeof entry.address !== "string" || !entry.address || (entry.sharePercent !== null && typeof entry.sharePercent !== "number")) throw new ContractError(`snapshot.tokens[${index}].topHolders is invalid`); return { address: entry.address, sharePercent: entry.sharePercent as number | null }; }) : (() => { throw new ContractError(`snapshot.tokens[${index}].topHolders must be an array`); })();
     if (row.mint !== undefined && row.mint !== null && typeof row.mint !== "string") throw new ContractError(`snapshot.tokens[${index}].mint is invalid`);
     if (row.houseSoldPercent !== undefined && row.houseSoldPercent !== null && (typeof row.houseSoldPercent !== "number" || !Number.isFinite(row.houseSoldPercent))) throw new ContractError(`snapshot.tokens[${index}].houseSoldPercent is invalid`);
     if (row.labelled !== undefined && row.labelled !== null && typeof row.labelled !== "boolean") throw new ContractError(`snapshot.tokens[${index}].labelled is invalid`);
@@ -154,6 +174,8 @@ export function parseHouseSnapshot(value: unknown): HouseSnapshot {
       houseSoldPercent: row.houseSoldPercent as number | null | undefined,
       labelled: row.labelled as boolean | null | undefined,
       ohlcv,
+      holders,
+      topHolders,
     };
   });
 
@@ -181,7 +203,16 @@ export function parseHouseSnapshot(value: unknown): HouseSnapshot {
     };
   });
 
-  return { schemaVersion: 1, generatedAt: root.generatedAt as string | null, source: root.source, analysisWindow: root.analysisWindow, wallets, tokens, walletEvidence };
+  let coverage: SnapshotCoverage | undefined;
+  if (root.coverage !== undefined) {
+    const row = objectRecord(root.coverage, "snapshot.coverage");
+    const numericKeys = ["targetUniverse", "candidateCount", "validatedTokenCount", "pagesFetched", "pageLimit"] as const;
+    if (numericKeys.some((key) => typeof row[key] !== "number" || !Number.isInteger(row[key]) || (row[key] as number) < 0) || typeof row.complete !== "boolean" || !Array.isArray(row.gaps) || row.gaps.some((gap) => typeof gap !== "string")) {
+      throw new ContractError("snapshot.coverage is invalid");
+    }
+    coverage = { targetUniverse: row.targetUniverse as number, candidateCount: row.candidateCount as number, validatedTokenCount: row.validatedTokenCount as number, pagesFetched: row.pagesFetched as number, pageLimit: row.pageLimit as number, complete: row.complete as boolean, gaps: row.gaps as string[] };
+  }
+  return { schemaVersion: 1, generatedAt: root.generatedAt as string | null, source: root.source, analysisWindow: root.analysisWindow, wallets, tokens, walletEvidence, coverage };
 }
 
 export function parseCoinGeckoSimplePriceResponse(value: unknown): CoinGeckoSimplePriceResponse {

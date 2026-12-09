@@ -6,10 +6,9 @@
 
 > **The House finds repeat winners across Solana tokens and checks whether a wallet's recorded losses overlap with their realized gains.**
 
-<!-- Screenshot placeholder: replace with an owner-approved product screenshot. -->
-![The House dashboard screenshot placeholder](docs/assets/the-house-dashboard-placeholder.png)
+![The House dashboard](docs/assets/the-house-dashboard.png)
 
-<!-- Banner placeholder: replace with an owner-approved project banner. -->
+![The House banner](docs/assets/the-house-banner.svg)
 
 ## What it does
 
@@ -17,8 +16,7 @@ The House presents a read-only snapshot of wallets, token context, and wallet ev
 
 The app does not sign transactions, request private keys, infer missing PnL, or provide a buy or copy-trading signal. A result is only as complete as the snapshot that produced it.
 
-<!-- Owner-supplied demo video placeholder: add the approved demo URL here. -->
-**Demo video:** `[Owner-supplied demo video URL]`
+**Demo video:** The repository includes the runnable demo flow below. A hosted video URL is intentionally omitted until an approved recording exists.
 
 ## Local setup
 
@@ -69,6 +67,7 @@ Operator-run snapshot job (outside PR CI)
 The main routes are:
 
 - `/` renders the dashboard from the loaded snapshot.
+- `/weekly` renders the latest evidence report and coverage gaps without inventing week-over-week history.
 - `/wallet/[address]` renders a shareable read-only wallet card.
 - `GET /api/health` reports snapshot availability, source, and generation time.
 - `POST /api/wallet/check` accepts `{ "address": "..." }`, validates the address, and returns `qualified-exit-liquidity`, `not-qualified`, or `insufficient-data`.
@@ -88,6 +87,8 @@ The client sends `COINGECKO_API_KEY` in the server-side `x-cg-pro-api-key` heade
 
 PR CI and local fixture tests never call CoinGecko. Live refresh belongs outside CI in the separately configured snapshot job. With `COINGECKO_API_KEY` set and no offline input override, the default runner builds the bounded Solana universe, fetches top traders, reports coverage gaps, and writes validated JSON to its configured output path. Offline input variables remain available for tests and controlled replays. The wrapper preserves the previous snapshot when publication fails.
 
+Live refresh also enables bounded wallet PnL/trades enrichment for up to 25 observed wallets and token OHLCV/holder enrichment for up to 10 tokens. Set `ENRICH_WALLETS=0` or `ENRICH_TOKENS=0` for a controlled replay; unavailable provider endpoints remain coverage gaps and are never replaced with fabricated values.
+
 ## Solana usage
 
 The app uses Solana addresses as identifiers. It validates canonical base58 public keys as 32-byte values before a wallet check. It does not connect to Solana RPC, read chain state, submit transactions, request signatures, or handle private keys.
@@ -101,11 +102,16 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+npm run e2e-smoke
 ```
 
 `npm test` runs Vitest unit and contract tests plus Node smoke tests. The suite reads only checked-in fixtures and temporary local files. It covers snapshot parsing, deterministic ranking and metric invariants, malformed-data rejection, unknown-wallet no-result behavior, route validation, secret non-exposure, and atomic snapshot publication.
 
+`npm run e2e-smoke` builds the production app, starts a separate local production server, checks the homepage, weekly report, methodology, health endpoint, and invalid wallet input, then terminates the server process.
+
 CI runs dependency installation, lint, typecheck, tests, and build without API secrets. It must never be changed to call CoinGecko, Solana RPC, or another live service. If a test needs external data, add a reviewed fixture or cached snapshot instead of adding a network call.
+
+The same checks run on every pull request before a release is merged.
 
 ## Demo walkthrough
 
@@ -116,6 +122,8 @@ CI runs dependency installation, lint, typecheck, tests, and build without API s
 5. Confirm that the result shows the fixture source and the declared analysis window.
 6. Try an unknown valid address to see `insufficient-data`; no fabricated verdict is produced.
 7. Use `curl --fail http://localhost:3000/api/health` for a local development health check.
+
+The dashboard also links to the weekly report, methodology, business model, token evidence, and read-only Phantom/Solflare connection flow.
 
 ## Limitations
 

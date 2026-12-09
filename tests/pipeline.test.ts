@@ -28,12 +28,22 @@ describe("offline pipeline", () => {
 describe("pure helpers", () => { it("rejects unsafe token ids", () => expect(() => canonicalTokenId("solana/../secret")).toThrow()); });
 
 describe("real pipeline orchestration", () => {
+  it("keeps the production universe bounded near 300 tokens and deduplicated", () => {
+    const tokens = Array.from({ length: 320 }, (_, index) => ({ id: `token-${index}`, symbol: `T${index}`, name: `Token ${index}`, priority: index }));
+    expect(buildUniverse([...tokens, tokens[319]], { limit: 300 })).toHaveLength(300);
+  });
   it("builds a deterministic bounded hour-0 universe", () => {
     expect(buildUniverse([{ id: "B", symbol: "B", name: "B", priority: 1 }, { id: "a", symbol: "A", name: "A", priority: 2 }, { id: "b", symbol: "B", name: "dup" }], { smallUniverse: true, smallUniverseLimit: 2 }).map((token) => token.id)).toEqual(["a", "b"]);
   });
   it("orchestrates bounded top-trader pages without network access", async () => {
     const result = await ingestTopTraders([{ id: "sol", symbol: "SOL", name: "Sol" }, { id: "jup", symbol: "JUP", name: "Jup" }], async (token, page) => ({ records: [{ walletAddress: "W", tokenId: token.id, realizedPnlUsd: page, won: true, observedAt: `2026-01-0${page}` }], nextPage: page < 2 ? page + 1 : undefined }), { maxPages: 2, retries: 0, concurrency: 2 });
     expect(result).toHaveLength(4);
+  });
+  it("honors pagination bounds and rejects a zero page limit", async () => {
+    const pages: number[] = [];
+    await ingestTopTraders([{ id: "sol", symbol: "SOL", name: "Sol" }], async (_token, page) => { pages.push(page); return { records: [], nextPage: page < 3 ? page + 1 : undefined }; }, { maxPages: 2, retries: 0 });
+    expect(pages).toEqual([1, 2]);
+    await expect(ingestTopTraders([], async () => ({ records: [] }), { maxPages: 0 })).rejects.toThrow(/bounds/);
   });
   it("calculates overlap, concentration, sensitivity, labels, and a contract snapshot", () => {
     const rows = [
