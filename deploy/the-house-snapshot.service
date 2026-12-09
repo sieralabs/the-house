@@ -5,8 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-User=the-house
-Group=the-house
+User=the-house-refresh
+Group=the-house-data
 EnvironmentFile=-/etc/the-house/the-house.env
 ExecStart=/usr/local/lib/the-house/snapshot-job.sh
 NoNewPrivileges=true
