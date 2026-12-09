@@ -87,7 +87,8 @@ function topTraderToRecord(resource: CoinGeckoJsonApiResource, token: UniverseTo
   const attrs = resource.attributes;
   const walletAddress = nonEmptyString(attrs.address) ?? nonEmptyString(attrs.wallet_address) ?? nonEmptyString(attrs.trader_address);
   const pnl = finiteNumber(attrs.realized_profit_usd) ?? finiteNumber(attrs.realized_pnl_usd) ?? finiteNumber(attrs.realized_profit) ?? finiteNumber(attrs.profit_usd) ?? finiteNumber(attrs.pnl_usd);
-  const won = typeof attrs.won === "boolean" ? attrs.won : null;
+  // CoinGecko's top-trader response does not expose `won`; positive realized PnL is the auditable winner definition.
+  const won = typeof attrs.won === "boolean" ? attrs.won : pnl !== null ? pnl > 0 : null;
   const timestamp = nonEmptyString(attrs.observed_at) ?? nonEmptyString(attrs.last_trade_at) ?? observedAt;
   if (!walletAddress || pnl === null || won === null || !Number.isFinite(Date.parse(timestamp))) return null;
   return { walletAddress, tokenId: token.id, realizedPnlUsd: pnl, won, observedAt: new Date(timestamp).toISOString() };
