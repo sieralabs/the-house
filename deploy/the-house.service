@@ -5,8 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=the-house
-Group=the-house
+User=the-house-web
+Group=the-house-data
 WorkingDirectory=/opt/the-house/current
 EnvironmentFile=-/etc/the-house/the-house-web.env
 Environment=NODE_ENV=production
