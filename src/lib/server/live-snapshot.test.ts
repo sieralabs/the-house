@@ -26,6 +26,8 @@ describe("live snapshot builder", () => {
     expect(result.records[0]).toMatchObject({ walletAddress: "Wallet111", tokenId: "pool-1", realizedPnlUsd: 42, won: true, observedAt: "2026-01-01T00:00:00.000Z" });
     expect(result.records[1]).toMatchObject({ walletAddress: "Wallet222", realizedPnlUsd: 42 });
     expect(result.coverageGaps).toEqual([]);
+    expect(result.coverage).toMatchObject({ targetUniverse: 1, candidateCount: 1, validatedTokenCount: 1, pagesFetched: 1, complete: true, gaps: [] });
+    expect(result.analysisWindow).toBe("30 days");
   });
 
   it("reports a coverage gap instead of fabricating malformed trader rows", async () => {
@@ -36,6 +38,11 @@ describe("live snapshot builder", () => {
     expect(result.records).toEqual([]);
     expect(result.coverageGaps).toContain("pool-1: no top-trader rows had validated wallet, realized PnL, won, and timestamp fields");
   });
+  it("rejects an empty validated universe with a specific error", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json({ data: [{ id: "bad", type: "pool", attributes: { symbol: "", name: "" } }] }));
+    await expect(buildLiveSolanaSnapshot({ smallUniverse: false, universeLimit: 300 }, config)).rejects.toThrow(/universe is empty after validation/i);
+  });
+
   it("accepts numeric strings and object-shaped top traders while preserving mint case", async () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(json({ data: [{ id: "POOL-X", type: "pool", attributes: { symbol: "AAA", name: "Alpha", base_token_price_usd: "1.25", price_change_percentage_24h: "2", market_cap_usd: "1000" }, relationships: { base_token: { data: { id: "token-x" } } } }], included: [{ id: "token-x", type: "token", attributes: { address: "MintCase" } }] }))

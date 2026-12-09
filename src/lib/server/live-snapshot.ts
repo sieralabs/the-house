@@ -1,5 +1,5 @@
 import type { TokenSnapshot, WalletTokenRecord } from "../contracts.ts";
-import { buildUniverse, type UniverseToken } from "../pipeline/index.ts";
+import { buildUniverse, HARD_CALL_BUDGET, MAX_RETRIES, type UniverseToken } from "../pipeline/index.ts";
 import {
   createCoinGeckoRefreshBudget,
   fetchSolanaPoolMegafilter,
@@ -9,19 +9,32 @@ import {
 } from "./coingecko.ts";
 
 const SOLANA = "solana";
-const DEFAULT_UNIVERSE_LIMIT = 5;
-const MAX_UNIVERSE_LIMIT = 25;
+const MAX_TOP_TRADERS_PAGE = 100;
+export const DEFAULT_UNIVERSE_LIMIT = 300;
+export const MAX_UNIVERSE_LIMIT = 300;
+export const DEFAULT_ANALYSIS_WINDOW = "30 days";
 
 export interface LiveSnapshotInput {
   smallUniverse: boolean;
   universeLimit?: number;
   maxPages?: number;
 }
+export interface LiveSnapshotCoverage {
+  targetUniverse: number;
+  candidateCount: number;
+  validatedTokenCount: number;
+  pagesFetched: number;
+  pageLimit: number;
+  complete: boolean;
+  gaps: string[];
+}
 export interface LiveSnapshotData {
   universe: UniverseToken[];
   tokens: TokenSnapshot[];
   records: WalletTokenRecord[];
   coverageGaps: string[];
+  coverage: LiveSnapshotCoverage;
+  analysisWindow: string;
 }
 
 function finiteNumber(value: unknown): number | null {
@@ -79,28 +92,56 @@ function topTraderRows(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJ
 }
 
 export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: CoinGeckoConfig): Promise<LiveSnapshotData> {
-  const limit = Math.min(input.universeLimit ?? DEFAULT_UNIVERSE_LIMIT, MAX_UNIVERSE_LIMIT);
-  if (!Number.isInteger(limit) || limit < 1) throw new Error("Live universe limit must be a positive integer.");
+  const requestedLimit = input.universeLimit ?? DEFAULT_UNIVERSE_LIMIT;
+  if (!Number.isInteger(requestedLimit) || requestedLimit < 1) throw new Error("Live universe limit must be a positive integer.");
+  const limit = Math.min(requestedLimit, MAX_UNIVERSE_LIMIT);
+  const requestedPageLimit = input.maxPages ?? config.maxPages;
+  if (!Number.isInteger(requestedPageLimit) || requestedPageLimit < 1) throw new Error("Live universe page limit must be a positive integer.");
+  const pageLimit = Math.min(requestedPageLimit, Math.max(1, Math.floor((HARD_CALL_BUDGET - 1) / ((MAX_RETRIES + 1) * Math.max(limit, 1)))));
   const gaps: string[] = [];
-  const pools = await fetchSolanaPoolMegafilter({ networks: [SOLANA], page: 1, sort: "h24_volume_usd_desc" }, config);
-  const poolRows = Array.isArray(pools.data) ? pools.data : [];
-  const included = pools.included ?? [];
-  const candidates = poolRows.map((pool) => poolToToken(pool, included)).filter((token): token is NonNullable<ReturnType<typeof poolToToken>> => token !== null);
-  if (candidates.length === 0) gaps.push("solana-universe: no pools had validated token address, id, symbol, and name fields");
-  const universe = buildUniverse(candidates, { smallUniverse: input.smallUniverse, smallUniverseLimit: limit, limit });
-  const tokenById = new Map(candidates.map((token) => [token.id, token]));
+  const poolRows: CoinGeckoJsonApiResource[] = [];
+  const includedRows: CoinGeckoJsonApiResource[] = [];
+  const seenPoolIds = new Set<string>();
+  let pagesFetched = 0;
+  for (let page = 1; page <= pageLimit; page += 1) {
+    const pools = await fetchSolanaPoolMegafilter({ networks: [SOLANA], page, sort: "h24_volume_usd_desc" }, config);
+    pagesFetched += 1;
+    includedRows.push(...(pools.included ?? []));
+    for (const pool of Array.isArray(pools.data) ? pools.data : []) {
+      if (!seenPoolIds.has(pool.id)) { seenPoolIds.add(pool.id); poolRows.push(pool); }
+    }
+    const validatedSoFar = poolRows.map((pool) => poolToToken(pool, includedRows)).filter((token): token is NonNullable<ReturnType<typeof poolToToken>> => token !== null);
+    if (buildUniverseSafeCount(validatedSoFar) >= limit) break;
+    if (!Array.isArray(pools.data) || pools.data.length === 0) break;
+  }
+  const candidates = poolRows.map((pool) => poolToToken(pool, includedRows)).filter((token): token is NonNullable<ReturnType<typeof poolToToken>> => token !== null);
+  const uniqueCandidates = [...new Map(candidates.map((token) => [token.id, token])).values()];
+  if (uniqueCandidates.length === 0) throw new Error("Live Solana universe is empty after validation; refusing to refresh snapshot.");
+  if (pagesFetched >= pageLimit && uniqueCandidates.length < limit) gaps.push(`solana-universe: only ${uniqueCandidates.length} validated tokens found after ${pagesFetched} page(s); target was ${limit}`);
+  const universe = buildUniverse(uniqueCandidates, { smallUniverse: input.smallUniverse, smallUniverseLimit: limit, limit });
+  const tokenById = new Map(uniqueCandidates.map((token) => [token.id, token]));
   const tokens: TokenSnapshot[] = universe.map(({ id }) => tokenById.get(id)).filter((token): token is NonNullable<typeof token> => token !== null).map((token) => ({ id: token.id, symbol: token.symbol, name: token.name, mint: token.mint, priceUsd: token.priceUsd, priceChange24hPercent: token.priceChange24hPercent, marketCapUsd: token.marketCapUsd }));
   const records: WalletTokenRecord[] = [];
   for (const token of universe) {
     const candidate = tokenById.get(token.id);
     if (!candidate) { gaps.push(`${token.id}: token metadata missing`); continue; }
-    const response = await fetchTokenTopTraders(SOLANA, candidate.address, config);
-    const mapped = topTraderRows(response).map((row) => topTraderToRecord(row, token, new Date().toISOString())).filter((row): row is WalletTokenRecord => row !== null);
-    if (mapped.length === 0) gaps.push(`${token.id}: no top-trader rows had validated wallet, realized PnL, won, and timestamp fields`);
-    records.push(...mapped);
+    let tokenRows = 0;
+    for (let page = 1; page <= pageLimit; page += 1) {
+      const response = await fetchTokenTopTraders(SOLANA, candidate.address, config, page);
+      const mapped = topTraderRows(response).map((row) => topTraderToRecord(row, token, new Date().toISOString())).filter((row): row is WalletTokenRecord => row !== null);
+      records.push(...mapped); tokenRows += mapped.length;
+      if (!Array.isArray(response.data) || response.data.length === 0 || response.links?.next === undefined && response.data.length < MAX_TOP_TRADERS_PAGE) break;
+    }
+    if (tokenRows === 0) gaps.push(`${token.id}: no top-trader rows had validated wallet, realized PnL, won, and timestamp fields`);
   }
-  return { universe, tokens, records, coverageGaps: gaps };
+  const coverage: LiveSnapshotCoverage = { targetUniverse: limit, candidateCount: poolRows.length, validatedTokenCount: universe.length, pagesFetched, pageLimit, complete: universe.length >= limit && gaps.length === 0, gaps: [...gaps] };
+  return { universe, tokens, records, coverageGaps: gaps, coverage, analysisWindow: DEFAULT_ANALYSIS_WINDOW };
 }
+
+function buildUniverseSafeCount(tokens: UniverseToken[]): number {
+  return new Set(tokens.map((token) => token.id)).size;
+}
+
 
 export function liveConfigWithBudget(config: Omit<CoinGeckoConfig, "budget">): CoinGeckoConfig {
   return { ...config, budget: createCoinGeckoRefreshBudget() };

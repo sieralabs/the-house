@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { houseSnapshotFromRecords, buildUniverse } from "../src/lib/pipeline/index.ts";
 import { getCoinGeckoConfig } from "../src/lib/server/coingecko.ts";
-import { buildLiveSolanaSnapshot } from "../src/lib/server/live-snapshot.ts";
+import { buildLiveSolanaSnapshot, DEFAULT_ANALYSIS_WINDOW } from "../src/lib/server/live-snapshot.ts";
 import type { TokenSnapshot, WalletTokenRecord } from "../src/lib/contracts.ts";
 
 const output = process.env.SNAPSHOT_OUTPUT_PATH;
@@ -20,7 +20,7 @@ let records = input.records ?? [];
 let tokens = input.tokens;
 let liveTokens = false;
 if (!hasOfflineOverride && process.env.COINGECKO_API_KEY?.trim()) {
-  const live = await buildLiveSolanaSnapshot({ smallUniverse, universeLimit: Number(process.env.LIVE_UNIVERSE_LIMIT) || undefined }, getCoinGeckoConfig());
+  const live = await buildLiveSolanaSnapshot({ smallUniverse, universeLimit: Number(process.env.LIVE_UNIVERSE_LIMIT) || undefined, maxPages: Number(process.env.COINGECKO_MAX_PAGES) || undefined }, getCoinGeckoConfig());
   records = live.records;
   tokens = live.tokens;
   liveTokens = true;
@@ -36,5 +36,6 @@ const seedTokens = tokens ?? [
 const universe = buildUniverse(seedTokens, liveTokens ? {} : { smallUniverse, smallUniverseLimit: 2 });
 const selectedTokens = seedTokens.filter((token) => universe.some((item) => item.id === token.id));
 if (liveTokens && records.length === 0) throw new Error("Live refresh returned no validated top-trader records; refusing to publish an empty snapshot.");
-const snapshot = houseSnapshotFromRecords(records, selectedTokens, input.analysisWindow ?? `${process.env.SNAPSHOT_WINDOW_START ?? "hour-0"} to ${process.env.SNAPSHOT_WINDOW_END ?? new Date().toISOString()}`, new Date().toISOString(), liveTokens ? "coingecko" : "fixture");
+const snapshotWindow = input.analysisWindow ?? (liveTokens ? DEFAULT_ANALYSIS_WINDOW : `${process.env.SNAPSHOT_WINDOW_START ?? "hour-0"} to ${process.env.SNAPSHOT_WINDOW_END ?? new Date().toISOString()}`);
+const snapshot = houseSnapshotFromRecords(records, selectedTokens, snapshotWindow, new Date().toISOString(), liveTokens ? "coingecko" : "fixture");
 await writeFile(output, `${JSON.stringify(snapshot, null, 2)}\n`, { mode: 0o644 });
