@@ -12,7 +12,6 @@ EnvironmentFile=-/etc/the-house/the-house-web.env
 Environment=NODE_ENV=production
 Environment=PORT=3000
 Environment=HOSTNAME=127.0.0.1
-Environment=SNAPSHOT_PATH=/var/lib/the-house/snapshots/latest.json
 ExecStart=/usr/bin/npm run start
 Restart=on-failure
 RestartSec=5s

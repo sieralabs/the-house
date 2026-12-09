@@ -26,7 +26,12 @@ export function walletVerdictFromSnapshot(
   wallet: WalletSnapshot | undefined,
   source: SnapshotSource = "coingecko",
 ): WalletVerdictSnapshot {
-  if (!wallet) return walletVerdictFixture;
+  if (!wallet) {
+    return {
+      ...walletVerdictFixture,
+      source: source === "fixture" ? "fixture" : "snapshot",
+    };
+  }
 
   return {
     address: wallet.address,
