@@ -120,7 +120,7 @@ export function Dashboard({ snapshot }: { snapshot: HouseSnapshot }) {
       <header className="topbar">
         <Link className="brand" href="/" aria-label="The House home"><span className="brand-mark" aria-hidden="true">H</span> The House</Link>
         <nav aria-label="Primary navigation"><a className="active" href="#overview">Overview</a><a href="#methodology">Methodology</a><a href="#weekly-report">Weekly report</a></nav>
-        <span className="data-badge"><span className="live-dot" aria-hidden="true" /> Fixture mode</span>
+        <span className="data-badge"><span className="live-dot" aria-hidden="true" /> {snapshot.source === "fixture" ? "Fixture mode" : "CoinGecko snapshot"}</span>
       </header>
 
       <section className="dashboard-hero" id="overview">
@@ -135,15 +135,15 @@ export function Dashboard({ snapshot }: { snapshot: HouseSnapshot }) {
       {!hasData && <StateMessage state="empty" title="Snapshot is ready for data" detail="The checked-in fixture has no wallet or token observations yet. The shell will not invent analytics while the pipeline is disconnected." />}
 
       <section className="metric-grid" aria-label="Key analytics">
-        <MetricCard label="Repeat winners" value={snapshot.wallets.length ? formatNumber(snapshot.wallets.length) : "—"} note="Wallets with repeat winning activity" />
+        <MetricCard label="Wallets in snapshot" value={snapshot.wallets.length ? formatNumber(snapshot.wallets.length) : "—"} note="Validated wallets supplied by the snapshot" />
         <MetricCard label="share of top-trader profit" value="—" note="Requires profit attribution in snapshot" />
         <MetricCard label="Tokens in study" value={snapshot.tokens.length ? formatNumber(snapshot.tokens.length) : "—"} note="Distinct token observations" />
       </section>
 
       <div className="content-grid">
         <section className="panel winners-panel" aria-labelledby="winners-title">
-          <div className="section-heading"><div><p className="eyebrow">Leaderboard</p><h2 id="winners-title">Repeat winners</h2></div><span className="section-meta">Top 5</span></div>
-          {topWallets.length ? <div className="wallet-list">{topWallets.map((wallet) => <WalletRow key={wallet.address} wallet={wallet} />)}</div> : <StateMessage state="empty" title="No repeat winners yet" detail="Wallet rankings appear here when the snapshot includes qualifying wallets." />}
+          <div className="section-heading"><div><p className="eyebrow">Leaderboard</p><h2 id="winners-title">Wallets in snapshot</h2></div><span className="section-meta">Top 5</span></div>
+          {topWallets.length ? <div className="wallet-list">{topWallets.map((wallet) => <WalletRow key={wallet.address} wallet={wallet} />)}</div> : <StateMessage state="empty" title="No wallets yet" detail="Wallets appear here when the snapshot provides validated entries." />}
         </section>
 
         <section className="panel tokens-panel" aria-labelledby="tokens-title">
