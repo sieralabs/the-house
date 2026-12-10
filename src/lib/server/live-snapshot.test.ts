@@ -8,7 +8,7 @@ const config = {
   timeoutMs: 100,
   maxConcurrency: 8,
   maxPages: 1,
-  budget: createCoinGeckoRefreshBudget(20),
+  budget: createCoinGeckoRefreshBudget(999),
 };
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
@@ -44,9 +44,9 @@ describe("live snapshot builder", () => {
       .mockResolvedValueOnce(json({ data: [{ id: "pool-1", type: "pool", attributes: { address: "Token111", symbol: "AAA", name: "Alpha" } }] }))
       .mockResolvedValueOnce(json({ data: [] }))
       .mockResolvedValueOnce(json({ data: [] }));
-    const result = await buildLiveSolanaSnapshot({ smallUniverse: false, universeLimit: 2 }, { ...config, maxPages: 3 });
-    expect(result.coverage).toMatchObject({ pagesFetched: 2, pageLimit: 3, complete: false });
-    expect(result.coverageGaps).toContain("solana-universe: only 1 validated tokens found after 2 page(s); target was 2");
+    const result = await buildLiveSolanaSnapshot({ smallUniverse: false, universeLimit: 300 }, { ...config, maxPages: 20 });
+    expect(result.coverage).toMatchObject({ pagesFetched: 2, pageLimit: 20, complete: false });
+    expect(result.coverageGaps).toContain("solana-universe: only 1 validated tokens found after 2 page(s); target was 300");
   });
 
   it("skips malformed candidate IDs and continues discovery", async () => {

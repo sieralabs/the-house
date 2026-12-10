@@ -15,6 +15,9 @@ import {
 
 const SOLANA = "solana";
 const MAX_TOP_TRADERS_PAGE = 100;
+const MAX_POOL_REQUESTS_PER_PAGE = 3;
+const RESERVED_WALLET_ENRICHMENT_CALLS = 25 * 2 * (MAX_RETRIES + 1);
+const RESERVED_TRADER_CALLS = MAX_RETRIES + 1;
 export const DEFAULT_UNIVERSE_LIMIT = 300;
 export const MAX_UNIVERSE_LIMIT = 300;
 export const DEFAULT_ANALYSIS_WINDOW = "30 days";
@@ -129,12 +132,14 @@ function parseHolders(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJs
 function parseTopHolders(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["topHolders"]> { return responseRows(response).flatMap((row) => { const attrs = row.attributes as Record<string, unknown>; const address = nonEmptyString(attrs.address) ?? nonEmptyString(attrs.wallet_address); const sharePercent = finiteNumber(attrs.share_percentage) ?? finiteNumber(attrs.percentage); return address ? [{ address, sharePercent }] : []; }).slice(0, 100); }
 
 export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: CoinGeckoConfig): Promise<LiveSnapshotData> {
+  config = config.budget ? config : liveConfigWithBudget(config);
   const requestedLimit = input.universeLimit ?? DEFAULT_UNIVERSE_LIMIT;
   if (!Number.isInteger(requestedLimit) || requestedLimit < 1) throw new Error("Live universe limit must be a positive integer.");
   const limit = Math.min(requestedLimit, MAX_UNIVERSE_LIMIT);
-  const requestedPageLimit = input.maxPages ?? config.maxPages;
+  const requestedPageLimit = Math.min(input.maxPages ?? config.maxPages, config.maxPages);
   if (!Number.isInteger(requestedPageLimit) || requestedPageLimit < 1) throw new Error("Live universe page limit must be a positive integer.");
-  const pageLimit = Math.min(requestedPageLimit, Math.max(1, Math.floor((HARD_CALL_BUDGET - 1) / ((MAX_RETRIES + 1) * Math.max(limit, 1)))));
+  const poolBudget = config.budget?.remaining ?? HARD_CALL_BUDGET - 1;
+  const pageLimit = Math.min(requestedPageLimit, Math.max(1, Math.floor(Math.max(1, poolBudget - RESERVED_WALLET_ENRICHMENT_CALLS - RESERVED_TRADER_CALLS) / ((MAX_RETRIES + 1) * MAX_POOL_REQUESTS_PER_PAGE))));
   const gaps: string[] = [];
   const poolRows: CoinGeckoJsonApiResource[] = [];
   const includedRows: CoinGeckoJsonApiResource[] = [];
@@ -168,11 +173,13 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
     try { token.topHolders = parseTopHolders(await fetchTopHolders(SOLANA, address, config)); } catch { gaps.push(`${token.id}: top holders endpoint unavailable`); }
   }
   const records: WalletTokenRecord[] = [];
+  const traderPageLimit = Math.min(pageLimit, Math.max(1, Math.floor(Math.max(1, (config.budget?.remaining ?? HARD_CALL_BUDGET - 1) - RESERVED_WALLET_ENRICHMENT_CALLS) / ((MAX_RETRIES + 1) * Math.max(universe.length, 1)))));
   for (const token of universe) {
     const candidate = tokenById.get(token.id);
     if (!candidate) { gaps.push(`${token.id}: token metadata missing`); continue; }
     let tokenRows = 0;
-    for (let page = 1; page <= pageLimit; page += 1) {
+    let traderPaginationTruncated = false;
+    for (let page = 1; page <= traderPageLimit; page += 1) {
       let response;
       try {
         response = await fetchTokenTopTraders(SOLANA, candidate.address, config, page);
@@ -182,8 +189,11 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
       }
       const mapped = topTraderRows(response).map((row) => topTraderToRecord(row, token, new Date().toISOString())).filter((row): row is WalletTokenRecord => row !== null);
       records.push(...mapped); tokenRows += mapped.length;
-      if (!Array.isArray(response.data) || response.data.length === 0 || response.links?.next === undefined && response.data.length < MAX_TOP_TRADERS_PAGE) break;
+      const hasMore = Array.isArray(response.data) && response.data.length >= MAX_TOP_TRADERS_PAGE || response.links?.next != null;
+      if (!hasMore) break;
+      if (page === traderPageLimit) traderPaginationTruncated = true;
     }
+    if (traderPaginationTruncated) gaps.push(`${token.id}: top-trader pagination stopped at configured budget page limit; additional rows may be omitted`);
     if (tokenRows === 0) gaps.push(`${token.id}: no top-trader rows had validated wallet, realized PnL, won, and timestamp fields`);
   }
   const walletEnrichment = new Map<string, { pnlUsd: number | null; tradesAvailable: boolean }>();
