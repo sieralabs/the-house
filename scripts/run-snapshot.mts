@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { houseSnapshotFromRecords, buildUniverse } from "../src/lib/pipeline/index.ts";
 import { getCoinGeckoConfig } from "../src/lib/server/coingecko.ts";
-import { buildLiveSolanaSnapshot, DEFAULT_ANALYSIS_WINDOW } from "../src/lib/server/live-snapshot.ts";
+import { buildLiveSolanaSnapshot, DEFAULT_ANALYSIS_WINDOW, liveConfigWithBudget } from "../src/lib/server/live-snapshot.ts";
 import type { SnapshotCoverage, TokenSnapshot, WalletTokenRecord } from "../src/lib/contracts.ts";
 
 const output = process.env.SNAPSHOT_OUTPUT_PATH;
@@ -22,7 +22,7 @@ let liveTokens = false;
 let coverage: SnapshotCoverage | undefined;
 let walletEnrichment: Map<string, { pnlUsd: number | null; tradesAvailable: boolean }> | undefined;
 if (!hasOfflineOverride && process.env.COINGECKO_API_KEY?.trim()) {
-  const live = await buildLiveSolanaSnapshot({ smallUniverse, universeLimit: Number(process.env.LIVE_UNIVERSE_LIMIT) || undefined, maxPages: Number(process.env.COINGECKO_MAX_PAGES) || undefined, enrichWallets: /^(1|true|yes)$/i.test(process.env.ENRICH_WALLETS ?? "1"), enrichTokens: /^(1|true|yes)$/i.test(process.env.ENRICH_TOKENS ?? "1") }, getCoinGeckoConfig());
+  const live = await buildLiveSolanaSnapshot({ smallUniverse, universeLimit: Number(process.env.LIVE_UNIVERSE_LIMIT) || undefined, maxPages: Number(process.env.COINGECKO_MAX_PAGES) || undefined, enrichWallets: /^(1|true|yes)$/i.test(process.env.ENRICH_WALLETS ?? "1"), enrichTokens: /^(1|true|yes)$/i.test(process.env.ENRICH_TOKENS ?? "1") }, liveConfigWithBudget(getCoinGeckoConfig()));
   records = live.records;
   tokens = live.tokens;
   coverage = live.coverage;

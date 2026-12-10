@@ -130,10 +130,11 @@ function parseHolders(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJs
 function parseTopHolders(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["topHolders"]> { return responseRows(response).flatMap((row) => { const attrs = row.attributes as Record<string, unknown>; const address = nonEmptyString(attrs.address) ?? nonEmptyString(attrs.wallet_address); const sharePercent = finiteNumber(attrs.share_percentage) ?? finiteNumber(attrs.percentage); return address ? [{ address, sharePercent }] : []; }).slice(0, 100); }
 
 export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: CoinGeckoConfig): Promise<LiveSnapshotData> {
+  config = config.budget ? config : liveConfigWithBudget(config);
   const requestedLimit = input.universeLimit ?? DEFAULT_UNIVERSE_LIMIT;
   if (!Number.isInteger(requestedLimit) || requestedLimit < 1) throw new Error("Live universe limit must be a positive integer.");
   const limit = Math.min(requestedLimit, MAX_UNIVERSE_LIMIT);
-  const requestedPageLimit = input.maxPages ?? config.maxPages;
+  const requestedPageLimit = Math.min(input.maxPages ?? config.maxPages, config.maxPages);
   if (!Number.isInteger(requestedPageLimit) || requestedPageLimit < 1) throw new Error("Live universe page limit must be a positive integer.");
   const pageLimit = Math.min(requestedPageLimit, Math.max(1, Math.floor((HARD_CALL_BUDGET - 1) / ((MAX_RETRIES + 1) * MAX_POOL_REQUESTS_PER_PAGE))));
   const gaps: string[] = [];
