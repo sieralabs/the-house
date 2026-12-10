@@ -189,7 +189,7 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
       }
       const mapped = topTraderRows(response).map((row) => topTraderToRecord(row, token, new Date().toISOString())).filter((row): row is WalletTokenRecord => row !== null);
       records.push(...mapped); tokenRows += mapped.length;
-      const hasMore = Array.isArray(response.data) && response.data.length >= MAX_TOP_TRADERS_PAGE || response.links?.next !== undefined;
+      const hasMore = Array.isArray(response.data) && response.data.length >= MAX_TOP_TRADERS_PAGE || response.links?.next != null;
       if (!hasMore) break;
       if (page === traderPageLimit) traderPaginationTruncated = true;
     }
