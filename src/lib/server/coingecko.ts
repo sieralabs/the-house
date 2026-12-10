@@ -89,14 +89,15 @@ export async function fetchSolanaPoolMegafilter(options: SolanaPoolMegafilterOpt
   try { return await fetchOnchain(`${ONCHAIN_ROOT}/pools/megafilter`, params, config); } catch (error) {
     let lastError: unknown = error;
     let emptyFallback: CoinGeckoOnchainResponse | undefined;
+    let fallbackError: unknown;
     for (const network of networks) {
       try {
         const fallback = await fetchOnchain(`${ONCHAIN_ROOT}/networks/${pathPart(network, "network")}/pools`, { page: options.page, duration: options.duration, sort: options.sort, include: options.include }, config, true);
         if (Array.isArray(fallback.data) && fallback.data.length === 0) { emptyFallback ??= fallback; continue; }
         return fallback;
-      } catch (fallbackError) { lastError = fallbackError; }
+      } catch (error) { fallbackError = error; lastError = error; }
     }
-    if (emptyFallback) return emptyFallback;
+    if (emptyFallback && !fallbackError) return emptyFallback;
     throw lastError instanceof Error ? lastError : new Error("CoinGecko pool request failed.");
   }
 }
