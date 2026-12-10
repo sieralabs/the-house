@@ -38,6 +38,17 @@ describe("live snapshot builder", () => {
     expect(result.records).toEqual([]);
     expect(result.coverageGaps).toContain("pool-1: no top-trader rows had validated wallet, realized PnL, won, and timestamp fields");
   });
+
+  it("stops at an empty later pool page and reports partial coverage", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(json({ data: [{ id: "pool-1", type: "pool", attributes: { address: "Token111", symbol: "AAA", name: "Alpha" } }] }))
+      .mockResolvedValueOnce(json({ data: [] }))
+      .mockResolvedValueOnce(json({ data: [] }));
+    const result = await buildLiveSolanaSnapshot({ smallUniverse: false, universeLimit: 2 }, { ...config, maxPages: 2 });
+    expect(result.coverage).toMatchObject({ pagesFetched: 2, pageLimit: 2, complete: false });
+    expect(result.coverageGaps).toContain("solana-universe: only 1 validated tokens found after 2 page(s); target was 2");
+  });
+
   it("rejects an empty validated universe with a specific error", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json({ data: [{ id: "bad", type: "pool", attributes: { symbol: "", name: "" } }] }));
     await expect(buildLiveSolanaSnapshot({ smallUniverse: false, universeLimit: 300 }, config)).rejects.toThrow(/universe is empty after validation/i);
