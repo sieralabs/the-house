@@ -37,6 +37,35 @@ describe("CoinGecko Onchain client", () => {
     expect(String(fetchMock.mock.calls[2][0])).toContain("/networks/solana-beta/pools");
   });
 
+  it("falls back when the megafilter returns an empty page", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(response([], 200))
+      .mockResolvedValueOnce(response());
+    const result = await fetchSolanaPoolMegafilter({ networks: ["solana"], page: 1 }, config());
+    expect(result.data).toHaveLength(1);
+    expect(String(fetchMock.mock.calls[1][0])).toContain("/networks/solana/pools");
+  });
+
+  it("tries later networks after an empty fallback page", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(response({}, 404))
+      .mockResolvedValueOnce(response([], 200))
+      .mockResolvedValueOnce(response());
+    const result = await fetchSolanaPoolMegafilter({ networks: ["solana", "solana-beta"], page: 1 }, config());
+    expect(result.data).toHaveLength(1);
+    expect(String(fetchMock.mock.calls[2][0])).toContain("/networks/solana-beta/pools");
+  });
+
+  it("does not hide a later fallback error behind an empty response", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(response({}, 404))
+      .mockResolvedValueOnce(response([], 200))
+      .mockResolvedValueOnce(response({}, 500))
+      .mockResolvedValueOnce(response({}, 500))
+      .mockResolvedValueOnce(response({}, 500));
+    await expect(fetchSolanaPoolMegafilter({ networks: ["solana", "solana-beta"], page: 1 }, config())).rejects.toThrow(/failed|redacted|CoinGecko/i);
+  });
+
   it("counts retries against a refresh budget and stays below 5000", async () => {
     const budget = new CoinGeckoRefreshBudget(3);
     vi.spyOn(globalThis, "fetch").mockResolvedValue(response({}, 429));
@@ -70,5 +99,10 @@ describe("CoinGecko Onchain client", () => {
   it("rejects a public API key and a budget at the hard limit", () => {
     expect(() => getCoinGeckoConfig({ NODE_ENV: "test", COINGECKO_API_KEY: "secret", NEXT_PUBLIC_COINGECKO_API_KEY: "bad" })).toThrow(/Public/);
     expect(() => new CoinGeckoRefreshBudget(5000)).toThrow(/below/);
+  });
+
+  it("uses the full safe page ceiling when pagination is not configured", () => {
+    expect(getCoinGeckoConfig({ NODE_ENV: "test", COINGECKO_API_KEY: "secret" }).maxPages).toBe(20);
+    expect(getCoinGeckoConfig({ NODE_ENV: "test", COINGECKO_API_KEY: "secret", COINGECKO_MAX_PAGES: "3" }).maxPages).toBe(3);
   });
 });

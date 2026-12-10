@@ -4,6 +4,7 @@ import { HARD_CALL_BUDGET, MAX_CONCURRENCY, MAX_REQUESTS_PER_PAGE, MAX_RETRIES }
 
 const DEFAULT_BASE_URL = "https://pro-api.coingecko.com/api/v3";
 const DEFAULT_TIMEOUT_MS = 10_000;
+const DEFAULT_MAX_PAGES = 20;
 const ONCHAIN_ROOT = "/api/v3/onchain";
 const ALLOWED_PATHS = new Set(["/api/v3/simple/price", "/api/v3/coins/markets"]);
 const MAX_RETRY_AFTER_MS = 5_000;
@@ -38,7 +39,7 @@ export function getCoinGeckoConfig(env: NodeJS.ProcessEnv = process.env): CoinGe
   if (!apiKey) throw new Error("COINGECKO_API_KEY is required for live CoinGecko access.");
   if (env.NEXT_PUBLIC_COINGECKO_API_KEY) throw new Error("Public CoinGecko API keys are not supported.");
   const timeout = Number(env.COINGECKO_TIMEOUT_MS); const maxPages = Number(env.COINGECKO_MAX_PAGES);
-  return { apiKey, baseUrl: env.COINGECKO_BASE_URL?.trim() || DEFAULT_BASE_URL, timeoutMs: Number.isFinite(timeout) && timeout > 0 ? Math.min(timeout, 30_000) : DEFAULT_TIMEOUT_MS, maxConcurrency: MAX_CONCURRENCY, maxPages: Number.isInteger(maxPages) && maxPages > 0 ? Math.min(maxPages, 20) : 1 };
+  return { apiKey, baseUrl: env.COINGECKO_BASE_URL?.trim() || DEFAULT_BASE_URL, timeoutMs: Number.isFinite(timeout) && timeout > 0 ? Math.min(timeout, 30_000) : DEFAULT_TIMEOUT_MS, maxConcurrency: MAX_CONCURRENCY, maxPages: Number.isInteger(maxPages) && maxPages > 0 ? Math.min(maxPages, 20) : DEFAULT_MAX_PAGES };
 }
 
 class CoinGeckoHttpError extends Error {
@@ -55,7 +56,7 @@ function safeUrl(path: string, baseUrl: string): URL {
 }
 function pathPart(value: string, label: string): string { const trimmed = value.trim(); if (!trimmed || trimmed === "." || trimmed === ".." || /[/?#\\]/.test(trimmed)) throw new Error(`CoinGecko ${label} is invalid.`); return encodeURIComponent(trimmed); }
 function parseRetryAfter(value: string | null): number { if (!value) return 0; const seconds = Number(value); if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1_000, MAX_RETRY_AFTER_MS); const date = Date.parse(value); return Number.isFinite(date) ? Math.max(0, Math.min(date - Date.now(), MAX_RETRY_AFTER_MS)) : 0; }
-function validateOnchainResponse(value: unknown): CoinGeckoOnchainResponse { if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("CoinGecko Onchain response shape was invalid."); const root = value as Record<string, unknown>; const resources = Array.isArray(root.data) ? root.data : [root.data]; if (!root.data || typeof root.data !== "object" || Array.isArray(root.data) && resources.length === 0) throw new Error("CoinGecko Onchain response data was invalid."); for (const resource of resources) { if (typeof resource !== "object" || resource === null || Array.isArray(resource)) throw new Error("CoinGecko Onchain resource was invalid."); const row = resource as Record<string, unknown>; if (typeof row.id !== "string" || !row.id || typeof row.type !== "string" || !row.type || typeof row.attributes !== "object" || row.attributes === null || Array.isArray(row.attributes)) throw new Error("CoinGecko Onchain resource fields were invalid."); } return value as CoinGeckoOnchainResponse; }
+function validateOnchainResponse(value: unknown, allowEmpty = false): CoinGeckoOnchainResponse { if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("CoinGecko Onchain response shape was invalid."); const root = value as Record<string, unknown>; const resources = Array.isArray(root.data) ? root.data : [root.data]; if (!root.data || typeof root.data !== "object" || !allowEmpty && Array.isArray(root.data) && resources.length === 0) throw new Error("CoinGecko Onchain response data was invalid."); for (const resource of resources) { if (typeof resource !== "object" || resource === null || Array.isArray(resource)) throw new Error("CoinGecko Onchain resource was invalid."); const row = resource as Record<string, unknown>; if (typeof row.id !== "string" || !row.id || typeof row.type !== "string" || !row.type || typeof row.attributes !== "object" || row.attributes === null || Array.isArray(row.attributes)) throw new Error("CoinGecko Onchain resource fields were invalid."); } return value as CoinGeckoOnchainResponse; }
 function requestBudget(config: CoinGeckoConfig): CoinGeckoRefreshBudget { return config.budget ?? new CoinGeckoRefreshBudget(); }
 
 async function request(path: string, params: Record<string, string>, config: CoinGeckoConfig): Promise<unknown> {
@@ -78,7 +79,7 @@ async function request(path: string, params: Record<string, string>, config: Coi
   throw new Error("CoinGecko request failed; credentials and response details were redacted.");
 }
 function onchainParams(params: Record<string, string | number | undefined>): Record<string, string> { return Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)])); }
-async function fetchOnchain<T = Record<string, unknown>>(path: string, params: Record<string, string | number | undefined>, config: CoinGeckoConfig): Promise<CoinGeckoOnchainResponse<T>> { return validateOnchainResponse(await request(path, onchainParams(params), config)) as CoinGeckoOnchainResponse<T>; }
+async function fetchOnchain<T = Record<string, unknown>>(path: string, params: Record<string, string | number | undefined>, config: CoinGeckoConfig, allowEmpty = false): Promise<CoinGeckoOnchainResponse<T>> { return validateOnchainResponse(await request(path, onchainParams(params), config), allowEmpty) as CoinGeckoOnchainResponse<T>; }
 function validatePage(page: number | undefined, config: CoinGeckoConfig): void { if (page !== undefined && (!Number.isInteger(page) || page < 1 || page > config.maxPages)) throw new Error("CoinGecko page is outside the configured bound."); }
 
 export async function fetchSolanaPoolMegafilter(options: SolanaPoolMegafilterOptions = {}, config: CoinGeckoConfig = getCoinGeckoConfig()): Promise<CoinGeckoOnchainResponse> {
@@ -87,7 +88,16 @@ export async function fetchSolanaPoolMegafilter(options: SolanaPoolMegafilterOpt
   const params = { networks: networks.join(","), page: options.page, duration: options.duration, sort: options.sort, reserve_usd_min: options.minLiquidity, volume_24h_usd_min: options.minVolume24h, include: options.include };
   try { return await fetchOnchain(`${ONCHAIN_ROOT}/pools/megafilter`, params, config); } catch (error) {
     let lastError: unknown = error;
-    for (const network of networks) { try { return await fetchOnchain(`${ONCHAIN_ROOT}/networks/${pathPart(network, "network")}/pools`, { page: options.page, duration: options.duration, sort: options.sort, include: options.include }, config); } catch (fallbackError) { lastError = fallbackError; } }
+    let emptyFallback: CoinGeckoOnchainResponse | undefined;
+    let fallbackError: unknown;
+    for (const network of networks) {
+      try {
+        const fallback = await fetchOnchain(`${ONCHAIN_ROOT}/networks/${pathPart(network, "network")}/pools`, { page: options.page, duration: options.duration, sort: options.sort, include: options.include }, config, true);
+        if (Array.isArray(fallback.data) && fallback.data.length === 0) { emptyFallback ??= fallback; continue; }
+        return fallback;
+      } catch (error) { fallbackError = error; lastError = error; }
+    }
+    if (emptyFallback && !fallbackError) return emptyFallback;
     throw lastError instanceof Error ? lastError : new Error("CoinGecko pool request failed.");
   }
 }

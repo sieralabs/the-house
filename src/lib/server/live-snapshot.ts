@@ -1,5 +1,5 @@
 import type { TokenSnapshot, WalletTokenRecord } from "../contracts.ts";
-import { buildUniverse, HARD_CALL_BUDGET, MAX_RETRIES, type UniverseToken } from "../pipeline/index.ts";
+import { buildUniverse, canonicalTokenId, HARD_CALL_BUDGET, MAX_RETRIES, type UniverseToken } from "../pipeline/index.ts";
 import {
   createCoinGeckoRefreshBudget,
   fetchSolanaPoolMegafilter,
@@ -151,10 +151,12 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
     if (buildUniverseSafeCount(validatedSoFar) >= limit) break;
     if (!Array.isArray(pools.data) || pools.data.length === 0) break;
   }
-  const candidates = poolRows.map((pool) => poolToToken(pool, includedRows)).filter((token): token is NonNullable<ReturnType<typeof poolToToken>> => token !== null);
+  const candidates = poolRows.map((pool) => poolToToken(pool, includedRows)).filter((token): token is NonNullable<ReturnType<typeof poolToToken>> => token !== null).filter((token) => {
+    try { canonicalTokenId(token.id); return true; } catch { gaps.push(`${token.id}: invalid token id rejected from universe`); return false; }
+  });
   const uniqueCandidates = deduplicateTokensByMint(candidates);
   if (uniqueCandidates.length === 0) throw new Error("Live Solana universe is empty after validation; refusing to refresh snapshot.");
-  if (pagesFetched >= pageLimit && uniqueCandidates.length < limit) gaps.push(`solana-universe: only ${uniqueCandidates.length} validated tokens found after ${pagesFetched} page(s); target was ${limit}`);
+  if (uniqueCandidates.length < limit) gaps.push(`solana-universe: only ${uniqueCandidates.length} validated tokens found after ${pagesFetched} page(s); target was ${limit}`);
   const universe = buildUniverse(uniqueCandidates, { smallUniverse: input.smallUniverse, smallUniverseLimit: limit, limit });
   const tokenById = new Map(uniqueCandidates.map((token) => [token.id, token]));
   const tokens: TokenSnapshot[] = universe.map(({ id }) => tokenById.get(id)).filter((token): token is NonNullable<typeof token> => token !== null).map((token) => ({ id: token.id, symbol: token.symbol, name: token.name, mint: token.mint, priceUsd: token.priceUsd, priceChange24hPercent: token.priceChange24hPercent, marketCapUsd: token.marketCapUsd }));
@@ -204,7 +206,7 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
 }
 
 function buildUniverseSafeCount(tokens: UniverseToken[]): number {
-  return new Set(tokens.map((token) => token.id)).size;
+  return new Set(tokens.flatMap((token) => { try { return [canonicalTokenId(token.id)]; } catch { return []; } })).size;
 }
 
 
