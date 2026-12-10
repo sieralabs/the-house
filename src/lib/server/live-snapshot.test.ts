@@ -52,4 +52,18 @@ describe("live snapshot builder", () => {
     expect(result.records[0]).toMatchObject({ walletAddress: "WalletCase", realizedPnlUsd: 42, tokenId: "token-x" });
   });
 
+  it("deduplicates pool rows by mint while keeping distinct mints separate", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(json({ data: [
+        { id: "pool-a", type: "pool", attributes: { address: "MintSame", symbol: "AAA", name: "Alpha" } },
+        { id: "pool-b", type: "pool", attributes: { address: "mintsame", symbol: "AAA", name: "Alpha" } },
+        { id: "pool-c", type: "pool", attributes: { address: "MintOther", symbol: "AAA", name: "Alpha" } },
+      ] }))
+      .mockResolvedValueOnce(json({ data: [] }))
+      .mockResolvedValueOnce(json({ data: [] }));
+    const result = await buildLiveSolanaSnapshot({ smallUniverse: false, universeLimit: 2 }, config);
+    expect(result.universe).toHaveLength(2);
+    expect(new Set(result.tokens.map((token) => token.mint?.toLowerCase())).size).toBe(2);
+  });
+
 });
