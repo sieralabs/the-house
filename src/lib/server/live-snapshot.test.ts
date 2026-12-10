@@ -49,6 +49,16 @@ describe("live snapshot builder", () => {
     expect(result.coverageGaps).toContain("solana-universe: only 1 validated tokens found after 2 page(s); target was 2");
   });
 
+  it("skips malformed candidate IDs and continues discovery", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(json({ data: [{ id: "bad/id", type: "pool", attributes: { address: "TokenBad", symbol: "BAD", name: "Bad" } }] }))
+      .mockResolvedValueOnce(json({ data: [{ id: "pool-good", type: "pool", attributes: { address: "TokenGood", symbol: "GOOD", name: "Good" } }] }))
+      .mockResolvedValueOnce(json({ data: [] }));
+    const result = await buildLiveSolanaSnapshot({ smallUniverse: false, universeLimit: 1 }, { ...config, maxPages: 2 });
+    expect(result.universe.map((token) => token.id)).toEqual(["pool-good"]);
+    expect(result.coverageGaps).toContain("bad/id: invalid token id rejected from universe");
+  });
+
   it("rejects an empty validated universe with a specific error", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json({ data: [{ id: "bad", type: "pool", attributes: { symbol: "", name: "" } }] }));
     await expect(buildLiveSolanaSnapshot({ smallUniverse: false, universeLimit: 300 }, config)).rejects.toThrow(/universe is empty after validation/i);
