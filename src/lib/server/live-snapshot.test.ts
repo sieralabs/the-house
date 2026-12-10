@@ -44,8 +44,8 @@ describe("live snapshot builder", () => {
       .mockResolvedValueOnce(json({ data: [{ id: "pool-1", type: "pool", attributes: { address: "Token111", symbol: "AAA", name: "Alpha" } }] }))
       .mockResolvedValueOnce(json({ data: [] }))
       .mockResolvedValueOnce(json({ data: [] }));
-    const result = await buildLiveSolanaSnapshot({ smallUniverse: false, universeLimit: 2 }, { ...config, maxPages: 2 });
-    expect(result.coverage).toMatchObject({ pagesFetched: 2, pageLimit: 2, complete: false });
+    const result = await buildLiveSolanaSnapshot({ smallUniverse: false, universeLimit: 2 }, { ...config, maxPages: 3 });
+    expect(result.coverage).toMatchObject({ pagesFetched: 2, pageLimit: 3, complete: false });
     expect(result.coverageGaps).toContain("solana-universe: only 1 validated tokens found after 2 page(s); target was 2");
   });
 

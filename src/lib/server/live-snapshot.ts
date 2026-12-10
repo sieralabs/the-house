@@ -154,7 +154,7 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
   const candidates = poolRows.map((pool) => poolToToken(pool, includedRows)).filter((token): token is NonNullable<ReturnType<typeof poolToToken>> => token !== null);
   const uniqueCandidates = deduplicateTokensByMint(candidates);
   if (uniqueCandidates.length === 0) throw new Error("Live Solana universe is empty after validation; refusing to refresh snapshot.");
-  if (pagesFetched >= pageLimit && uniqueCandidates.length < limit) gaps.push(`solana-universe: only ${uniqueCandidates.length} validated tokens found after ${pagesFetched} page(s); target was ${limit}`);
+  if (uniqueCandidates.length < limit) gaps.push(`solana-universe: only ${uniqueCandidates.length} validated tokens found after ${pagesFetched} page(s); target was ${limit}`);
   const universe = buildUniverse(uniqueCandidates, { smallUniverse: input.smallUniverse, smallUniverseLimit: limit, limit });
   const tokenById = new Map(uniqueCandidates.map((token) => [token.id, token]));
   const tokens: TokenSnapshot[] = universe.map(({ id }) => tokenById.get(id)).filter((token): token is NonNullable<typeof token> => token !== null).map((token) => ({ id: token.id, symbol: token.symbol, name: token.name, mint: token.mint, priceUsd: token.priceUsd, priceChange24hPercent: token.priceChange24hPercent, marketCapUsd: token.marketCapUsd }));

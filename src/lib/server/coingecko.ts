@@ -86,7 +86,7 @@ export async function fetchSolanaPoolMegafilter(options: SolanaPoolMegafilterOpt
   const networks = options.networks?.length ? options.networks : ["solana"];
   if (networks.length > MAX_REQUESTS_PER_PAGE || networks.some((network) => !/^[a-z0-9-]+$/.test(network))) throw new Error("CoinGecko network list is invalid."); validatePage(options.page, config);
   const params = { networks: networks.join(","), page: options.page, duration: options.duration, sort: options.sort, reserve_usd_min: options.minLiquidity, volume_24h_usd_min: options.minVolume24h, include: options.include };
-  try { return await fetchOnchain(`${ONCHAIN_ROOT}/pools/megafilter`, params, config, true); } catch (error) {
+  try { return await fetchOnchain(`${ONCHAIN_ROOT}/pools/megafilter`, params, config); } catch (error) {
     let lastError: unknown = error;
     for (const network of networks) { try { return await fetchOnchain(`${ONCHAIN_ROOT}/networks/${pathPart(network, "network")}/pools`, { page: options.page, duration: options.duration, sort: options.sort, include: options.include }, config, true); } catch (fallbackError) { lastError = fallbackError; } }
     throw lastError instanceof Error ? lastError : new Error("CoinGecko pool request failed.");
