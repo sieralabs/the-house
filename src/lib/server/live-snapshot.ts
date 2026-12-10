@@ -15,6 +15,7 @@ import {
 
 const SOLANA = "solana";
 const MAX_TOP_TRADERS_PAGE = 100;
+const MAX_POOL_REQUESTS_PER_PAGE = 3;
 export const DEFAULT_UNIVERSE_LIMIT = 300;
 export const MAX_UNIVERSE_LIMIT = 300;
 export const DEFAULT_ANALYSIS_WINDOW = "30 days";
@@ -134,7 +135,7 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
   const limit = Math.min(requestedLimit, MAX_UNIVERSE_LIMIT);
   const requestedPageLimit = input.maxPages ?? config.maxPages;
   if (!Number.isInteger(requestedPageLimit) || requestedPageLimit < 1) throw new Error("Live universe page limit must be a positive integer.");
-  const pageLimit = Math.min(requestedPageLimit, Math.max(1, Math.floor((HARD_CALL_BUDGET - 1) / ((MAX_RETRIES + 1) * Math.max(limit, 1)))));
+  const pageLimit = Math.min(requestedPageLimit, Math.max(1, Math.floor((HARD_CALL_BUDGET - 1) / ((MAX_RETRIES + 1) * MAX_POOL_REQUESTS_PER_PAGE))));
   const gaps: string[] = [];
   const poolRows: CoinGeckoJsonApiResource[] = [];
   const includedRows: CoinGeckoJsonApiResource[] = [];
