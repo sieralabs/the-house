@@ -71,4 +71,9 @@ describe("CoinGecko Onchain client", () => {
     expect(() => getCoinGeckoConfig({ NODE_ENV: "test", COINGECKO_API_KEY: "secret", NEXT_PUBLIC_COINGECKO_API_KEY: "bad" })).toThrow(/Public/);
     expect(() => new CoinGeckoRefreshBudget(5000)).toThrow(/below/);
   });
+
+  it("uses the full safe page ceiling when pagination is not configured", () => {
+    expect(getCoinGeckoConfig({ NODE_ENV: "test", COINGECKO_API_KEY: "secret" }).maxPages).toBe(20);
+    expect(getCoinGeckoConfig({ NODE_ENV: "test", COINGECKO_API_KEY: "secret", COINGECKO_MAX_PAGES: "3" }).maxPages).toBe(3);
+  });
 });

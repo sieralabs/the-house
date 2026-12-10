@@ -4,6 +4,7 @@ import { HARD_CALL_BUDGET, MAX_CONCURRENCY, MAX_REQUESTS_PER_PAGE, MAX_RETRIES }
 
 const DEFAULT_BASE_URL = "https://pro-api.coingecko.com/api/v3";
 const DEFAULT_TIMEOUT_MS = 10_000;
+const DEFAULT_MAX_PAGES = 20;
 const ONCHAIN_ROOT = "/api/v3/onchain";
 const ALLOWED_PATHS = new Set(["/api/v3/simple/price", "/api/v3/coins/markets"]);
 const MAX_RETRY_AFTER_MS = 5_000;
@@ -38,7 +39,7 @@ export function getCoinGeckoConfig(env: NodeJS.ProcessEnv = process.env): CoinGe
   if (!apiKey) throw new Error("COINGECKO_API_KEY is required for live CoinGecko access.");
   if (env.NEXT_PUBLIC_COINGECKO_API_KEY) throw new Error("Public CoinGecko API keys are not supported.");
   const timeout = Number(env.COINGECKO_TIMEOUT_MS); const maxPages = Number(env.COINGECKO_MAX_PAGES);
-  return { apiKey, baseUrl: env.COINGECKO_BASE_URL?.trim() || DEFAULT_BASE_URL, timeoutMs: Number.isFinite(timeout) && timeout > 0 ? Math.min(timeout, 30_000) : DEFAULT_TIMEOUT_MS, maxConcurrency: MAX_CONCURRENCY, maxPages: Number.isInteger(maxPages) && maxPages > 0 ? Math.min(maxPages, 20) : 1 };
+  return { apiKey, baseUrl: env.COINGECKO_BASE_URL?.trim() || DEFAULT_BASE_URL, timeoutMs: Number.isFinite(timeout) && timeout > 0 ? Math.min(timeout, 30_000) : DEFAULT_TIMEOUT_MS, maxConcurrency: MAX_CONCURRENCY, maxPages: Number.isInteger(maxPages) && maxPages > 0 ? Math.min(maxPages, 20) : DEFAULT_MAX_PAGES };
 }
 
 class CoinGeckoHttpError extends Error {
