@@ -8,7 +8,7 @@ const config = {
   timeoutMs: 100,
   maxConcurrency: 8,
   maxPages: 1,
-  budget: createCoinGeckoRefreshBudget(20),
+  budget: createCoinGeckoRefreshBudget(999),
 };
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
