@@ -64,6 +64,7 @@ export interface HouseSnapshot {
   tokens: TokenSnapshot[];
   walletEvidence: WalletEvidence[];
   coverage?: SnapshotCoverage;
+  walletEnrichment?: Record<string, WalletEvidenceEnrichment>;
 }
 
 export interface WalletCheckResponse {
@@ -212,7 +213,19 @@ export function parseHouseSnapshot(value: unknown): HouseSnapshot {
     }
     coverage = { targetUniverse: row.targetUniverse as number, candidateCount: row.candidateCount as number, validatedTokenCount: row.validatedTokenCount as number, pagesFetched: row.pagesFetched as number, pageLimit: row.pageLimit as number, complete: row.complete as boolean, gaps: row.gaps as string[] };
   }
-  return { schemaVersion: 1, generatedAt: root.generatedAt as string | null, source: root.source, analysisWindow: root.analysisWindow, wallets, tokens, walletEvidence, coverage };
+  let walletEnrichment: Record<string, WalletEvidenceEnrichment> | undefined;
+  if (root.walletEnrichment !== undefined) {
+    const enrichmentRoot = objectRecord(root.walletEnrichment, "snapshot.walletEnrichment");
+    walletEnrichment = {};
+    for (const [address, raw] of Object.entries(enrichmentRoot)) {
+      const row = objectRecord(raw, `snapshot.walletEnrichment.${address}`);
+      walletEnrichment[address] = {
+        pnlUsd: nullableNumber(row.pnlUsd, `snapshot.walletEnrichment.${address}.pnlUsd`),
+        tradesAvailable: row.tradesAvailable === true,
+      };
+    }
+  }
+  return { schemaVersion: 1, generatedAt: root.generatedAt as string | null, source: root.source, analysisWindow: root.analysisWindow, wallets, tokens, walletEvidence, coverage, walletEnrichment };
 }
 
 export function parseCoinGeckoSimplePriceResponse(value: unknown): CoinGeckoSimplePriceResponse {

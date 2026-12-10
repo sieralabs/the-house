@@ -101,6 +101,15 @@ function topTraderRows(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJ
   return traders.filter((item): item is CoinGeckoJsonApiResource => typeof item === "object" && item !== null && !Array.isArray(item)).map((item) => ({ id: String(item.id ?? item.attributes?.address ?? "trader"), type: "top_trader", attributes: (item.attributes && typeof item.attributes === "object" && !Array.isArray(item.attributes) ? item.attributes : item) as Record<string, unknown> }));
 }
 
+function deduplicateTokensByMint(tokens: Array<UniverseToken & TokenSnapshot & { address: string }>): Array<UniverseToken & TokenSnapshot & { address: string }> {
+  const unique = new Map<string, UniverseToken & TokenSnapshot & { address: string }>();
+  for (const token of tokens) {
+    const key = token.address.trim().toLowerCase();
+    if (!unique.has(key)) unique.set(key, token);
+  }
+  return [...unique.values()];
+}
+
 function responseNumber(value: unknown, keys: string[]): number | null {
   if (Array.isArray(value)) { for (const item of value) { const found = responseNumber(item, keys); if (found !== null) return found; } return null; }
   if (typeof value !== "object" || value === null) return null;
@@ -143,7 +152,7 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
     if (!Array.isArray(pools.data) || pools.data.length === 0) break;
   }
   const candidates = poolRows.map((pool) => poolToToken(pool, includedRows)).filter((token): token is NonNullable<ReturnType<typeof poolToToken>> => token !== null);
-  const uniqueCandidates = [...new Map(candidates.map((token) => [token.id, token])).values()];
+  const uniqueCandidates = deduplicateTokensByMint(candidates);
   if (uniqueCandidates.length === 0) throw new Error("Live Solana universe is empty after validation; refusing to refresh snapshot.");
   if (pagesFetched >= pageLimit && uniqueCandidates.length < limit) gaps.push(`solana-universe: only ${uniqueCandidates.length} validated tokens found after ${pagesFetched} page(s); target was ${limit}`);
   const universe = buildUniverse(uniqueCandidates, { smallUniverse: input.smallUniverse, smallUniverseLimit: limit, limit });
