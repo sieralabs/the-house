@@ -46,6 +46,16 @@ describe("CoinGecko Onchain client", () => {
     expect(String(fetchMock.mock.calls[1][0])).toContain("/networks/solana/pools");
   });
 
+  it("tries later networks after an empty fallback page", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(response({}, 404))
+      .mockResolvedValueOnce(response([], 200))
+      .mockResolvedValueOnce(response());
+    const result = await fetchSolanaPoolMegafilter({ networks: ["solana", "solana-beta"], page: 1 }, config());
+    expect(result.data).toHaveLength(1);
+    expect(String(fetchMock.mock.calls[2][0])).toContain("/networks/solana-beta/pools");
+  });
+
   it("counts retries against a refresh budget and stays below 5000", async () => {
     const budget = new CoinGeckoRefreshBudget(3);
     vi.spyOn(globalThis, "fetch").mockResolvedValue(response({}, 429));
