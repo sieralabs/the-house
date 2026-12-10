@@ -16,6 +16,7 @@ import {
 const SOLANA = "solana";
 const MAX_TOP_TRADERS_PAGE = 100;
 const MAX_POOL_REQUESTS_PER_PAGE = 3;
+const RESERVED_ENRICHMENT_CALLS = (10 * 3 + 25 * 2) * (MAX_RETRIES + 1);
 export const DEFAULT_UNIVERSE_LIMIT = 300;
 export const MAX_UNIVERSE_LIMIT = 300;
 export const DEFAULT_ANALYSIS_WINDOW = "30 days";
@@ -170,11 +171,12 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
     try { token.topHolders = parseTopHolders(await fetchTopHolders(SOLANA, address, config)); } catch { gaps.push(`${token.id}: top holders endpoint unavailable`); }
   }
   const records: WalletTokenRecord[] = [];
+  const traderPageLimit = Math.min(pageLimit, Math.max(1, Math.floor(Math.max(1, (config.budget?.remaining ?? HARD_CALL_BUDGET - 1) - RESERVED_ENRICHMENT_CALLS) / ((MAX_RETRIES + 1) * Math.max(universe.length, 1)))));
   for (const token of universe) {
     const candidate = tokenById.get(token.id);
     if (!candidate) { gaps.push(`${token.id}: token metadata missing`); continue; }
     let tokenRows = 0;
-    for (let page = 1; page <= pageLimit; page += 1) {
+    for (let page = 1; page <= traderPageLimit; page += 1) {
       let response;
       try {
         response = await fetchTokenTopTraders(SOLANA, candidate.address, config, page);
