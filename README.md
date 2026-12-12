@@ -118,7 +118,7 @@ The same checks run on every pull request before a release is merged.
 1. Run `npm ci` and `npm run dev`.
 2. Open `/` and confirm the badge says `Fixture demo` or `Not live`.
 3. Review the analysis window, wallet count, token count, and evidence-row count.
-4. Select the displayed fixture wallet or choose **Use fixture address** in the wallet-check panel.
+4. Paste the complete fixture wallet address `11111111111111111111111111111111` into the wallet-check panel and select **Check wallet**.
 5. Confirm that the result shows the fixture source and the declared analysis window.
 6. Try an unknown valid address to see `insufficient-data`; no fabricated verdict is produced.
 7. Use `curl --fail http://localhost:3000/api/health` for a local development health check.

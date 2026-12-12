@@ -4,8 +4,6 @@ import { useState } from "react";
 import type { WalletCheckResponse } from "@/lib/contracts";
 import { connectReadOnlyWallet, createShareResultPayload, isValidSolanaAddress, type ReadOnlyWalletProvider, type WalletProviderName } from "@/lib/wallet";
 
-const FIXTURE_ADDRESS = "11111111111111111111111111111111";
-
 declare global {
   interface Window {
     phantom?: { solana?: ReadOnlyWalletProvider };
@@ -133,7 +131,6 @@ export function WalletCheck() {
           <button type="button" onClick={() => void connectWallet("phantom")} disabled={loading || connecting !== null}>{connecting === "phantom" ? "Connecting…" : "Connect Phantom"}</button>
           <button className="secondary" type="button" onClick={() => void connectWallet("solflare")} disabled={loading || connecting !== null}>{connecting === "solflare" ? "Connecting…" : "Connect Solflare"}</button>
           <button type="button" onClick={() => void checkWallet()} disabled={loading}>{loading ? "Checking…" : "Check wallet"}</button>
-          <button className="secondary" type="button" onClick={() => { setAddress(FIXTURE_ADDRESS); void checkWallet(FIXTURE_ADDRESS); }} disabled={loading}>Use fixture address</button>
         </div>
       </div>
       {error && <p className="form-error" id="wallet-error" role="alert">{error}</p>}
@@ -144,7 +141,7 @@ export function WalletCheck() {
         {result.evidence && <div className="evidence-list">{result.evidence.observations.map((observation) => <div className="evidence-row" key={observation.tokenId}><strong>{observation.tokenSymbol}</strong><span>Your PnL {formatUsd(observation.userPnlUsd)}</span><span>Repeat winner {formatUsd(observation.repeatWinnerPnlUsd)}</span></div>)}</div>}
         <div className="result-meta"><span>{result.snapshot.analysisWindow}</span><span>{result.evidence?.pnlMethod ?? "Evidence is not present in this snapshot."}</span></div>
         {shareError && <p className="form-error" role="alert">{shareError}</p>}
-        <button className="share-button" type="button" onClick={() => void shareResult()}>{copied ? "Copied result" : "Share result card"}</button>
+        {result.verdict !== "insufficient-data" && <button className="share-button" type="button" onClick={() => void shareResult()}>{copied ? "Copied result" : "Share result card"}</button>}
       </div>}
     </section>
   );
