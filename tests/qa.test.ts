@@ -71,8 +71,8 @@ describe("offline main flow and contracts", () => {
     const snapshot = parseHouseSnapshot(appSnapshot);
     const evidenceRows = snapshot.walletEvidence.reduce((sum, wallet) => sum + wallet.observations.length, 0);
     expect(snapshot.wallets).toHaveLength(1);
-    expect(snapshot.tokens).toHaveLength(2);
-    expect(evidenceRows).toBe(2);
+    expect(snapshot.tokens).toHaveLength(3);
+    expect(evidenceRows).toBe(3);
     expect(new Set(snapshot.walletEvidence.flatMap((wallet) => wallet.observations.map((row) => row.tokenId)))).toEqual(
       new Set(snapshot.tokens.map((token) => token.id)),
     );

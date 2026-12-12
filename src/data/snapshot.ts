@@ -16,6 +16,7 @@ export const snapshot: HouseSnapshot = {
   tokens: [
     { id: "fixture-alpha", symbol: "ALPHA", name: "Fixture Alpha", priceUsd: 1.24, priceChange24hPercent: 8.4, marketCapUsd: 12400000 },
     { id: "fixture-beta", symbol: "BETA", name: "Fixture Beta", priceUsd: 0.48, priceChange24hPercent: -5.1, marketCapUsd: 4800000 },
+    { id: "fixture-gamma", symbol: "GAMMA", name: "Fixture Gamma", priceUsd: 2.1, priceChange24hPercent: 3.2, marketCapUsd: 8100000 },
   ],
   walletEvidence: [{
     address: "11111111111111111111111111111111",
@@ -25,6 +26,7 @@ export const snapshot: HouseSnapshot = {
     observations: [
       { tokenId: "fixture-alpha", tokenSymbol: "ALPHA", userPnlUsd: -320, repeatWinnerPnlUsd: 6200, userExitedBeforeWinner: false },
       { tokenId: "fixture-beta", tokenSymbol: "BETA", userPnlUsd: -180, repeatWinnerPnlUsd: 4100, userExitedBeforeWinner: false },
+      { tokenId: "fixture-gamma", tokenSymbol: "GAMMA", userPnlUsd: -140, repeatWinnerPnlUsd: 8120, userExitedBeforeWinner: false },
     ],
   }],
 };
