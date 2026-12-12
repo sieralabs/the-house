@@ -186,4 +186,16 @@ describe("snapshot publication safety", () => {
     expect(() => runSnapshotJob(directory, invalid)).toThrow();
     expect(readFileSync(join(directory, "latest.json"), "utf8")).toBe(previous);
   });
+
+  it("accepts schema-2 token enrichment timestamps accepted by the snapshot contract", () => {
+    const directory = mkdtempSync(join(tmpdir(), "the-house-qa-"));
+    const valid = JSON.stringify({
+      ...fixture,
+      tokens: [{ ...fixture.tokens[0], holders: [{ time: "2026-04-28T24:00:00Z", count: 1 }] }],
+    });
+
+    runSnapshotJob(directory, valid);
+
+    expect(JSON.parse(readFileSync(join(directory, "latest.json"), "utf8")).tokens[0].holders[0].time).toBe("2026-04-28T24:00:00Z");
+  });
 });
