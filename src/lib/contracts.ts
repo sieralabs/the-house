@@ -22,6 +22,7 @@ export interface WalletSnapshot {
   realizedPnlUsd: number | null;
   winRatePercent: number | null;
   tokenCount: number;
+  positiveTokenCount?: number;
 }
 
 export interface WalletObservation {
@@ -150,12 +151,14 @@ export function parseHouseSnapshot(value: unknown): HouseSnapshot {
     const row = objectRecord(item, `snapshot.wallets[${index}]`);
     if (typeof row.rank !== "number" || !Number.isInteger(row.rank) || row.rank < 1) throw new ContractError(`snapshot.wallets[${index}].rank is invalid`);
     if (typeof row.tokenCount !== "number" || !Number.isInteger(row.tokenCount) || row.tokenCount < 0) throw new ContractError(`snapshot.wallets[${index}].tokenCount is invalid`);
+    if (row.positiveTokenCount !== undefined && (typeof row.positiveTokenCount !== "number" || !Number.isInteger(row.positiveTokenCount) || row.positiveTokenCount < 0)) throw new ContractError(`snapshot.wallets[${index}].positiveTokenCount is invalid`);
     return {
       address: stringField(row.address, `snapshot.wallets[${index}].address`),
       rank: row.rank,
       realizedPnlUsd: nullableNumber(row.realizedPnlUsd, `snapshot.wallets[${index}].realizedPnlUsd`),
       winRatePercent: nullableNumber(row.winRatePercent, `snapshot.wallets[${index}].winRatePercent`),
       tokenCount: row.tokenCount,
+      ...(row.positiveTokenCount !== undefined ? { positiveTokenCount: row.positiveTokenCount as number } : {}),
     };
   });
 

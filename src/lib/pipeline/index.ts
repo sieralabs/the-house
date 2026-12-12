@@ -77,7 +77,7 @@ export function houseSnapshotFromRecords(records: WalletTokenRecord[], tokens: T
   const symbols = new Map(tokens.map((token) => [canonicalTokenId(token.id), token.symbol]));
   const wallets: WalletSnapshot[] = ranked.map((wallet, index) => {
     const rows = recordsByWallet.get(wallet.walletAddress) ?? [];
-    return { address: wallet.walletAddress, rank: index + 1, realizedPnlUsd: rows.reduce((sum, row) => sum + row.realizedPnlUsd, 0), winRatePercent: null, tokenCount: new Set(rows.filter((row) => row.won && row.realizedPnlUsd > 0).map((row) => canonicalTokenId(row.tokenId))).size };
+    return { address: wallet.walletAddress, rank: index + 1, realizedPnlUsd: rows.reduce((sum, row) => sum + row.realizedPnlUsd, 0), winRatePercent: null, tokenCount: wallet.overlapCount, positiveTokenCount: new Set(rows.filter((row) => row.won && row.realizedPnlUsd > 0).map((row) => canonicalTokenId(row.tokenId))).size };
   });
   const walletEvidence: WalletEvidence[] = wallets.map((wallet) => ({ address: wallet.address, analysisWindow, quoteCurrency: "USD", pnlMethod: "realized trade PnL from snapshot", observations: (recordsByWallet.get(wallet.address) ?? []).map((record) => { const enrichment = walletEnrichment?.get(wallet.address); return { tokenId: record.tokenId, tokenSymbol: symbols.get(record.tokenId) ?? record.tokenId, userPnlUsd: enrichment?.pnlUsd ?? null, repeatWinnerPnlUsd: record.realizedPnlUsd, userExitedBeforeWinner: enrichment?.pnlUsd !== null && enrichment?.pnlUsd !== undefined ? enrichment.pnlUsd < 0 && record.realizedPnlUsd > 0 : null }; }) }));
   const persistedEnrichment = walletEnrichment ? Object.fromEntries(walletEnrichment.entries()) : undefined;

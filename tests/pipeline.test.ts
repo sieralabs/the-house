@@ -76,9 +76,9 @@ describe("real pipeline orchestration", () => {
     expect(sensitivityByOverlap(rows).map((row) => row.walletCount)).toEqual([1, 0, 0]);
     expect(labelledBreakdown(rows, { A: "fund" })[0]).toMatchObject({ label: "fund", walletCount: 1, profitShare: 0.75 });
     const snapshot = houseSnapshotFromRecords(rows, [{ id: "one", symbol: "ONE", name: "One", priceUsd: null, priceChange24hPercent: null, marketCapUsd: null }], "window", "2026-01-01T00:00:00.000Z", "coingecko", undefined, new Map([["A", { pnlUsd: -20, tradesAvailable: true }]]));
-    expect(snapshot.wallets[0]).toMatchObject({ address: "A", rank: 1, tokenCount: 2 });
+    expect(snapshot.wallets[0]).toMatchObject({ address: "A", rank: 1, tokenCount: 2, positiveTokenCount: 2 });
     const mixedRows = [...rows, { walletAddress: "A", tokenId: "three", realizedPnlUsd: -10, won: false, observedAt: "1" }];
-    expect(houseSnapshotFromRecords(mixedRows, [{ id: "one", symbol: "ONE", name: "One", priceUsd: null, priceChange24hPercent: null, marketCapUsd: null }], "window").wallets[0]?.tokenCount).toBe(2);
+    expect(houseSnapshotFromRecords(mixedRows, [{ id: "one", symbol: "ONE", name: "One", priceUsd: null, priceChange24hPercent: null, marketCapUsd: null }], "window").wallets[0]).toMatchObject({ tokenCount: 3, positiveTokenCount: 2 });
     expect(snapshot.walletEnrichment).toEqual({ A: { pnlUsd: -20, tradesAvailable: true } });
     expect(parseHouseSnapshot(snapshot).walletEnrichment?.A).toEqual({ pnlUsd: -20, tradesAvailable: true });
   });
