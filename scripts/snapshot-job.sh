@@ -19,6 +19,7 @@ fi
 
 previous="$snapshot_dir/latest.json"
 backup="$snapshot_dir/latest.json.previous"
+schema1_backup="$snapshot_dir/latest.json.schema1"
 temporary="$snapshot_dir/latest.json.tmp.$$"
 cleanup() { rm -f "$temporary"; }
 trap cleanup EXIT
@@ -76,7 +77,24 @@ for index, row in enumerate(tokens):
     for field in ("priceUsd", "priceChange24hPercent", "marketCapUsd"):
         nullable_number(require_field(row, field, f"snapshot.tokens[{index}]"), f"snapshot.tokens[{index}].{field}")
 PY
-if [[ -f "$previous" ]]; then cp -- "$previous" "$backup"; fi
+if [[ -f "$previous" ]]; then
+  cp -- "$previous" "$backup"
+  if [[ ! -f "$schema1_backup" ]] && python3 - "$previous" <<'PYSCHEMA'
+import json
+import sys
+
+try:
+    with open(sys.argv[1], encoding="utf-8") as handle:
+        snapshot = json.load(handle)
+except Exception:
+    sys.exit(1)
+sys.exit(0 if isinstance(snapshot, dict) and snapshot.get("schemaVersion") == 1 else 1)
+PYSCHEMA
+  then
+    cp -- "$previous" "$schema1_backup"
+    chmod 0644 -- "$schema1_backup"
+  fi
+fi
 mv -f -- "$temporary" "$previous"
 chmod 0644 -- "$previous"
 if [[ -f "$backup" ]]; then chmod 0644 -- "$backup"; fi

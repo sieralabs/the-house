@@ -24,6 +24,11 @@ describe("offline pipeline", () => {
   it("enforces the hard call budget including retries", () => { expect(callBudget(10, 100, 4)).toBe(5000); expect(() => callBudget(10, 101, 4)).toThrow(/5000/); });
   it("rejects malformed runtime responses and public secrets", () => { expect(() => parseCoinGeckoSimplePriceResponse({ solana: { usd: "100" } })).toThrow(); expect(() => getCoinGeckoConfig({ NODE_ENV: "test", COINGECKO_API_KEY: "secret", NEXT_PUBLIC_COINGECKO_API_KEY: "bad" })).toThrow(/Public/); });
   it("requires generatedAt while accepting explicit null", () => { expect(() => parseHouseSnapshot({ ...fixture, generatedAt: undefined })).toThrow(); expect(parseHouseSnapshot({ ...fixture, generatedAt: null }).generatedAt).toBeNull(); });
+
+  it("reads legacy schema-version-one snapshots without accepting unknown versions", () => {
+    expect(parseHouseSnapshot({ ...fixture, schemaVersion: 1 }).schemaVersion).toBe(1);
+    expect(() => parseHouseSnapshot({ ...fixture, schemaVersion: 3 })).toThrow("snapshot.schemaVersion must be 1 or 2");
+  });
 });
 
 describe("pure helpers", () => { it("rejects unsafe token ids", () => expect(() => canonicalTokenId("solana/../secret")).toThrow()); });

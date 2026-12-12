@@ -28,6 +28,7 @@ if (!snapshot || typeof snapshot !== "object") {
   const coverage = snapshot.coverage && typeof snapshot.coverage === "object" ? snapshot.coverage : null;
   const gaps = coverage && Array.isArray(coverage.gaps) ? coverage.gaps : [];
 
+  if (snapshot.schemaVersion !== 1 && snapshot.schemaVersion !== 2) fail(`unsupported schema version ${String(snapshot.schemaVersion)}`);
   if (snapshot.source !== "coingecko") fail(`unexpected source ${String(snapshot.source)}`);
   if (!Number.isFinite(generatedAt)) fail("generatedAt is missing or invalid");
   else if (ageHours < -0.1 || ageHours > maxAgeHours) fail(`snapshot age is ${ageHours.toFixed(1)} hours; limit is ${maxAgeHours} hours`);
@@ -46,6 +47,8 @@ for (let attempt = 1; attempt <= 5; attempt += 1) {
     else {
       const health = await response.json();
       if (health?.status !== "ok" || health?.snapshot?.available !== true) healthError = "endpoint did not report an available snapshot";
+      else if (health.snapshot.source !== "coingecko") healthError = `endpoint reported non-live source ${String(health.snapshot.source)}`;
+      else if (health.snapshot.generatedAt !== snapshot.generatedAt) healthError = "endpoint generation does not match the monitored snapshot";
       else {
         console.log(`SNAPSHOT_MONITOR_HEALTH_OK: ${healthUrl}`);
         healthError = "";

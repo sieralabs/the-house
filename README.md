@@ -164,15 +164,15 @@ sudo systemctl enable --now the-house-snapshot.timer
 systemctl list-timers the-house-snapshot.timer
 ```
 
-The job uses `flock` to prevent overlap. It validates JSON, writes to a temporary file, and atomically renames it to `latest.json`. A failed command leaves the previous snapshot in place. Keep the previous snapshot until the new file has passed application health checks; delete it only after a successful deployment window.
+The job uses `flock` to prevent overlap. It validates JSON, writes to a temporary file, and atomically renames it to `latest.json`. A failed command leaves the previous snapshot in place. Schema-version-2-capable web releases can read legacy schema-version-1 artifacts, while new refreshes publish schema version 2. Before the first schema-version-2 publication, the wrapper preserves an existing schema-version-1 artifact as `latest.json.schema1`; that file is never overwritten by later refreshes. Keep the previous snapshot until the new file has passed application health checks; delete it only after a successful deployment window.
 
 The production monitor is separate from the writer. Install `deploy/the-house-monitor.service` and `deploy/the-house-monitor.timer` to check `/api/health`, snapshot freshness, non-empty token/wallet evidence, and declared coverage gaps every 15 minutes. Partial coverage produces a warning in the systemd journal; stale, empty, malformed, or unavailable snapshots produce a non-zero result. The monitor never reads or sends the CoinGecko key.
 
 ## Rollback
 
-For an application rollback, point `/opt/the-house/current` to the previous release and run `sudo systemctl restart the-house.service`. Roll back the refresh wrapper and timer with the same release, or explicitly set a compatible `SNAPSHOT_JOB_COMMAND` and `WorkingDirectory` in the snapshot unit/drop-in before starting refresh again. Verify a route supported by that release, then inspect `sudo journalctl -u the-house.service -n 100`; do not require `/api/health` when rolling back to a release that predates that route.
+For an application rollback, point `/opt/the-house/current` to the previous release and run `sudo systemctl restart the-house.service`. Roll back the refresh wrapper and timer with the same release, or explicitly set a compatible `SNAPSHOT_JOB_COMMAND` and `WorkingDirectory` in the snapshot unit/drop-in before starting refresh again. When rolling back across the schema-version-2 boundary, first stop the snapshot timer and service, restore the preserved `latest.json.schema1` to `latest.json` with an atomic `mv`, then start the older web release; pre-version-2 readers cannot read version-2 artifacts. Verify a route supported by that release, then inspect `sudo journalctl -u the-house.service -n 100`; do not require `/api/health` when rolling back to a release that predates that route.
 
-For a snapshot rollback, stop both the timer and `the-house-snapshot.service`, wait for the service to stop, restore `latest.json.previous` to `latest.json` with an atomic `mv`, verify `/api/health`, then start the timer again. Never edit `latest.json` in place while the service is running.
+For a snapshot rollback under a schema-version-2-capable web release, stop both the timer and `the-house-snapshot.service`, wait for the service to stop, restore `latest.json.previous` to `latest.json` with an atomic `mv`, verify `/api/health`, then start the timer again. Version-2-capable readers accept both version-1 and version-2 artifacts. Never edit `latest.json` in place while the service is running. The production monitor must report the same live source and generation time as the restored file before the rollback is considered complete.
 
 ## CI and secrets policy
 
