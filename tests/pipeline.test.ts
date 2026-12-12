@@ -3,7 +3,7 @@ import fixture from "@/fixtures/pipeline.json";
 import { parseHouseSnapshot, parseCoinGeckoSimplePriceResponse } from "@/lib/contracts";
 import { buildUniverse, callBudget, canonicalTokenId, completeness, concentrationDistribution, crossTokenRepeatWalletOverlap, deduplicateRecords, houseSnapshotFromRecords, labelledBreakdown, profitShare, rankWallets, sensitivityByOverlap, tokenOverlap, utcWindow, ingestTopTraders } from "@/lib/pipeline";
 import { getCoinGeckoConfig } from "@/lib/server/coingecko";
-import { parseTopTraderRecord } from "@/lib/server/live-snapshot";
+import { parseHolders, parseOhlcv, parseTopHolders, parseTopTraderRecord } from "@/lib/server/live-snapshot";
 const records = [
   { walletAddress: "A", tokenId: " SOL ", realizedPnlUsd: 100, won: true, observedAt: "2026-01-01T00:00:00Z" },
   { walletAddress: "A", tokenId: "sol", realizedPnlUsd: 100, won: true, observedAt: "2026-01-01T00:00:00Z" },
@@ -42,6 +42,14 @@ describe("real pipeline orchestration", () => {
   });
 
 
+  it("parses documented nested holder and OHLCV response shapes", () => {
+    const topHolders = parseTopHolders({ data: { id: "token", type: "top_holder", attributes: { holders: [{ address: "HolderA", percentage: "31.0041" }] } } });
+    expect(topHolders).toEqual([{ address: "HolderA", sharePercent: 31.0041 }]);
+    const holders = parseHolders({ data: { id: "token", type: "token_holders_snapshot", attributes: { token_holders_list: [["2026-04-28T00:00:00.000Z", 52790]] } } });
+    expect(holders).toEqual([{ time: "2026-04-28T00:00:00.000Z", count: 52790 }]);
+    const ohlcv = parseOhlcv({ data: { id: "token", type: "ohlcv_request_response", attributes: { ohlcv_list: [[1779926400, 82, 84, 79, 80, 31314919]] } } });
+    expect(ohlcv[0]).toMatchObject({ open: 82, close: 80, volume: 31314919 });
+  });
   it("deduplicates repeated wallet-token aggregates even when fallback timestamps differ", () => {
     const repeated = [
       { ...records[0], observedAt: "2026-01-01T00:00:00Z" },
