@@ -245,3 +245,4 @@ button.secondary, button.share-button { background: transparent; border: 1px sol
 .result-meta span { overflow-wrap: anywhere; }
 @media (max-width: 840px) { .analytics-grid, .methodology-grid { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .detail-grid { grid-template-columns: 1fr; } .detail-card.wide { grid-column: auto; } .label-breakdown { align-items: flex-start; flex-direction: column; gap: 7px; } .token-stats small { white-space: normal; text-align: right; } .methodology-page, .detail-page { padding: 40px 16px 50px; } }
+.data-quality-note { color: var(--muted); font-size: .72rem; line-height: 1.5; margin: 12px 0 0; max-width: 560px; }

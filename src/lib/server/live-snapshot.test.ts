@@ -36,7 +36,7 @@ describe("live snapshot builder", () => {
       .mockResolvedValueOnce(json({ data: [{ id: "bad", type: "top_trader", attributes: { address: "Wallet111", realized_profit_usd: "unknown", won: true } }] }));
     const result = await buildLiveSolanaSnapshot({ smallUniverse: true, universeLimit: 1 }, config);
     expect(result.records).toEqual([]);
-    expect(result.coverageGaps).toContain("pool-1: no top-trader rows had validated wallet, realized PnL, won, and timestamp fields");
+    expect(result.coverageGaps).toContain("pool-1: no top-trader rows passed wallet, realized-PnL, activity, and timestamp validation");
   });
 
   it("stops at an empty later pool page and reports partial coverage", async () => {

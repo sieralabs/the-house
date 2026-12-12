@@ -19,8 +19,10 @@ fi
 
 previous="$snapshot_dir/latest.json"
 backup="$snapshot_dir/latest.json.previous"
+schema1_backup="$snapshot_dir/latest.json.schema1"
+schema1_temporary="$schema1_backup.tmp.$$"
 temporary="$snapshot_dir/latest.json.tmp.$$"
-cleanup() { rm -f "$temporary"; }
+cleanup() { rm -f "$temporary" "$schema1_temporary"; }
 trap cleanup EXIT
 
 SNAPSHOT_OUTPUT_PATH="$temporary" bash -c "$job_command"
@@ -37,8 +39,8 @@ with open(path, encoding="utf-8") as handle:
 
 if not isinstance(snapshot, dict):
     raise SystemExit("snapshot must be an object")
-if snapshot.get("schemaVersion") != 1:
-    raise SystemExit("snapshot.schemaVersion must be 1")
+if snapshot.get("schemaVersion") != 2:
+    raise SystemExit("snapshot.schemaVersion must be 2")
 if snapshot.get("source") not in {"fixture", "coingecko"}:
     raise SystemExit("snapshot.source is invalid")
 if "generatedAt" not in snapshot or (snapshot["generatedAt"] is not None and not isinstance(snapshot["generatedAt"], str)):
@@ -67,6 +69,8 @@ for index, row in enumerate(wallets):
         raise SystemExit(f"snapshot.wallets[{index}].tokenCount is invalid")
     nullable_number(require_field(row, "realizedPnlUsd", f"snapshot.wallets[{index}]"), f"snapshot.wallets[{index}].realizedPnlUsd")
     nullable_number(require_field(row, "winRatePercent", f"snapshot.wallets[{index}]"), f"snapshot.wallets[{index}].winRatePercent")
+    if "positiveTokenCount" in row and (not isinstance(row["positiveTokenCount"], int) or isinstance(row["positiveTokenCount"], bool) or row["positiveTokenCount"] < 0):
+        raise SystemExit(f"snapshot.wallets[{index}].positiveTokenCount is invalid")
 for index, row in enumerate(tokens):
     if not isinstance(row, dict):
         raise SystemExit(f"snapshot.tokens[{index}] must be an object")
@@ -76,7 +80,30 @@ for index, row in enumerate(tokens):
     for field in ("priceUsd", "priceChange24hPercent", "marketCapUsd"):
         nullable_number(require_field(row, field, f"snapshot.tokens[{index}]"), f"snapshot.tokens[{index}].{field}")
 PY
-if [[ -f "$previous" ]]; then cp -- "$previous" "$backup"; fi
+if [[ -f "$previous" ]]; then
+  cp -- "$previous" "$backup"
+  python3 - "$previous" "$schema1_backup" "$schema1_temporary" <<'PYSCHEMA'
+import json
+import os
+import shutil
+import sys
+
+source, target, temporary = sys.argv[1:4]
+
+def is_schema1(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            snapshot = json.load(handle)
+    except Exception:
+        return False
+    return isinstance(snapshot, dict) and snapshot.get("schemaVersion") == 1
+
+if is_schema1(source) and not is_schema1(target):
+    shutil.copyfile(source, temporary)
+    os.chmod(temporary, 0o644)
+    os.replace(temporary, target)
+PYSCHEMA
+fi
 mv -f -- "$temporary" "$previous"
 chmod 0644 -- "$previous"
 if [[ -f "$backup" ]]; then chmod 0644 -- "$backup"; fi

@@ -36,7 +36,7 @@ describe("Solana wallet validation", () => {
   it("returns honest insufficient data for an unknown wallet", () => {
     expect(evaluateWalletEvidence(null, "2025-12-02 to 2026-01-01")).toEqual({
       verdict: "insufficient-data",
-      reason: "No 30-day wallet trade evidence is recorded for this address in the 2025-12-02 to 2026-01-01 snapshot.",
+      reason: "No wallet trade evidence is recorded for this address in the 2025-12-02 to 2026-01-01 snapshot.",
     });
   });
 
@@ -68,7 +68,7 @@ describe("Solana wallet validation", () => {
     };
     expect(evaluateWalletEvidence(evidence, evidence.analysisWindow)).toEqual({
       verdict: "not-qualified",
-      reason: "The 30-day snapshot contains this wallet, but fewer than two covered comparisons show a wallet loss beside positive House exit PnL.",
+      reason: "The 2025-12-02 to 2026-01-01 snapshot contains this wallet, but fewer than two covered comparisons show a wallet loss beside positive House exit PnL.",
     });
   });
 

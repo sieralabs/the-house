@@ -22,7 +22,20 @@ export interface LabelledBreakdown { label: string; walletCount: number; recordC
 
 export function canonicalTokenId(raw: string): string { const value = raw.trim().toLowerCase(); if (!value || /[^a-z0-9:_-]/.test(value)) throw new Error("Invalid token id"); return value; }
 export function canonicalWalletAddress(raw: string): string { const value = raw.trim(); if (!value) throw new Error("Invalid wallet address"); return value; }
-export function deduplicateRecords(records: WalletTokenRecord[]): WalletTokenRecord[] { const seen = new Set<string>(); return records.map((record) => ({ ...record, walletAddress: canonicalWalletAddress(record.walletAddress), tokenId: canonicalTokenId(record.tokenId) })).filter((record) => { const key = `${record.walletAddress}|${record.tokenId}|${record.observedAt}`; if (seen.has(key)) return false; seen.add(key); return true; }); }
+export function deduplicateRecords(records: WalletTokenRecord[]): WalletTokenRecord[] {
+  const byWalletToken = new Map<string, WalletTokenRecord>();
+  for (const raw of records) {
+    const record = { ...raw, walletAddress: canonicalWalletAddress(raw.walletAddress), tokenId: canonicalTokenId(raw.tokenId) };
+    const key = `${record.walletAddress}|${record.tokenId}`;
+    const existing = byWalletToken.get(key);
+    // Provider rows are wallet-token aggregates. Pagination or replay must never
+    // sum the same aggregate twice; retain the larger supported absolute aggregate.
+    if (!existing || Math.abs(record.realizedPnlUsd) > Math.abs(existing.realizedPnlUsd) || (record.realizedPnlUsd === existing.realizedPnlUsd && record.observedAt > existing.observedAt)) {
+      byWalletToken.set(key, record);
+    }
+  }
+  return [...byWalletToken.values()];
+}
 export function tokenOverlap(left: WalletTokenRecord[], right: WalletTokenRecord[]): string[] { const a = new Set(left.map((r) => canonicalTokenId(r.tokenId))); return [...new Set(right.map((r) => canonicalTokenId(r.tokenId)).filter((id) => a.has(id)))].sort(); }
 export function profitShare(records: WalletTokenRecord[]): Map<string, number> { const totals = new Map<string, number>(); for (const record of records) { const wallet = canonicalWalletAddress(record.walletAddress); totals.set(wallet, (totals.get(wallet) ?? 0) + Math.max(0, record.realizedPnlUsd)); } const total = [...totals.values()].reduce((sum, value) => sum + value, 0); return new Map([...totals.entries()].map(([wallet, value]) => [wallet, total === 0 ? 0 : value / total])); }
 export function rankWallets(records: WalletTokenRecord[]): RankedWallet[] { const clean = deduplicateRecords(records); const share = profitShare(clean); const byWallet = new Map<string, WalletTokenRecord[]>(); for (const record of clean) byWallet.set(record.walletAddress, [...(byWallet.get(record.walletAddress) ?? []), record]); return [...byWallet.entries()].map(([walletAddress, rows]) => ({ walletAddress, score: rows.reduce((sum, row) => sum + row.realizedPnlUsd, 0) * (rows.filter((r) => r.won).length / Math.max(rows.length, 1)), overlapCount: new Set(rows.map((r) => canonicalTokenId(r.tokenId))).size, profitShare: share.get(walletAddress) ?? 0 })).sort((a, b) => b.score - a.score || a.walletAddress.localeCompare(b.walletAddress)); }
@@ -64,11 +77,11 @@ export function houseSnapshotFromRecords(records: WalletTokenRecord[], tokens: T
   const symbols = new Map(tokens.map((token) => [canonicalTokenId(token.id), token.symbol]));
   const wallets: WalletSnapshot[] = ranked.map((wallet, index) => {
     const rows = recordsByWallet.get(wallet.walletAddress) ?? [];
-    return { address: wallet.walletAddress, rank: index + 1, realizedPnlUsd: rows.reduce((sum, row) => sum + row.realizedPnlUsd, 0), winRatePercent: rows.filter((row) => row.won).length / Math.max(1, rows.length) * 100, tokenCount: wallet.overlapCount };
+    return { address: wallet.walletAddress, rank: index + 1, realizedPnlUsd: rows.reduce((sum, row) => sum + row.realizedPnlUsd, 0), winRatePercent: null, tokenCount: wallet.overlapCount, positiveTokenCount: new Set(rows.filter((row) => row.won && row.realizedPnlUsd > 0).map((row) => canonicalTokenId(row.tokenId))).size };
   });
   const walletEvidence: WalletEvidence[] = wallets.map((wallet) => ({ address: wallet.address, analysisWindow, quoteCurrency: "USD", pnlMethod: "realized trade PnL from snapshot", observations: (recordsByWallet.get(wallet.address) ?? []).map((record) => { const enrichment = walletEnrichment?.get(wallet.address); return { tokenId: record.tokenId, tokenSymbol: symbols.get(record.tokenId) ?? record.tokenId, userPnlUsd: enrichment?.pnlUsd ?? null, repeatWinnerPnlUsd: record.realizedPnlUsd, userExitedBeforeWinner: enrichment?.pnlUsd !== null && enrichment?.pnlUsd !== undefined ? enrichment.pnlUsd < 0 && record.realizedPnlUsd > 0 : null }; }) }));
   const persistedEnrichment = walletEnrichment ? Object.fromEntries(walletEnrichment.entries()) : undefined;
-  return { schemaVersion: 1, generatedAt, source, analysisWindow, wallets, tokens, walletEvidence, ...(coverage ? { coverage } : {}), ...(persistedEnrichment ? { walletEnrichment: persistedEnrichment } : {}) };
+  return { schemaVersion: 2, generatedAt, source, analysisWindow, wallets, tokens, walletEvidence, ...(coverage ? { coverage } : {}), ...(persistedEnrichment ? { walletEnrichment: persistedEnrichment } : {}) };
 }
 
 export async function writeVersionedSnapshot(snapshot: HouseSnapshot, directory: string, version = snapshot.generatedAt?.replace(/[:.]/g, "-") ?? "undated"): Promise<string> { await mkdir(directory, { recursive: true }); const path = join(directory, `snapshot-${version}.json`); const temporary = `${path}.tmp-${process.pid}`; await writeFile(temporary, `${JSON.stringify(snapshot, null, 2)}\n`, { mode: 0o644 }); await rename(temporary, path); await writeFile(join(directory, "latest.json"), `${JSON.stringify(snapshot, null, 2)}\n`, { mode: 0o644 }); return path; }
