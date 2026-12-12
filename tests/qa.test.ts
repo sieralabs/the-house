@@ -199,4 +199,17 @@ describe("snapshot publication safety", () => {
 
     expect(JSON.parse(readFileSync(join(directory, "latest.json"), "utf8")).tokens[0].holders[0].time).toBe("2026-04-28T24:00:00Z");
   });
+
+  it("retains the last readable rollback copy when the current snapshot is invalid", () => {
+    const directory = mkdtempSync(join(tmpdir(), "the-house-qa-"));
+    const rollback = JSON.stringify({ ...fixture, generatedAt: "2025-12-31T00:00:00.000Z" });
+    const next = JSON.stringify({ ...fixture, generatedAt: "2026-01-02T00:00:00.000Z" });
+    writeFileSync(join(directory, "latest.json"), JSON.stringify({ broken: true }));
+    writeFileSync(join(directory, "latest.json.previous"), rollback);
+
+    runSnapshotJob(directory, next);
+
+    expect(JSON.parse(readFileSync(join(directory, "latest.json"), "utf8")).generatedAt).toBe("2026-01-02T00:00:00.000Z");
+    expect(readFileSync(join(directory, "latest.json.previous"), "utf8")).toBe(rollback);
+  });
 });

@@ -8,7 +8,7 @@ umask 022
 
 snapshot_dir="${SNAPSHOT_DIR:-/var/lib/the-house/snapshots}"
 lock_path="${SNAPSHOT_LOCK_PATH:-/run/lock/the-house-snapshot.lock}"
-app_dir="${SNAPSHOT_APP_DIR:-/opt/the-house/current}"
+app_dir="$(readlink -f "${SNAPSHOT_APP_DIR:-/opt/the-house/current}")"
 job_command="${SNAPSHOT_JOB_COMMAND:-node --no-warnings --experimental-strip-types ${app_dir}/scripts/run-snapshot.mts}"
 
 mkdir -p "$snapshot_dir" "$(dirname "$lock_path")"
@@ -22,16 +22,17 @@ previous="$snapshot_dir/latest.json"
 backup="$snapshot_dir/latest.json.previous"
 schema1_backup="$snapshot_dir/latest.json.schema1"
 schema1_temporary="$schema1_backup.tmp.$$"
+backup_temporary="$backup.tmp.$$"
 temporary="$snapshot_dir/latest.json.tmp.$$"
-cleanup() { rm -f "$temporary" "$schema1_temporary"; }
+cleanup() { rm -f "$temporary" "$schema1_temporary" "$backup_temporary"; }
 trap cleanup EXIT
 
 SNAPSHOT_OUTPUT_PATH="$temporary" bash -c "$job_command"
 [[ -s "$temporary" ]] || { echo "Snapshot command produced no output; retaining the previous snapshot." >&2; exit 1; }
 chmod 0644 -- "$temporary"
 node --no-warnings --experimental-strip-types "$app_dir/scripts/validate-snapshot.mts" "$temporary"
-if [[ -f "$previous" ]]; then
-  cp -- "$previous" "$backup"
+if [[ -f "$previous" ]] && node --no-warnings --experimental-strip-types "$app_dir/scripts/validate-snapshot.mts" "$previous" --allow-legacy; then
+  cp -- "$previous" "$backup_temporary"
   python3 - "$previous" "$schema1_backup" "$schema1_temporary" <<'PYSCHEMA'
 import json
 import os
@@ -56,7 +57,10 @@ PYSCHEMA
 fi
 mv -f -- "$temporary" "$previous"
 chmod 0644 -- "$previous"
-if [[ -f "$backup" ]]; then chmod 0644 -- "$backup"; fi
+if [[ -f "$backup_temporary" ]]; then
+  chmod 0644 -- "$backup_temporary"
+  mv -f -- "$backup_temporary" "$backup"
+fi
 if [[ -f "$backup" ]]; then
   echo "Published snapshot to $previous; rollback copy retained at $backup"
 else
