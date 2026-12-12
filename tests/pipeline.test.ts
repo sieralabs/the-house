@@ -75,6 +75,8 @@ describe("real pipeline orchestration", () => {
     const ohlcv = parseOhlcv({ data: { id: "token", type: "ohlcv_request_response", attributes: { ohlcv_list: [[1779926400, 82, 84, 79, 80, 31314919], [Number.MAX_SAFE_INTEGER, 82, 84, 79, 80, 31314919]] } } });
     expect(ohlcv).toHaveLength(1);
     expect(ohlcv[0]).toMatchObject({ open: 82, close: 80, volume: 31314919 });
+    const reversed = parseOhlcv({ data: { id: "token", type: "ohlcv_request_response", attributes: { ohlcv_list: [[1779926400, 82, 84, 79, 80, 31314919], [1779840000, 90, 92, 88, 91, 11314919]] } } });
+    expect(reversed.map((point) => point.close)).toEqual([91, 80]);
   });
   it("deduplicates repeated wallet-token aggregates even when fallback timestamps differ", () => {
     const repeated = [

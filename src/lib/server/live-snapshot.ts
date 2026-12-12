@@ -238,7 +238,7 @@ function parseOhlcvDetailed(response: { data: CoinGeckoJsonApiResource[] | CoinG
     if (time && values.every((value): value is number => value !== null)) points.push({ time, open: values[0], high: values[1], low: values[2], close: values[3], volume: values[4] });
     else if (["time", "timestamp", "open", "high", "low", "close", "volume"].some((key) => attrs[key] !== undefined)) rejected += 1;
   }
-  return { points: points.slice(0, 100), rejected };
+  return { points: points.slice(0, 100).sort((left, right) => new Date(left.time).getTime() - new Date(right.time).getTime()), rejected };
 }
 
 export function parseOhlcv(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["ohlcv"]> {
