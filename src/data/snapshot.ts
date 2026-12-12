@@ -2,7 +2,7 @@ import type { HouseSnapshot } from "@/lib/contracts";
 
 /** Checked-in fixture for local development and CI. It is not live analytics. */
 export const snapshot: HouseSnapshot = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   generatedAt: "2026-12-09T00:00:00.000Z",
   source: "fixture",
   analysisWindow: "2026-11-10 to 2026-12-09",

@@ -57,7 +57,7 @@ export interface WalletEvidenceEnrichment {
 }
 
 export interface HouseSnapshot {
-  schemaVersion: 1;
+  schemaVersion: 2;
   generatedAt: string | null;
   source: SnapshotSource;
   analysisWindow: string;
@@ -137,7 +137,7 @@ function nullableNumber(value: unknown, label: string): number | null {
 
 export function parseHouseSnapshot(value: unknown): HouseSnapshot {
   const root = objectRecord(value, "snapshot");
-  if (root.schemaVersion !== 1) throw new ContractError("snapshot.schemaVersion must be 1");
+  if (root.schemaVersion !== 2) throw new ContractError("snapshot.schemaVersion must be 2");
   if (root.source !== "fixture" && root.source !== "coingecko") throw new ContractError("snapshot.source is invalid");
   if (!(["string", "object"].includes(typeof root.analysisWindow)) || typeof root.analysisWindow !== "string" || root.analysisWindow.length === 0) {
     throw new ContractError("snapshot.analysisWindow is invalid");
@@ -235,7 +235,7 @@ export function parseHouseSnapshot(value: unknown): HouseSnapshot {
       };
     }
   }
-  return { schemaVersion: 1, generatedAt: root.generatedAt as string | null, source: root.source, analysisWindow: root.analysisWindow, wallets, tokens, walletEvidence, coverage, walletEnrichment };
+  return { schemaVersion: 2, generatedAt: root.generatedAt as string | null, source: root.source, analysisWindow: root.analysisWindow, wallets, tokens, walletEvidence, coverage, walletEnrichment };
 }
 
 export function parseCoinGeckoSimplePriceResponse(value: unknown): CoinGeckoSimplePriceResponse {
