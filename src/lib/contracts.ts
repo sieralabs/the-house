@@ -136,25 +136,21 @@ function nullableNumber(value: unknown, label: string): number | null {
 }
 
 export function validCalendarTimestampString(value: unknown): value is string {
-  if (typeof value !== "string" || value.length === 0 || !Number.isFinite(new Date(value).getTime())) return false;
-  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
-  if (dateMatch) {
-    const year = Number(dateMatch[1]);
-    const month = Number(dateMatch[2]);
-    const day = Number(dateMatch[3]);
-    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-    const daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    if (month < 1 || month > 12 || day < 1 || day > daysInMonth[month - 1]) return false;
-  }
-  const timeMatch = /(?:^|[T ])(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?/.exec(value);
-  if (timeMatch) {
-    const hour = Number(timeMatch[1]);
-    const minute = Number(timeMatch[2]);
-    const second = Number(timeMatch[3] ?? "0");
-    const fraction = Number(timeMatch[4] ?? "0");
-    if (hour > 24 || minute > 59 || second > 59 || (hour === 24 && (minute !== 0 || second !== 0 || fraction !== 0))) return false;
-  }
-  return true;
+  if (typeof value !== "string") return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.exec(value);
+  if (!match || !Number.isFinite(new Date(value).getTime())) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth[month - 1]) return false;
+  if (match[4] === undefined) return true;
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6] ?? "0");
+  const fraction = Number(match[7] ?? "0");
+  return minute <= 59 && second <= 59 && (hour < 24 || hour === 24 && minute === 0 && second === 0 && fraction === 0);
 }
 
 function validTimestampString(value: unknown): value is string {
