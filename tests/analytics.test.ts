@@ -48,6 +48,12 @@ describe("dashboard analytics", () => {
     expect(concentrationDistribution(data)[0]?.count).toBe(2);
   });
 
+  it("returns no concentration rows when no wallet is qualified", () => {
+    const data: HouseSnapshot = { ...snapshot, wallets: [{ ...snapshot.wallets[0], positiveTokenCount: 1 }] };
+    expect(concentrationDistribution(data)).toEqual([]);
+    expect(overlapEdges(data)).toEqual([]);
+  });
+
   it("supports labelled/unlabelled fallback and token route params", () => {
     const data: HouseSnapshot = { ...snapshot, tokens: [{ ...snapshot.tokens[0], mint: "mint-alpha", labelled: false }, { ...snapshot.tokens[0], id: "two", symbol: "TWO", labelled: true }] };
     expect(labelCoverage(data)).toEqual({ labelled: 1, unlabelled: 1, total: 2 });
