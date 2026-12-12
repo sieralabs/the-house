@@ -135,6 +135,10 @@ function nullableNumber(value: unknown, label: string): number | null {
   return value;
 }
 
+function validTimestampString(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && Number.isFinite(new Date(value).getTime());
+}
+
 export function parseHouseSnapshot(value: unknown): HouseSnapshot {
   const root = objectRecord(value, "snapshot");
   if (root.schemaVersion !== 1 && root.schemaVersion !== 2) throw new ContractError("snapshot.schemaVersion must be 1 or 2");
@@ -166,11 +170,11 @@ export function parseHouseSnapshot(value: unknown): HouseSnapshot {
     const row = objectRecord(item, `snapshot.tokens[${index}]`);
     const ohlcv = row.ohlcv === undefined || row.ohlcv === null ? [] : Array.isArray(row.ohlcv) ? row.ohlcv.map((point, pointIndex) => {
       const entry = objectRecord(point, `snapshot.tokens[${index}].ohlcv[${pointIndex}]`);
-      if (typeof entry.time !== "string" || ["open", "high", "low", "close", "volume"].some((key) => typeof entry[key] !== "number" || !Number.isFinite(entry[key] as number))) throw new ContractError(`snapshot.tokens[${index}].ohlcv is invalid`);
+      if (!validTimestampString(entry.time) || ["open", "high", "low", "close", "volume"].some((key) => typeof entry[key] !== "number" || !Number.isFinite(entry[key] as number) || (entry[key] as number) < 0)) throw new ContractError(`snapshot.tokens[${index}].ohlcv is invalid`);
       return { time: entry.time, open: entry.open as number, high: entry.high as number, low: entry.low as number, close: entry.close as number, volume: entry.volume as number };
     }) : (() => { throw new ContractError(`snapshot.tokens[${index}].ohlcv must be an array`); })();
-    const holders = row.holders === undefined || row.holders === null ? [] : Array.isArray(row.holders) ? row.holders.map((point, pointIndex) => { const entry = objectRecord(point, `snapshot.tokens[${index}].holders[${pointIndex}]`); if (typeof entry.time !== "string" || typeof entry.count !== "number" || !Number.isFinite(entry.count)) throw new ContractError(`snapshot.tokens[${index}].holders is invalid`); return { time: entry.time, count: entry.count as number }; }) : (() => { throw new ContractError(`snapshot.tokens[${index}].holders must be an array`); })();
-    const topHolders = row.topHolders === undefined || row.topHolders === null ? [] : Array.isArray(row.topHolders) ? row.topHolders.map((holder, holderIndex) => { const entry = objectRecord(holder, `snapshot.tokens[${index}].topHolders[${holderIndex}]`); if (typeof entry.address !== "string" || !entry.address || (entry.sharePercent !== null && typeof entry.sharePercent !== "number")) throw new ContractError(`snapshot.tokens[${index}].topHolders is invalid`); return { address: entry.address, sharePercent: entry.sharePercent as number | null }; }) : (() => { throw new ContractError(`snapshot.tokens[${index}].topHolders must be an array`); })();
+    const holders = row.holders === undefined || row.holders === null ? [] : Array.isArray(row.holders) ? row.holders.map((point, pointIndex) => { const entry = objectRecord(point, `snapshot.tokens[${index}].holders[${pointIndex}]`); if (!validTimestampString(entry.time) || typeof entry.count !== "number" || !Number.isInteger(entry.count) || entry.count < 0) throw new ContractError(`snapshot.tokens[${index}].holders is invalid`); return { time: entry.time, count: entry.count as number }; }) : (() => { throw new ContractError(`snapshot.tokens[${index}].holders must be an array`); })();
+    const topHolders = row.topHolders === undefined || row.topHolders === null ? [] : Array.isArray(row.topHolders) ? row.topHolders.map((holder, holderIndex) => { const entry = objectRecord(holder, `snapshot.tokens[${index}].topHolders[${holderIndex}]`); if (typeof entry.address !== "string" || !entry.address || (entry.sharePercent !== null && (typeof entry.sharePercent !== "number" || !Number.isFinite(entry.sharePercent) || entry.sharePercent < 0 || entry.sharePercent > 100))) throw new ContractError(`snapshot.tokens[${index}].topHolders is invalid`); return { address: entry.address, sharePercent: entry.sharePercent as number | null }; }) : (() => { throw new ContractError(`snapshot.tokens[${index}].topHolders must be an array`); })();
     if (row.mint !== undefined && row.mint !== null && typeof row.mint !== "string") throw new ContractError(`snapshot.tokens[${index}].mint is invalid`);
     if (row.houseSoldPercent !== undefined && row.houseSoldPercent !== null && (typeof row.houseSoldPercent !== "number" || !Number.isFinite(row.houseSoldPercent))) throw new ContractError(`snapshot.tokens[${index}].houseSoldPercent is invalid`);
     if (row.labelled !== undefined && row.labelled !== null && typeof row.labelled !== "boolean") throw new ContractError(`snapshot.tokens[${index}].labelled is invalid`);

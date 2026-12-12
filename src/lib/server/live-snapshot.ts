@@ -208,39 +208,96 @@ function validHolderCount(value: unknown): number | null {
   const count = finiteNumber(value);
   return count !== null && Number.isInteger(count) && count >= 0 ? count : null;
 }
-export function parseOhlcv(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["ohlcv"]> {
-  const points: NonNullable<TokenSnapshot["ohlcv"]> = [];
-  for (const row of responseRows(response)) { const attrs = row.attributes as Record<string, unknown>; const raw = attrs.ohlcv_list; if (Array.isArray(raw)) for (const item of raw) if (Array.isArray(item) && item.length >= 6) { const values = item.map(finiteNumber); const timeMs = values[0] === null ? null : values[0] * 1000; const date = timeMs === null ? null : new Date(timeMs); if (values.every((v): v is number => v !== null) && date && Number.isFinite(date.getTime())) points.push({ time: date.toISOString(), open: values[1], high: values[2], low: values[3], close: values[4], volume: values[5] }); } const time = nonEmptyString(attrs.time) ?? nonEmptyString(attrs.timestamp); const values = ["open", "high", "low", "close", "volume"].map((key) => finiteNumber(attrs[key])); if (time && values.every((v): v is number => v !== null)) points.push({ time, open: values[0], high: values[1], low: values[2], close: values[3], volume: values[4] }); }
-  return points.slice(0, 100);
+type TokenEnrichmentParse<T> = { points: T[]; rejected: number };
+
+function nonNegativeNumber(value: unknown): number | null {
+  const parsed = finiteNumber(value);
+  return parsed !== null && parsed >= 0 ? parsed : null;
 }
-export function parseHolders(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["holders"]> {
-  return responseRows(response).flatMap((row) => {
+
+function parseOhlcvDetailed(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): TokenEnrichmentParse<NonNullable<TokenSnapshot["ohlcv"]>[number]> {
+  const points: NonNullable<TokenSnapshot["ohlcv"]> = [];
+  let rejected = 0;
+  for (const row of responseRows(response)) {
+    const attrs = row.attributes as Record<string, unknown>;
+    if (Array.isArray(attrs.ohlcv_list)) {
+      for (const item of attrs.ohlcv_list) {
+        if (!Array.isArray(item) || item.length < 6) { rejected += 1; continue; }
+        const values = item.map(finiteNumber);
+        const timeMs = values[0] === null ? null : values[0] * 1000;
+        const date = timeMs === null ? null : new Date(timeMs);
+        const measurements = values.slice(1).map((value) => value !== null && value >= 0 ? value : null);
+        if (values[0] !== null && date && Number.isFinite(date.getTime()) && measurements.every((value): value is number => value !== null)) {
+          points.push({ time: date.toISOString(), open: measurements[0], high: measurements[1], low: measurements[2], close: measurements[3], volume: measurements[4] });
+        } else rejected += 1;
+      }
+      continue;
+    }
+    const time = validTimeString(attrs.time) ?? validTimeString(attrs.timestamp);
+    const values = ["open", "high", "low", "close", "volume"].map((key) => nonNegativeNumber(attrs[key]));
+    if (time && values.every((value): value is number => value !== null)) points.push({ time, open: values[0], high: values[1], low: values[2], close: values[3], volume: values[4] });
+    else if (["time", "timestamp", "open", "high", "low", "close", "volume"].some((key) => attrs[key] !== undefined)) rejected += 1;
+  }
+  return { points: points.slice(0, 100), rejected };
+}
+
+export function parseOhlcv(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["ohlcv"]> {
+  return parseOhlcvDetailed(response).points;
+}
+
+function parseHoldersDetailed(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): TokenEnrichmentParse<NonNullable<TokenSnapshot["holders"]>[number]> {
+  const points: NonNullable<TokenSnapshot["holders"]> = [];
+  let rejected = 0;
+  for (const row of responseRows(response)) {
     const attrs = row.attributes as Record<string, unknown>;
     if (Array.isArray(attrs.token_holders_list)) {
-      return attrs.token_holders_list.flatMap((point) => {
-        if (!Array.isArray(point) || point.length < 2) return [];
+      for (const point of attrs.token_holders_list) {
+        if (!Array.isArray(point) || point.length < 2) { rejected += 1; continue; }
         const time = validTimeString(point[0]);
         const count = validHolderCount(point[1]);
-        return time && count !== null ? [{ time, count }] : [];
-      });
+        if (time && count !== null) points.push({ time, count });
+        else rejected += 1;
+      }
+      continue;
     }
     const time = validTimeString(attrs.time) ?? validTimeString(attrs.timestamp);
     const count = validHolderCount(attrs.count) ?? validHolderCount(attrs.holders);
-    return time && count !== null ? [{ time, count }] : [];
-  }).slice(0, 100);
+    if (time && count !== null) points.push({ time, count });
+    else if (["time", "timestamp", "count", "holders"].some((key) => attrs[key] !== undefined)) rejected += 1;
+  }
+  return { points: points.slice(0, 100), rejected };
 }
-export function parseTopHolders(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["topHolders"]> {
-  return responseRows(response).flatMap((row) => {
+
+export function parseHolders(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["holders"]> {
+  return parseHoldersDetailed(response).points;
+}
+
+function validTopHolderShare(value: unknown): number | null {
+  const share = finiteNumber(value);
+  return share !== null && share >= 0 && share <= 100 ? share : null;
+}
+
+function parseTopHoldersDetailed(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): TokenEnrichmentParse<NonNullable<TokenSnapshot["topHolders"]>[number]> {
+  const points: NonNullable<TokenSnapshot["topHolders"]> = [];
+  let rejected = 0;
+  for (const row of responseRows(response)) {
     const attrs = row.attributes as Record<string, unknown>;
     const holders = Array.isArray(attrs.holders) ? attrs.holders : [attrs];
-    return holders.flatMap((holder) => {
-      if (typeof holder !== "object" || holder === null || Array.isArray(holder)) return [];
+    for (const holder of holders) {
+      if (typeof holder !== "object" || holder === null || Array.isArray(holder)) { rejected += 1; continue; }
       const entry = holder as Record<string, unknown>;
       const address = nonEmptyString(entry.address) ?? nonEmptyString(entry.wallet_address);
-      const sharePercent = finiteNumber(entry.share_percentage) ?? finiteNumber(entry.percentage);
-      return address ? [{ address, sharePercent }] : [];
-    });
-  }).slice(0, 100);
+      const shareValue = entry.share_percentage ?? entry.percentage;
+      const sharePercent = shareValue === undefined ? null : validTopHolderShare(shareValue);
+      if (address && (shareValue === undefined || sharePercent !== null)) points.push({ address, sharePercent });
+      else if (address || shareValue !== undefined) rejected += 1;
+    }
+  }
+  return { points: points.slice(0, 100), rejected };
+}
+
+export function parseTopHolders(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["topHolders"]> {
+  return parseTopHoldersDetailed(response).points;
 }
 
 export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: CoinGeckoConfig): Promise<LiveSnapshotData> {
@@ -286,24 +343,30 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
       let response;
       try { response = await schedule(() => fetchTokenOhlcv(SOLANA, address, "day", config), 2); } catch { gaps.push(`${token.id}: OHLCV endpoint unavailable`); return; }
       try {
-        token.ohlcv = parseOhlcv(response);
+        const parsed = parseOhlcvDetailed(response);
+        token.ohlcv = parsed.points;
         if (token.ohlcv.length === 0) gaps.push(`${token.id}: OHLCV endpoint returned no candles`);
+        else if (parsed.rejected > 0) gaps.push(`${token.id}: OHLCV response contained ${parsed.rejected} invalid candle(s); partial history retained`);
       } catch { gaps.push(`${token.id}: OHLCV endpoint returned invalid candles`); }
     };
     const loadHolders = async () => {
       let response;
       try { response = await schedule(() => fetchHoldersChart(SOLANA, address, config), 2); } catch { gaps.push(`${token.id}: holders chart endpoint unavailable`); return; }
       try {
-        token.holders = parseHolders(response);
+        const parsed = parseHoldersDetailed(response);
+        token.holders = parsed.points;
         if (token.holders.length === 0) gaps.push(`${token.id}: holders chart endpoint returned no history`);
+        else if (parsed.rejected > 0) gaps.push(`${token.id}: holders chart response contained ${parsed.rejected} invalid point(s); partial history retained`);
       } catch { gaps.push(`${token.id}: holders chart endpoint returned invalid history`); }
     };
     const loadTopHolders = async () => {
       let response;
       try { response = await schedule(() => fetchTopHolders(SOLANA, address, config), 2); } catch { gaps.push(`${token.id}: top holders endpoint unavailable`); return; }
       try {
-        token.topHolders = parseTopHolders(response);
+        const parsed = parseTopHoldersDetailed(response);
+        token.topHolders = parsed.points;
         if (token.topHolders.length === 0) gaps.push(`${token.id}: top-holder snapshot unavailable or empty`);
+        else if (parsed.rejected > 0) gaps.push(`${token.id}: top-holder response contained ${parsed.rejected} invalid row(s); partial snapshot retained`);
       } catch { gaps.push(`${token.id}: top holders endpoint returned invalid rows`); }
     };
     await Promise.all([loadOhlcv(), loadHolders(), loadTopHolders()]);

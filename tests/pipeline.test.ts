@@ -38,6 +38,14 @@ describe("offline pipeline", () => {
     expect(legacy.coverage?.complete).toBe(false);
     expect(legacy.coverage?.gaps[0]).toContain("schema-version-1 wallet evidence is withheld");
   });
+
+  it("rejects impossible persisted token enrichment measurements", () => {
+    const token = fixture.tokens[0];
+    expect(parseHouseSnapshot({ ...fixture, tokens: [{ ...token, holders: [{ time: "2026-04-28T00:00:00.000Z", count: 0 }] }] }).tokens[0].holders?.[0].count).toBe(0);
+    expect(() => parseHouseSnapshot({ ...fixture, tokens: [{ ...token, holders: [{ time: "2026-04-28T00:00:00.000Z", count: -1 }] }] })).toThrow("snapshot.tokens[0].holders is invalid");
+    expect(() => parseHouseSnapshot({ ...fixture, tokens: [{ ...token, holders: [{ time: "not-a-date", count: 1 }] }] })).toThrow("snapshot.tokens[0].holders is invalid");
+    expect(() => parseHouseSnapshot({ ...fixture, tokens: [{ ...token, topHolders: [{ address: "HolderA", sharePercent: 101 }] }] })).toThrow("snapshot.tokens[0].topHolders is invalid");
+  });
 });
 
 describe("pure helpers", () => { it("rejects unsafe token ids", () => expect(() => canonicalTokenId("solana/../secret")).toThrow()); });
@@ -57,7 +65,7 @@ describe("real pipeline orchestration", () => {
 
 
   it("parses documented nested holder and OHLCV response shapes", () => {
-    const topHolders = parseTopHolders({ data: { id: "token", type: "top_holder", attributes: { holders: [{ address: "HolderA", percentage: "31.0041" }] } } });
+    const topHolders = parseTopHolders({ data: { id: "token", type: "top_holder", attributes: { holders: [{ address: "HolderA", percentage: "31.0041" }, { address: "HolderB", percentage: -1 }] } } });
     expect(topHolders).toEqual([{ address: "HolderA", sharePercent: 31.0041 }]);
     const holders = parseHolders({ data: { id: "token", type: "token_holders_snapshot", attributes: { token_holders_list: [["not-a-date", 42], ["2026-04-28T00:00:00.000Z", -1], ["2026-04-28T00:00:00.000Z", 52790]] } } });
     expect(holders).toEqual([{ time: "2026-04-28T00:00:00.000Z", count: 52790 }]);
