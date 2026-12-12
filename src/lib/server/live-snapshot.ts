@@ -288,9 +288,9 @@ function parseTopHoldersDetailed(response: { data: CoinGeckoJsonApiResource[] | 
       const entry = holder as Record<string, unknown>;
       const address = nonEmptyString(entry.address) ?? nonEmptyString(entry.wallet_address);
       const shareValue = entry.share_percentage ?? entry.percentage;
-      const sharePercent = shareValue === undefined ? null : validTopHolderShare(shareValue);
-      if (address && (shareValue === undefined || sharePercent !== null)) points.push({ address, sharePercent });
-      else if (address || shareValue !== undefined) rejected += 1;
+      const sharePercent = shareValue === undefined || shareValue === null ? null : validTopHolderShare(shareValue);
+      if (address && (shareValue === undefined || shareValue === null || sharePercent !== null)) points.push({ address, sharePercent });
+      else rejected += 1;
     }
   }
   return { points: points.slice(0, 100), rejected };

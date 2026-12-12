@@ -115,17 +115,17 @@ describe("live snapshot builder", () => {
       if (url.includes("top_traders")) return { data: { id: "traders", type: "top_traders", attributes: { traders: [] } } };
       if (url.includes("ohlcv")) return { data: { id: "ohlcv", type: "ohlcv", attributes: { ohlcv_list: [[1779926400, 82, 84, 79, 80, 31314919], [Number.MAX_SAFE_INTEGER, 82, 84, 79, 80, 31314919]] } } };
       if (url.includes("holders_chart")) return { data: { id: "holders", type: "holders", attributes: { token_holders_list: [["2026-04-28T00:00:00.000Z", 42], ["2026-04-28T00:00:00.000Z", -1]] } } };
-      if (url.includes("top_holders")) return { data: { id: "top-holders", type: "top_holders", attributes: { holders: [{ address: "HolderA", percentage: 20 }, { address: "HolderB", percentage: -1 }] } } };
+      if (url.includes("top_holders")) return { data: { id: "top-holders", type: "top_holders", attributes: { holders: [{ address: "HolderA", percentage: 20 }, { address: "HolderNull", percentage: null }, {}, { address: "HolderB", percentage: -1 }] } } };
       return { data: { id: "empty", type: "empty", attributes: {} } };
     };
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => Promise.resolve(json(bodyFor(String(input)))));
     const result = await buildLiveSolanaSnapshot({ smallUniverse: true, universeLimit: 1, enrichTokens: true }, config);
     expect(result.tokens[0].ohlcv).toHaveLength(1);
     expect(result.tokens[0].holders).toEqual([{ time: "2026-04-28T00:00:00.000Z", count: 42 }]);
-    expect(result.tokens[0].topHolders).toEqual([{ address: "HolderA", sharePercent: 20 }]);
+    expect(result.tokens[0].topHolders).toEqual([{ address: "HolderA", sharePercent: 20 }, { address: "HolderNull", sharePercent: null }]);
     expect(result.coverageGaps).toContain("pool-a: OHLCV response contained 1 invalid candle(s); partial history retained");
     expect(result.coverageGaps).toContain("pool-a: holders chart response contained 1 invalid point(s); partial history retained");
-    expect(result.coverageGaps).toContain("pool-a: top-holder response contained 1 invalid row(s); partial snapshot retained");
+    expect(result.coverageGaps).toContain("pool-a: top-holder response contained 2 invalid row(s); partial snapshot retained");
   });
 
   it("deduplicates pool rows by mint while keeping distinct mints separate", async () => {
