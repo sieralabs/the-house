@@ -137,7 +137,7 @@ function nullableNumber(value: unknown, label: string): number | null {
 
 export function validCalendarTimestampString(value: unknown): value is string {
   if (typeof value !== "string") return false;
-  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.exec(value);
   if (!match || !Number.isFinite(new Date(value).getTime())) return false;
   const year = Number(match[1]);
   const month = Number(match[2]);
@@ -149,8 +149,8 @@ export function validCalendarTimestampString(value: unknown): value is string {
   const hour = Number(match[4]);
   const minute = Number(match[5]);
   const second = Number(match[6] ?? "0");
-  const fraction = Number(match[7] ?? "0");
-  return minute <= 59 && second <= 59 && (hour < 24 || hour === 24 && minute === 0 && second === 0 && fraction === 0);
+  const fractionNonZero = /[1-9]/.test(match[7] ?? "");
+  return minute <= 59 && second <= 59 && (hour < 24 || hour === 24 && minute === 0 && second === 0 && !fractionNonZero);
 }
 
 function validTimestampString(value: unknown): value is string {

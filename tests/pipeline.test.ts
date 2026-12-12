@@ -46,6 +46,7 @@ describe("offline pipeline", () => {
     expect(() => parseHouseSnapshot({ ...fixture, tokens: [{ ...token, holders: [{ time: "not-a-date", count: 1 }] }] })).toThrow("snapshot.tokens[0].holders is invalid");
     expect(() => parseHouseSnapshot({ ...fixture, tokens: [{ ...token, holders: [{ time: "2026-02-30T00:00:00.000Z", count: 1 }] }] })).toThrow("snapshot.tokens[0].holders is invalid");
     expect(parseHouseSnapshot({ ...fixture, tokens: [{ ...token, holders: [{ time: "2024-02-29T24:00:00Z", count: 1 }] }] }).tokens[0].holders?.[0].count).toBe(1);
+    expect(parseHouseSnapshot({ ...fixture, tokens: [{ ...token, holders: [{ time: "2026-04-28T00:00:00.123456Z", count: 1 }] }] }).tokens[0].holders?.[0].count).toBe(1);
     expect(() => parseHouseSnapshot({ ...fixture, tokens: [{ ...token, topHolders: [{ address: "HolderA", sharePercent: 101 }] }] })).toThrow("snapshot.tokens[0].topHolders is invalid");
     const legacy = parseHouseSnapshot({ ...fixture, schemaVersion: 1, tokens: [{ ...token, holders: [{ time: "legacy-holder-time", count: -1 }], topHolders: [{ address: "HolderA", sharePercent: 101 }] }] });
     expect(legacy.tokens[0].holders?.[0].count).toBe(-1);
