@@ -75,7 +75,7 @@ describe("real pipeline orchestration", () => {
     expect(topHolders).toEqual([{ address: "HolderA", sharePercent: 31.0041 }]);
     const holders = parseHolders({ data: { id: "token", type: "token_holders_snapshot", attributes: { token_holders_list: [["not-a-date", 42], ["2026-02-30T00:00:00.000Z", 42], ["2026/02/30", 42], ["2026-04-28T00:00:00.000Z", -1], ["2026-04-28T00:00:00.000Z", 52790]] } } });
     expect(holders).toEqual([{ time: "2026-04-28T00:00:00.000Z", count: 52790 }]);
-    const ohlcv = parseOhlcv({ data: { id: "token", type: "ohlcv_request_response", attributes: { ohlcv_list: [[1779926400, 82, 84, 79, 80, 31314919], [Number.MAX_SAFE_INTEGER, 82, 84, 79, 80, 31314919]] } } });
+    const ohlcv = parseOhlcv({ data: { id: "token", type: "ohlcv_request_response", attributes: { ohlcv_list: [[1779926400, 82, 84, 79, 80, 31314919], [Number.MAX_SAFE_INTEGER, 82, 84, 79, 80, 31314919], [253402300800, 82, 84, 79, 80, 31314919]] } } });
     expect(ohlcv).toHaveLength(1);
     expect(ohlcv[0]).toMatchObject({ open: 82, close: 80, volume: 31314919 });
     const reversed = parseOhlcv({ data: { id: "token", type: "ohlcv_request_response", attributes: { ohlcv_list: [[1779926400, 82, 84, 79, 80, 31314919], [1779840000, 90, 92, 88, 91, 11314919]] } } });

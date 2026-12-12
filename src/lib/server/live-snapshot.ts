@@ -228,7 +228,9 @@ function parseOhlcvDetailed(response: { data: CoinGeckoJsonApiResource[] | CoinG
         const date = timeMs === null ? null : new Date(timeMs);
         const measurements = values.slice(1).map((value) => value !== null && value >= 0 ? value : null);
         if (values[0] !== null && date && Number.isFinite(date.getTime()) && measurements.every((value): value is number => value !== null)) {
-          points.push({ time: date.toISOString(), open: measurements[0], high: measurements[1], low: measurements[2], close: measurements[3], volume: measurements[4] });
+          const time = date.toISOString();
+          if (validCalendarTimestampString(time)) points.push({ time, open: measurements[0], high: measurements[1], low: measurements[2], close: measurements[3], volume: measurements[4] });
+          else rejected += 1;
         } else rejected += 1;
       }
       continue;
