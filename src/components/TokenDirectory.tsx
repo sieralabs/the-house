@@ -1,12 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { TokenSnapshot } from "@/lib/contracts";
-import { TokenCard } from "@/components/TokenCard";
+import { TokenCard, type TokenCardData } from "@/components/TokenCard";
 
 const PAGE_SIZE = 24;
 
-export function TokenDirectory({ tokens, evidenceCounts }: { tokens: TokenSnapshot[]; evidenceCounts: Record<string, number> }) {
+export function TokenDirectory({ tokens, evidenceCounts }: { tokens: TokenCardData[]; evidenceCounts: Record<string, number> }) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const filtered = useMemo(() => {
