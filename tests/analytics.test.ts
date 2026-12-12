@@ -37,10 +37,13 @@ describe("dashboard analytics", () => {
   });
 
   it("derives overlap and concentration without mutating the snapshot", () => {
-    const data: HouseSnapshot = { ...snapshot, walletEvidence: [
-      snapshot.walletEvidence[0],
-      { ...snapshot.walletEvidence[0], address: "2", observations: [snapshot.walletEvidence[0].observations[0]] },
-    ] };
+    const shared = snapshot.walletEvidence[0].observations[0];
+    const data: HouseSnapshot = { ...snapshot,
+      wallets: [...snapshot.wallets, { ...snapshot.wallets[0], address: "2", rank: 2 }],
+      walletEvidence: [
+        snapshot.walletEvidence[0],
+        { ...snapshot.walletEvidence[0], address: "2", observations: [shared, { ...snapshot.walletEvidence[0].observations[1], tokenId: "other-beta" }, { ...snapshot.walletEvidence[0].observations[2], tokenId: "other-gamma" }] },
+      ] };
     expect(overlapEdges(data)).toEqual([{ left: snapshot.walletEvidence[0].address, right: "2", overlap: 1 }]);
     expect(concentrationDistribution(data)[0]?.count).toBe(2);
   });

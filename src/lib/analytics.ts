@@ -12,6 +12,21 @@ export function topTraderProfitShare(snapshot: HouseSnapshot): ProfitShareMetric
   return { value: top / total, label: `${(top / total * 100).toFixed(1)}%`, detail: "Top wallet realized profit ÷ positive realized profit across covered wallets." };
 }
 
+export function positiveTokenOutcomeCount(snapshot: HouseSnapshot, address: string): number {
+  const entry = snapshot.walletEvidence.find((item) => item.address === address);
+  return new Set((entry?.observations ?? []).filter((observation) => observation.repeatWinnerPnlUsd !== null && observation.repeatWinnerPnlUsd > 0).map((observation) => observation.tokenId)).size;
+}
+
+export function isQualifiedRepeatWinner(snapshot: HouseSnapshot, wallet: HouseSnapshot["wallets"][number]): boolean {
+  const positiveCount = wallet.positiveTokenCount ?? positiveTokenOutcomeCount(snapshot, wallet.address);
+  return positiveCount >= 3 && wallet.realizedPnlUsd !== null && Number.isFinite(wallet.realizedPnlUsd) && wallet.realizedPnlUsd > 0 && !isWalletPnlStatisticalOutlier(wallet, positivePnlOutlierThreshold(snapshot.wallets));
+}
+
+function qualifiedEvidence(snapshot: HouseSnapshot) {
+  const qualified = new Set(snapshot.wallets.filter((wallet) => isQualifiedRepeatWinner(snapshot, wallet)).map((wallet) => wallet.address));
+  return snapshot.walletEvidence.filter((entry) => qualified.has(entry.address));
+}
+
 export interface OverlapEdge { left: string; right: string; overlap: number }
 
 const overlapEdgeCache = new WeakMap<HouseSnapshot, OverlapEdge[]>();
@@ -20,7 +35,7 @@ export function overlapEdges(snapshot: HouseSnapshot): OverlapEdge[] {
   const cached = overlapEdgeCache.get(snapshot);
   if (cached) return cached;
   const tokenWallets = new Map<string, string[]>();
-  for (const entry of snapshot.walletEvidence) {
+  for (const entry of qualifiedEvidence(snapshot)) {
     for (const tokenId of new Set(entry.observations.map((item) => item.tokenId))) {
       tokenWallets.set(tokenId, [...(tokenWallets.get(tokenId) ?? []), entry.address]);
     }
@@ -46,7 +61,7 @@ export function overlapEdges(snapshot: HouseSnapshot): OverlapEdge[] {
 
 export function concentrationDistribution(snapshot: HouseSnapshot) {
   const counts = new Map<string, number>();
-  for (const wallet of snapshot.walletEvidence) for (const observation of wallet.observations) counts.set(observation.tokenId, (counts.get(observation.tokenId) ?? 0) + 1);
+  for (const wallet of qualifiedEvidence(snapshot)) for (const observation of wallet.observations) counts.set(observation.tokenId, (counts.get(observation.tokenId) ?? 0) + 1);
   return snapshot.tokens.map((token) => ({ token, count: counts.get(token.id) ?? 0 })).sort((a, b) => b.count - a.count || a.token.symbol.localeCompare(b.token.symbol));
 }
 
