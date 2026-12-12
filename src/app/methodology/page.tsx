@@ -30,6 +30,6 @@ export default function MethodologyPage() {
 
     <section className="methodology-grid"><article><h2>Endpoint attribution</h2><p><strong>Snapshot:</strong> the server-side loader provides wallets, tokens, evidence, freshness, coverage, and provenance.</p><p><strong>CoinGecko:</strong> supplies the on-chain token/trader and market fields used by the snapshot. It does not prove an identity or total market profit.</p><p><strong>Wallet check:</strong> <code>POST /api/wallet/check</code> validates the address and returns matching snapshot evidence only.</p></article><article><h2>How to read a result</h2><p>Always read the source, analysis window, validated coverage, and declared gaps beside a result. A repeat-winner card describes recurrence inside that snapshot, not the entire Solana market.</p><p>Every published snapshot is versioned by its generated timestamp. The monitor rejects missing, malformed, stale, empty, or unavailable data.</p></article></section>
 
-    <footer className="footer"><span>Analysis window, source, coverage, and method appear on every dashboard view.</span><Link href="/">Return to The House</Link></footer>
+    <footer className="footer"><span>Analysis window, source, coverage, and method appear on every dashboard view.</span><a href="https://github.com/sieralabs/the-house" rel="noreferrer" target="_blank">GitHub repository</a><Link href="/">Return to The House</Link></footer>
   </main>;
 }
