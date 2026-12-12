@@ -9,7 +9,8 @@ umask 022
 snapshot_dir="${SNAPSHOT_DIR:-/var/lib/the-house/snapshots}"
 lock_path="${SNAPSHOT_LOCK_PATH:-/run/lock/the-house-snapshot.lock}"
 app_dir="$(readlink -f "${SNAPSHOT_APP_DIR:-/opt/the-house/current}")"
-job_command="${SNAPSHOT_JOB_COMMAND:-node --no-warnings --experimental-strip-types ${app_dir}/scripts/run-snapshot.mts}"
+printf -v runner_path '%q' "$app_dir/scripts/run-snapshot.mts"
+job_command="${SNAPSHOT_JOB_COMMAND:-node --no-warnings --experimental-strip-types ${runner_path}}"
 
 mkdir -p "$snapshot_dir" "$(dirname "$lock_path")"
 exec 9>"$lock_path"
@@ -55,12 +56,12 @@ if is_schema1(source) and not is_schema1(target):
     os.replace(temporary, target)
 PYSCHEMA
 fi
-mv -f -- "$temporary" "$previous"
-chmod 0644 -- "$previous"
 if [[ -f "$backup_temporary" ]]; then
   chmod 0644 -- "$backup_temporary"
   mv -f -- "$backup_temporary" "$backup"
 fi
+mv -f -- "$temporary" "$previous"
+chmod 0644 -- "$previous"
 if [[ -f "$backup" ]]; then
   echo "Published snapshot to $previous; rollback copy retained at $backup"
 else

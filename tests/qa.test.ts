@@ -145,7 +145,10 @@ describe("offline main flow and contracts", () => {
   it("keeps deployed service and snapshot release paths explicit", () => {
     expect(readTextFileSync(join(process.cwd(), "deploy/the-house.service"), "utf8")).toMatch(/Environment=PORT=3011/);
     expect(readTextFileSync(join(process.cwd(), "deploy/the-house-snapshot.service"), "utf8")).toMatch(/WorkingDirectory=\/opt\/the-house\/current/);
-    expect(readTextFileSync(join(process.cwd(), "scripts/snapshot-job.sh"), "utf8")).toMatch(/SNAPSHOT_APP_DIR/);
+    const snapshotJobSource = readTextFileSync(join(process.cwd(), "scripts/snapshot-job.sh"), "utf8");
+    expect(snapshotJobSource).toMatch(/SNAPSHOT_APP_DIR/);
+    expect(snapshotJobSource).toMatch(/printf -v runner_path '%q'/);
+    expect(snapshotJobSource.indexOf('mv -f -- "$backup_temporary" "$backup"')).toBeLessThan(snapshotJobSource.indexOf('mv -f -- "$temporary" "$previous"'));
   });
 });
 
