@@ -23,7 +23,7 @@ export function TokenDirectory({ tokens, evidenceCounts }: { tokens: TokenSnapsh
     <div className="token-controls">
       <label htmlFor="token-search">Search tokens</label>
       <input id="token-search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Symbol, name, or mint" autoComplete="off" />
-      <span>{filtered.length} result{filtered.length === 1 ? "" : "s"}</span>
+      <span role="status">{filtered.length} result{filtered.length === 1 ? "" : "s"}</span>
     </div>
     <div className="token-stack">
       {visible.map((token, index) => <TokenCard key={token.id} token={token} index={start + index} evidenceCount={evidenceCounts[token.id] ?? 0} />)}
