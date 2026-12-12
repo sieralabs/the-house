@@ -40,7 +40,7 @@ export function walletVerdictFromSnapshot(
     address: wallet.address,
     status: "ready",
     realizedPnlUsd: wallet.realizedPnlUsd,
-    winRatePercent: wallet.winRatePercent,
+    winRatePercent: null,
     tokenCount: wallet.tokenCount,
     verdict: null,
     reason: null,
