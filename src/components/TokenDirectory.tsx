@@ -5,7 +5,7 @@ import { TokenCard, type TokenCardData } from "@/components/TokenCard";
 
 const PAGE_SIZE = 24;
 
-export function TokenDirectory({ tokens, evidenceCounts }: { tokens: TokenCardData[]; evidenceCounts: Record<string, number> }) {
+export function TokenDirectory({ tokens }: { tokens: TokenCardData[] }) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const filtered = useMemo(() => {
@@ -25,7 +25,7 @@ export function TokenDirectory({ tokens, evidenceCounts }: { tokens: TokenCardDa
       <span role="status">{filtered.length} result{filtered.length === 1 ? "" : "s"}</span>
     </div>
     <div className="token-stack">
-      {visible.map((token, index) => <TokenCard key={token.id} token={token} index={start + index} evidenceCount={Object.hasOwn(evidenceCounts, token.id) ? evidenceCounts[token.id] : 0} />)}
+      {visible.map((token, index) => <TokenCard key={token.id} token={token} index={start + index} />)}
     </div>
     {filtered.length === 0 && <p className="coverage-note">No token in this snapshot matches the search.</p>}
     {pageCount > 1 && <div className="token-pagination" aria-label="Token pages">
