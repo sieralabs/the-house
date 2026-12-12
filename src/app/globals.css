@@ -173,6 +173,8 @@ button.secondary, button.share-button { background: transparent; border: 1px sol
 @media (max-width: 600px) {
   .page-shell { padding: 18px 16px 34px; }
   .data-badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .section-heading { flex-wrap: wrap; row-gap: 6px; }
+  .section-meta { overflow-wrap: anywhere; white-space: normal; }
   .dashboard-hero { padding: 62px 0 42px; }
   .dashboard-hero h1 { font-size: clamp(3rem, 15vw, 5rem); }
   .hero-copy { font-size: .94rem; }
