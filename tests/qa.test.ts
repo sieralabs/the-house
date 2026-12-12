@@ -23,6 +23,7 @@ function runSnapshotJob(directory: string, payload: string) {
       SNAPSHOT_DIR: directory,
       SNAPSHOT_LOCK_PATH: join(directory, "job.lock"),
       SNAPSHOT_JOB_COMMAND: `printf '%s' '${payload}' > "$SNAPSHOT_OUTPUT_PATH"`,
+      SNAPSHOT_APP_DIR: process.cwd(),
     },
     encoding: "utf8",
   });
