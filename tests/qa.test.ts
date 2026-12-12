@@ -36,7 +36,9 @@ describe("offline main flow and contracts", () => {
     expect(walletVerdictFromSnapshot(snapshot.wallets[0], snapshot.source)).toMatchObject({
       status: "ready",
       source: "fixture",
+      winRatePercent: 66.7,
     });
+    expect(walletVerdictFromSnapshot(snapshot.wallets[0], "coingecko").winRatePercent).toBeNull();
   });
 
   it("rejects malformed upstream values instead of coercing them", () => {
