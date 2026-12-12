@@ -59,7 +59,7 @@ describe("real pipeline orchestration", () => {
   it("parses documented nested holder and OHLCV response shapes", () => {
     const topHolders = parseTopHolders({ data: { id: "token", type: "top_holder", attributes: { holders: [{ address: "HolderA", percentage: "31.0041" }] } } });
     expect(topHolders).toEqual([{ address: "HolderA", sharePercent: 31.0041 }]);
-    const holders = parseHolders({ data: { id: "token", type: "token_holders_snapshot", attributes: { token_holders_list: [["2026-04-28T00:00:00.000Z", 52790]] } } });
+    const holders = parseHolders({ data: { id: "token", type: "token_holders_snapshot", attributes: { token_holders_list: [["not-a-date", 42], ["2026-04-28T00:00:00.000Z", 52790]] } } });
     expect(holders).toEqual([{ time: "2026-04-28T00:00:00.000Z", count: 52790 }]);
     const ohlcv = parseOhlcv({ data: { id: "token", type: "ohlcv_request_response", attributes: { ohlcv_list: [[1779926400, 82, 84, 79, 80, 31314919], [Number.MAX_SAFE_INTEGER, 82, 84, 79, 80, 31314919]] } } });
     expect(ohlcv).toHaveLength(1);

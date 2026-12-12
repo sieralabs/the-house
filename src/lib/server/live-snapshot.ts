@@ -200,6 +200,10 @@ function responseNumber(value: unknown, keys: string[]): number | null {
 }
 
 function responseRows(value: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): CoinGeckoJsonApiResource[] { return Array.isArray(value.data) ? value.data : [value.data]; }
+function validTimeString(value: unknown): string | null {
+  const time = nonEmptyString(value);
+  return time && Number.isFinite(new Date(time).getTime()) ? time : null;
+}
 export function parseOhlcv(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["ohlcv"]> {
   const points: NonNullable<TokenSnapshot["ohlcv"]> = [];
   for (const row of responseRows(response)) { const attrs = row.attributes as Record<string, unknown>; const raw = attrs.ohlcv_list; if (Array.isArray(raw)) for (const item of raw) if (Array.isArray(item) && item.length >= 6) { const values = item.map(finiteNumber); const timeMs = values[0] === null ? null : values[0] * 1000; const date = timeMs === null ? null : new Date(timeMs); if (values.every((v): v is number => v !== null) && date && Number.isFinite(date.getTime())) points.push({ time: date.toISOString(), open: values[1], high: values[2], low: values[3], close: values[4], volume: values[5] }); } const time = nonEmptyString(attrs.time) ?? nonEmptyString(attrs.timestamp); const values = ["open", "high", "low", "close", "volume"].map((key) => finiteNumber(attrs[key])); if (time && values.every((v): v is number => v !== null)) points.push({ time, open: values[0], high: values[1], low: values[2], close: values[3], volume: values[4] }); }
@@ -211,12 +215,12 @@ export function parseHolders(response: { data: CoinGeckoJsonApiResource[] | Coin
     if (Array.isArray(attrs.token_holders_list)) {
       return attrs.token_holders_list.flatMap((point) => {
         if (!Array.isArray(point) || point.length < 2) return [];
-        const time = nonEmptyString(point[0]);
+        const time = validTimeString(point[0]);
         const count = finiteNumber(point[1]);
         return time && count !== null ? [{ time, count }] : [];
       });
     }
-    const time = nonEmptyString(attrs.time) ?? nonEmptyString(attrs.timestamp);
+    const time = validTimeString(attrs.time) ?? validTimeString(attrs.timestamp);
     const count = finiteNumber(attrs.count) ?? finiteNumber(attrs.holders);
     return time && count !== null ? [{ time, count }] : [];
   }).slice(0, 100);
