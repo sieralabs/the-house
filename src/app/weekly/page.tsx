@@ -24,7 +24,9 @@ function humanCoverageGap(gap: string) {
     const token = gap.split(": ")[0];
     return `${token}: OHLCV market history is unavailable from the provider.`;
   }
-  return gap.replaceAll("_", " ");
+  const separator = gap.indexOf(": ");
+  if (separator === -1) return gap.replaceAll("_", " ");
+  return `${gap.slice(0, separator + 2)}${gap.slice(separator + 2).replaceAll("_", " ")}`;
 }
 
 function money(value: number | null) {
