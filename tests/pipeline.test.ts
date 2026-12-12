@@ -47,7 +47,8 @@ describe("real pipeline orchestration", () => {
     expect(topHolders).toEqual([{ address: "HolderA", sharePercent: 31.0041 }]);
     const holders = parseHolders({ data: { id: "token", type: "token_holders_snapshot", attributes: { token_holders_list: [["2026-04-28T00:00:00.000Z", 52790]] } } });
     expect(holders).toEqual([{ time: "2026-04-28T00:00:00.000Z", count: 52790 }]);
-    const ohlcv = parseOhlcv({ data: { id: "token", type: "ohlcv_request_response", attributes: { ohlcv_list: [[1779926400, 82, 84, 79, 80, 31314919]] } } });
+    const ohlcv = parseOhlcv({ data: { id: "token", type: "ohlcv_request_response", attributes: { ohlcv_list: [[1779926400, 82, 84, 79, 80, 31314919], [Number.MAX_SAFE_INTEGER, 82, 84, 79, 80, 31314919]] } } });
+    expect(ohlcv).toHaveLength(1);
     expect(ohlcv[0]).toMatchObject({ open: 82, close: 80, volume: 31314919 });
   });
   it("deduplicates repeated wallet-token aggregates even when fallback timestamps differ", () => {
