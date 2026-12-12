@@ -8,8 +8,9 @@ export const dynamic = "force-dynamic";
 function humanCoverageGap(gap: string) {
   const separator = gap.indexOf(": ");
   const detail = (separator === -1 ? gap : gap.slice(separator + 2)).trim().toLowerCase();
-  if (detail === "invalid_pool_id") return "One provider pool identifier was invalid, so that market was omitted from coverage.";
-  if (detail === "pool_history_unavailable") return "Provider pool history is unavailable for part of the covered market.";
+  const tokenPrefix = separator === -1 ? "" : `${gap.slice(0, separator)}: `;
+  if (detail === "invalid_pool_id") return `${tokenPrefix}One provider pool identifier was invalid, so that market was omitted from coverage.`;
+  if (detail === "pool_history_unavailable") return `${tokenPrefix}Provider pool history is unavailable for part of the covered market.`;
   if (/top-trader fetch failed/i.test(gap)) {
     const token = gap.split(": ")[0];
     return `${token}: provider top-trader evidence is unavailable; affected wallets were not inferred.`;
