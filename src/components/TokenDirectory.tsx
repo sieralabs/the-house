@@ -30,7 +30,7 @@ export function TokenDirectory({ tokens }: { tokens: TokenCardData[] }) {
     {filtered.length === 0 && <p className="coverage-note">No token in this snapshot matches the search.</p>}
     {pageCount > 1 && <div className="token-pagination" aria-label="Token pages">
       <button className="secondary" type="button" onClick={() => setPage(Math.max(1, currentPage - 1))} disabled={currentPage === 1}>Previous</button>
-      <span>Page {currentPage} of {pageCount}</span>
+      <span role="status">Page {currentPage} of {pageCount}</span>
       <button className="secondary" type="button" onClick={() => setPage(Math.min(pageCount, currentPage + 1))} disabled={currentPage === pageCount}>Next</button>
     </div>}
   </>;
