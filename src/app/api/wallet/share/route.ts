@@ -11,5 +11,7 @@ export async function GET(request: Request) {
   const unsupportedOutlier = isSnapshotWalletPnlOutlier(snapshot, address);
   const evidence = unsupportedOutlier ? null : snapshot.walletEvidence.find((item) => item.address === address) ?? null;
   const result = evaluateWalletEvidence(evidence, snapshot.analysisWindow);
-  return NextResponse.json(createShareResultPayload(address, result.verdict, snapshot.analysisWindow), { headers: { "Cache-Control": "no-store" } });
+  const payload = createShareResultPayload(address, result.verdict, snapshot.analysisWindow);
+  if (unsupportedOutlier) payload.text = `${payload.text} Evidence withheld pending independent verification.`;
+  return NextResponse.json(payload, { headers: { "Cache-Control": "no-store" } });
 }
