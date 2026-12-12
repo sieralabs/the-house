@@ -11,6 +11,7 @@ import {
   fetchWalletTrades,
   type CoinGeckoConfig,
   type CoinGeckoJsonApiResource,
+  type CoinGeckoOnchainResponse,
 } from "./coingecko.ts";
 
 const SOLANA = "solana";
@@ -142,6 +143,20 @@ function topTraderRows(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJ
   return traders.filter((item): item is CoinGeckoJsonApiResource => typeof item === "object" && item !== null && !Array.isArray(item)).map((item) => ({ id: String(item.id ?? item.attributes?.address ?? "trader"), type: "top_trader", attributes: (item.attributes && typeof item.attributes === "object" && !Array.isArray(item.attributes) ? item.attributes : item) as Record<string, unknown> }));
 }
 
+function responseIndicatesMoreResults(response: CoinGeckoOnchainResponse): boolean {
+  const nextLink = response.links?.next;
+  if (typeof nextLink === "string" && nextLink.trim()) return true;
+  const meta = response.meta ?? {};
+  for (const key of ["next_page", "nextPage", "next"]) {
+    const value = meta[key];
+    if (typeof value === "number" && Number.isFinite(value)) return true;
+    if (typeof value === "string" && value.trim()) return true;
+  }
+  const page = finiteNumber(meta.page);
+  const totalPages = finiteNumber(meta.total_pages) ?? finiteNumber(meta.totalPages);
+  return page !== null && totalPages !== null && page < totalPages;
+}
+
 function deduplicateTokensByMint(tokens: Array<UniverseToken & TokenSnapshot & { address: string }>): Array<UniverseToken & TokenSnapshot & { address: string }> {
   const unique = new Map<string, UniverseToken & TokenSnapshot & { address: string }>();
   for (const token of tokens) {
@@ -221,6 +236,7 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
       gaps.push(`${token.id}: top-trader fetch failed (${error instanceof Error ? error.message : "unknown"})`);
       continue;
     }
+    if (responseIndicatesMoreResults(response)) gaps.push(`${token.id}: top-trader response truncated; continuation is not documented for this endpoint`);
     const parsedRows = topTraderRows(response).map((row) => parseTopTraderRecord(row, token, new Date().toISOString()));
     const mapped = parsedRows.map((row) => row.record).filter((row): row is WalletTokenRecord => row !== null);
     const excludedRows = parsedRows.filter((row) => row.rejection === "infrastructure-or-automation" || row.rejection === "unsupported-pnl").length;
