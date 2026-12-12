@@ -266,3 +266,15 @@ button.secondary, button.share-button { background: transparent; border: 1px sol
 .pricing-period { color: var(--ink) !important; font-size: .72rem !important; letter-spacing: .08em; text-transform: uppercase; }
 .not-found-actions { margin-top: 36px; }
 @media (max-width: 840px) { .pricing-grid { grid-template-columns: 1fr; } .pricing-card { min-height: 0; } }
+
+.methodology-grid > article { min-width: 0; }
+.methodology-grid code, .methodology-grid dd, .methodology-grid li, .report-value { overflow-wrap: anywhere; }
+
+@media (max-width: 840px) {
+  .topbar { flex-wrap: wrap; gap: 12px; }
+  nav { flex-wrap: wrap; gap: 9px 14px; margin-left: 0; width: 100%; }
+}
+
+@media (max-width: 600px) {
+  nav a { font-size: .68rem; }
+}
