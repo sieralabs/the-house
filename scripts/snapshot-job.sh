@@ -32,6 +32,7 @@ python3 - "$temporary" <<'PY'
 import json
 import math
 import sys
+from datetime import datetime
 
 path = sys.argv[1]
 with open(path, encoding="utf-8") as handle:
@@ -53,6 +54,25 @@ def nullable_number(value, label):
 def require_field(row, field, label):
     if field not in row:
         raise SystemExit(f"{label}.{field} is required")
+    return row[field]
+
+def finite_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+def valid_timestamp(value):
+    if not isinstance(value, str) or not value:
+        return False
+    try:
+        datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return True
+
+def enrichment_array(row, field, label):
+    if field not in row or row[field] is None:
+        return []
+    if not isinstance(row[field], list):
+        raise SystemExit(f"{label}.{field} must be an array")
     return row[field]
 
 wallets = snapshot.get("wallets")
@@ -79,6 +99,24 @@ for index, row in enumerate(tokens):
             raise SystemExit(f"snapshot.tokens[{index}].{field} is invalid")
     for field in ("priceUsd", "priceChange24hPercent", "marketCapUsd"):
         nullable_number(require_field(row, field, f"snapshot.tokens[{index}]"), f"snapshot.tokens[{index}].{field}")
+    for point_index, point in enumerate(enrichment_array(row, "ohlcv", f"snapshot.tokens[{index}]")):
+        label = f"snapshot.tokens[{index}].ohlcv[{point_index}]"
+        if not isinstance(point, dict) or not valid_timestamp(point.get("time")):
+            raise SystemExit(f"{label} is invalid")
+        for field in ("open", "high", "low", "close", "volume"):
+            if not finite_number(point.get(field)) or point[field] < 0:
+                raise SystemExit(f"{label}.{field} is invalid")
+    for point_index, point in enumerate(enrichment_array(row, "holders", f"snapshot.tokens[{index}]")):
+        label = f"snapshot.tokens[{index}].holders[{point_index}]"
+        if not isinstance(point, dict) or not valid_timestamp(point.get("time")) or not isinstance(point.get("count"), int) or isinstance(point.get("count"), bool) or point["count"] < 0:
+            raise SystemExit(f"{label} is invalid")
+    for holder_index, holder in enumerate(enrichment_array(row, "topHolders", f"snapshot.tokens[{index}]")):
+        label = f"snapshot.tokens[{index}].topHolders[{holder_index}]"
+        if not isinstance(holder, dict) or not isinstance(holder.get("address"), str) or not holder["address"] or "sharePercent" not in holder:
+            raise SystemExit(f"{label} is invalid")
+        share = holder["sharePercent"]
+        if share is not None and (not finite_number(share) or share < 0 or share > 100):
+            raise SystemExit(f"{label}.sharePercent is invalid")
 PY
 if [[ -f "$previous" ]]; then
   cp -- "$previous" "$backup"

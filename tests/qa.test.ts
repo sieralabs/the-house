@@ -173,4 +173,17 @@ describe("snapshot publication safety", () => {
     expect(() => runSnapshotJob(directory, JSON.stringify({ ...fixture, wallets: "bad" }))).toThrow();
     expect(readFileSync(join(directory, "latest.json"), "utf8")).toBe(previous);
   });
+
+  it("rejects invalid schema-2 token enrichment before publication", () => {
+    const directory = mkdtempSync(join(tmpdir(), "the-house-qa-"));
+    const previous = JSON.stringify({ ...fixture, generatedAt: "2026-01-01T00:00:00.000Z" });
+    const invalid = JSON.stringify({
+      ...fixture,
+      tokens: [{ ...fixture.tokens[0], holders: [{ time: "2026-04-28T00:00:00.000Z", count: -1 }] }],
+    });
+    writeFileSync(join(directory, "latest.json"), previous);
+
+    expect(() => runSnapshotJob(directory, invalid)).toThrow();
+    expect(readFileSync(join(directory, "latest.json"), "utf8")).toBe(previous);
+  });
 });
