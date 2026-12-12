@@ -6,8 +6,10 @@ export const dynamic = "force-dynamic";
 
 
 function humanCoverageGap(gap: string) {
-  if (/invalid_pool_id/i.test(gap)) return "One provider pool identifier was invalid, so that market was omitted from coverage.";
-  if (/pool_history_unavailable/i.test(gap)) return "Provider pool history is unavailable for part of the covered market.";
+  const separator = gap.indexOf(": ");
+  const detail = (separator === -1 ? gap : gap.slice(separator + 2)).trim().toLowerCase();
+  if (detail === "invalid_pool_id") return "One provider pool identifier was invalid, so that market was omitted from coverage.";
+  if (detail === "pool_history_unavailable") return "Provider pool history is unavailable for part of the covered market.";
   if (/top-trader fetch failed/i.test(gap)) {
     const token = gap.split(": ")[0];
     return `${token}: provider top-trader evidence is unavailable; affected wallets were not inferred.`;
@@ -24,7 +26,6 @@ function humanCoverageGap(gap: string) {
     const token = gap.split(": ")[0];
     return `${token}: OHLCV market history is unavailable from the provider.`;
   }
-  const separator = gap.indexOf(": ");
   if (separator === -1) return gap.replaceAll("_", " ");
   return `${gap.slice(0, separator + 2)}${gap.slice(separator + 2).replaceAll("_", " ")}`;
 }
