@@ -69,6 +69,8 @@ for index, row in enumerate(wallets):
         raise SystemExit(f"snapshot.wallets[{index}].tokenCount is invalid")
     nullable_number(require_field(row, "realizedPnlUsd", f"snapshot.wallets[{index}]"), f"snapshot.wallets[{index}].realizedPnlUsd")
     nullable_number(require_field(row, "winRatePercent", f"snapshot.wallets[{index}]"), f"snapshot.wallets[{index}].winRatePercent")
+    if "positiveTokenCount" in row and (not isinstance(row["positiveTokenCount"], int) or isinstance(row["positiveTokenCount"], bool) or row["positiveTokenCount"] < 0):
+        raise SystemExit(f"snapshot.wallets[{index}].positiveTokenCount is invalid")
 for index, row in enumerate(tokens):
     if not isinstance(row, dict):
         raise SystemExit(f"snapshot.tokens[{index}] must be an object")
