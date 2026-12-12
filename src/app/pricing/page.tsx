@@ -34,8 +34,8 @@ export default function PricingPage() {
     <p className="methodology-lede">The public product proves the evidence model. Paid tiers are proposed research access tiers; they do not include trade execution, financial advice, or copy-trading signals.</p>
     <section className="pricing-grid" aria-label="Pricing tiers">
       {tiers.map((tier) => <article className="pricing-card" key={tier.name}>
-        <p className="eyebrow">{tier.name}</p>
-        <h2>{tier.price}</h2>
+        <h2>{tier.name}</h2>
+        <p className="pricing-price">{tier.price}</p>
         <p className="pricing-period">{tier.period}</p>
         <p>{tier.description}</p>
         {tier.cta[1].startsWith("http") ? <a href={tier.cta[1]} target="_blank" rel="noreferrer">{tier.cta[0]} →</a> : <Link href={tier.cta[1]}>{tier.cta[0]} →</Link>}
