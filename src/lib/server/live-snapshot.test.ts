@@ -73,6 +73,61 @@ describe("live snapshot builder", () => {
     expect(result.records[0]).toMatchObject({ walletAddress: "WalletCase", realizedPnlUsd: 42, tokenId: "token-x" });
   });
 
+
+  it("collects trader evidence before optional enrichment within the configured concurrency", async () => {
+    const urls: string[] = [];
+    let active = 0;
+    let maxActive = 0;
+    const bodyFor = (url: string): unknown => {
+      if (url.includes("/pools/megafilter")) return { data: [
+        { id: "pool-a", type: "pool", attributes: { address: "TokenA", symbol: "AAA", name: "Alpha" } },
+        { id: "pool-b", type: "pool", attributes: { address: "TokenB", symbol: "BBB", name: "Beta" } },
+      ] };
+      if (url.includes("top_traders")) return { data: { id: "traders", type: "top_traders", attributes: { traders: url.includes("TokenA") ? [{ address: "WalletA", realized_profit_usd: 42, won: true, observed_at: "2026-01-01T00:00:00Z" }] : [] } } };
+      return { data: { id: "empty", type: "empty", attributes: {} } };
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      urls.push(url);
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      return new Promise<Response>((resolve) => setTimeout(() => {
+        active -= 1;
+        resolve(json(bodyFor(url)));
+      }, 0));
+    });
+    const result = await buildLiveSolanaSnapshot({ smallUniverse: false, universeLimit: 2, enrichTokens: true, enrichWallets: true }, { ...config, maxConcurrency: 2, budget: createCoinGeckoRefreshBudget(999) });
+    expect(result.universe).toHaveLength(2);
+    const traderIndexes = urls.flatMap((url, index) => url.includes("top_traders") ? [index] : []);
+    const firstEnrichmentIndex = urls.findIndex((url) => /holders_chart|top_holders|ohlcv/.test(url));
+    expect(traderIndexes).toHaveLength(2);
+    expect(firstEnrichmentIndex).toBeGreaterThan(-1);
+    expect(Math.max(...traderIndexes)).toBeLessThan(firstEnrichmentIndex);
+    const walletIndexes = urls.flatMap((url, index) => url.includes("/wallets/") ? [index] : []);
+    expect(walletIndexes).toHaveLength(2);
+    expect(Math.max(...walletIndexes)).toBeLessThan(firstEnrichmentIndex);
+    expect(maxActive).toBeLessThanOrEqual(2);
+  });
+
+  it("records partial coverage when enrichment rows are rejected", async () => {
+    const bodyFor = (url: string): unknown => {
+      if (url.includes("/pools/megafilter")) return { data: [{ id: "pool-a", type: "pool", attributes: { address: "TokenA", symbol: "AAA", name: "Alpha" } }] };
+      if (url.includes("top_traders")) return { data: { id: "traders", type: "top_traders", attributes: { traders: [] } } };
+      if (url.includes("ohlcv")) return { data: { id: "ohlcv", type: "ohlcv", attributes: { ohlcv_list: [[1779926400, 82, 84, 79, 80, 31314919], [Number.MAX_SAFE_INTEGER, 82, 84, 79, 80, 31314919]] } } };
+      if (url.includes("holders_chart")) return { data: { id: "holders", type: "holders", attributes: { token_holders_list: [["2026-04-28T00:00:00.000Z", 42], ["2026-04-28T00:00:00.000Z", -1]] } } };
+      if (url.includes("top_holders")) return { data: { id: "top-holders", type: "top_holders", attributes: { holders: [{ address: "HolderA", percentage: 20 }, { address: "HolderNull", percentage: null }, {}, { address: "HolderB", percentage: -1 }] } } };
+      return { data: { id: "empty", type: "empty", attributes: {} } };
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => Promise.resolve(json(bodyFor(String(input)))));
+    const result = await buildLiveSolanaSnapshot({ smallUniverse: true, universeLimit: 1, enrichTokens: true }, config);
+    expect(result.tokens[0].ohlcv).toHaveLength(1);
+    expect(result.tokens[0].holders).toEqual([{ time: "2026-04-28T00:00:00.000Z", count: 42 }]);
+    expect(result.tokens[0].topHolders).toEqual([{ address: "HolderA", sharePercent: 20 }, { address: "HolderNull", sharePercent: null }]);
+    expect(result.coverageGaps).toContain("pool-a: OHLCV response contained 1 invalid candle(s); partial history retained");
+    expect(result.coverageGaps).toContain("pool-a: holders chart response contained 1 invalid point(s); partial history retained");
+    expect(result.coverageGaps).toContain("pool-a: top-holder response contained 2 invalid row(s); partial snapshot retained");
+  });
+
   it("deduplicates pool rows by mint while keeping distinct mints separate", async () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(json({ data: [

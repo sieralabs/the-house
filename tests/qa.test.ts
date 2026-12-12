@@ -23,6 +23,7 @@ function runSnapshotJob(directory: string, payload: string) {
       SNAPSHOT_DIR: directory,
       SNAPSHOT_LOCK_PATH: join(directory, "job.lock"),
       SNAPSHOT_JOB_COMMAND: `printf '%s' '${payload}' > "$SNAPSHOT_OUTPUT_PATH"`,
+      SNAPSHOT_APP_DIR: process.cwd(),
     },
     encoding: "utf8",
   });
@@ -144,7 +145,10 @@ describe("offline main flow and contracts", () => {
   it("keeps deployed service and snapshot release paths explicit", () => {
     expect(readTextFileSync(join(process.cwd(), "deploy/the-house.service"), "utf8")).toMatch(/Environment=PORT=3011/);
     expect(readTextFileSync(join(process.cwd(), "deploy/the-house-snapshot.service"), "utf8")).toMatch(/WorkingDirectory=\/opt\/the-house\/current/);
-    expect(readTextFileSync(join(process.cwd(), "scripts/snapshot-job.sh"), "utf8")).toMatch(/SNAPSHOT_APP_DIR/);
+    const snapshotJobSource = readTextFileSync(join(process.cwd(), "scripts/snapshot-job.sh"), "utf8");
+    expect(snapshotJobSource).toMatch(/SNAPSHOT_APP_DIR/);
+    expect(snapshotJobSource).toMatch(/printf -v runner_path '%q'/);
+    expect(snapshotJobSource.indexOf('mv -f -- "$backup_temporary" "$backup"')).toBeLessThan(snapshotJobSource.indexOf('mv -f -- "$temporary" "$previous"'));
   });
 });
 
@@ -172,5 +176,43 @@ describe("snapshot publication safety", () => {
 
     expect(() => runSnapshotJob(directory, JSON.stringify({ ...fixture, wallets: "bad" }))).toThrow();
     expect(readFileSync(join(directory, "latest.json"), "utf8")).toBe(previous);
+  });
+
+  it("rejects invalid schema-2 token enrichment before publication", () => {
+    const directory = mkdtempSync(join(tmpdir(), "the-house-qa-"));
+    const previous = JSON.stringify({ ...fixture, generatedAt: "2026-01-01T00:00:00.000Z" });
+    const invalid = JSON.stringify({
+      ...fixture,
+      tokens: [{ ...fixture.tokens[0], holders: [{ time: "2026-04-28T00:00:00.000Z", count: -1 }] }],
+    });
+    writeFileSync(join(directory, "latest.json"), previous);
+
+    expect(() => runSnapshotJob(directory, invalid)).toThrow();
+    expect(readFileSync(join(directory, "latest.json"), "utf8")).toBe(previous);
+  });
+
+  it("accepts schema-2 token enrichment timestamps accepted by the snapshot contract", () => {
+    const directory = mkdtempSync(join(tmpdir(), "the-house-qa-"));
+    const valid = JSON.stringify({
+      ...fixture,
+      tokens: [{ ...fixture.tokens[0], holders: [{ time: "2026-04-28T24:00:00Z", count: 1 }] }],
+    });
+
+    runSnapshotJob(directory, valid);
+
+    expect(JSON.parse(readFileSync(join(directory, "latest.json"), "utf8")).tokens[0].holders[0].time).toBe("2026-04-28T24:00:00Z");
+  });
+
+  it("retains the last readable rollback copy when the current snapshot is invalid", () => {
+    const directory = mkdtempSync(join(tmpdir(), "the-house-qa-"));
+    const rollback = JSON.stringify({ ...fixture, generatedAt: "2025-12-31T00:00:00.000Z" });
+    const next = JSON.stringify({ ...fixture, generatedAt: "2026-01-02T00:00:00.000Z" });
+    writeFileSync(join(directory, "latest.json"), JSON.stringify({ broken: true }));
+    writeFileSync(join(directory, "latest.json.previous"), rollback);
+
+    runSnapshotJob(directory, next);
+
+    expect(JSON.parse(readFileSync(join(directory, "latest.json"), "utf8")).generatedAt).toBe("2026-01-02T00:00:00.000Z");
+    expect(readFileSync(join(directory, "latest.json.previous"), "utf8")).toBe(rollback);
   });
 });

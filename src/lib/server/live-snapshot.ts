@@ -1,4 +1,4 @@
-import type { TokenSnapshot, WalletTokenRecord } from "../contracts.ts";
+import { validCalendarTimestampString, type TokenSnapshot, type WalletTokenRecord } from "../contracts.ts";
 import { buildUniverse, canonicalTokenId, HARD_CALL_BUDGET, MAX_RETRIES, type UniverseToken } from "../pipeline/index.ts";
 import {
   createCoinGeckoRefreshBudget,
@@ -157,6 +157,30 @@ function responseIndicatesMoreResults(response: CoinGeckoOnchainResponse): boole
   return page !== null && totalPages !== null && page < totalPages;
 }
 
+function createConcurrencyLimiter(maxConcurrency: number) {
+  const limit = Math.max(1, Math.floor(maxConcurrency));
+  let active = 0;
+  const queue: Array<{ task: () => Promise<unknown>; priority: number; resolve: (value: unknown) => void; reject: (error: unknown) => void }> = [];
+  const pump = () => {
+    while (active < limit && queue.length > 0) {
+      let bestIndex = 0;
+      for (let index = 1; index < queue.length; index += 1) if (queue[index].priority < queue[bestIndex].priority) bestIndex = index;
+      const [item] = queue.splice(bestIndex, 1);
+      active += 1;
+      Promise.resolve().then(item.task).then(item.resolve, item.reject).finally(() => {
+        active -= 1;
+        pump();
+      });
+    }
+  };
+  return function schedule<T>(task: () => Promise<T>, priority = 1): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      queue.push({ task, priority, resolve: resolve as (value: unknown) => void, reject });
+      pump();
+    });
+  };
+}
+
 function deduplicateTokensByMint(tokens: Array<UniverseToken & TokenSnapshot & { address: string }>): Array<UniverseToken & TokenSnapshot & { address: string }> {
   const unique = new Map<string, UniverseToken & TokenSnapshot & { address: string }>();
   for (const token of tokens) {
@@ -176,13 +200,107 @@ function responseNumber(value: unknown, keys: string[]): number | null {
 }
 
 function responseRows(value: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): CoinGeckoJsonApiResource[] { return Array.isArray(value.data) ? value.data : [value.data]; }
-function parseOhlcv(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["ohlcv"]> {
-  const points: NonNullable<TokenSnapshot["ohlcv"]> = [];
-  for (const row of responseRows(response)) { const attrs = row.attributes as Record<string, unknown>; const raw = attrs.ohlcv_list; if (Array.isArray(raw)) for (const item of raw) if (Array.isArray(item) && item.length >= 6) { const values = item.map(finiteNumber); if (values.every((v): v is number => v !== null)) points.push({ time: new Date(values[0] * 1000).toISOString(), open: values[1], high: values[2], low: values[3], close: values[4], volume: values[5] }); } const time = nonEmptyString(attrs.time) ?? nonEmptyString(attrs.timestamp); const values = ["open", "high", "low", "close", "volume"].map((key) => finiteNumber(attrs[key])); if (time && values.every((v): v is number => v !== null)) points.push({ time, open: values[0], high: values[1], low: values[2], close: values[3], volume: values[4] }); }
-  return points.slice(0, 100);
+function validTimeString(value: unknown): string | null {
+  const time = nonEmptyString(value);
+  return time && validCalendarTimestampString(time) ? time : null;
 }
-function parseHolders(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["holders"]> { return responseRows(response).flatMap((row) => { const attrs = row.attributes as Record<string, unknown>; const time = nonEmptyString(attrs.time) ?? nonEmptyString(attrs.timestamp); const count = finiteNumber(attrs.count) ?? finiteNumber(attrs.holders); return time && count !== null ? [{ time, count }] : []; }).slice(0, 100); }
-function parseTopHolders(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["topHolders"]> { return responseRows(response).flatMap((row) => { const attrs = row.attributes as Record<string, unknown>; const address = nonEmptyString(attrs.address) ?? nonEmptyString(attrs.wallet_address); const sharePercent = finiteNumber(attrs.share_percentage) ?? finiteNumber(attrs.percentage); return address ? [{ address, sharePercent }] : []; }).slice(0, 100); }
+function validHolderCount(value: unknown): number | null {
+  const count = finiteNumber(value);
+  return count !== null && Number.isInteger(count) && count >= 0 ? count : null;
+}
+type TokenEnrichmentParse<T> = { points: T[]; rejected: number };
+
+function nonNegativeNumber(value: unknown): number | null {
+  const parsed = finiteNumber(value);
+  return parsed !== null && parsed >= 0 ? parsed : null;
+}
+
+function parseOhlcvDetailed(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): TokenEnrichmentParse<NonNullable<TokenSnapshot["ohlcv"]>[number]> {
+  const points: NonNullable<TokenSnapshot["ohlcv"]> = [];
+  let rejected = 0;
+  for (const row of responseRows(response)) {
+    const attrs = row.attributes as Record<string, unknown>;
+    if (Array.isArray(attrs.ohlcv_list)) {
+      for (const item of attrs.ohlcv_list) {
+        if (!Array.isArray(item) || item.length < 6) { rejected += 1; continue; }
+        const values = item.map(finiteNumber);
+        const timeMs = values[0] === null ? null : values[0] * 1000;
+        const date = timeMs === null ? null : new Date(timeMs);
+        const measurements = values.slice(1).map((value) => value !== null && value >= 0 ? value : null);
+        if (values[0] !== null && date && Number.isFinite(date.getTime()) && measurements.every((value): value is number => value !== null)) {
+          const time = date.toISOString();
+          if (validCalendarTimestampString(time)) points.push({ time, open: measurements[0], high: measurements[1], low: measurements[2], close: measurements[3], volume: measurements[4] });
+          else rejected += 1;
+        } else rejected += 1;
+      }
+      continue;
+    }
+    const time = validTimeString(attrs.time) ?? validTimeString(attrs.timestamp);
+    const values = ["open", "high", "low", "close", "volume"].map((key) => nonNegativeNumber(attrs[key]));
+    if (time && values.every((value): value is number => value !== null)) points.push({ time, open: values[0], high: values[1], low: values[2], close: values[3], volume: values[4] });
+    else if (["time", "timestamp", "open", "high", "low", "close", "volume"].some((key) => attrs[key] !== undefined)) rejected += 1;
+  }
+  return { points: points.slice(0, 100).sort((left, right) => new Date(left.time).getTime() - new Date(right.time).getTime()), rejected };
+}
+
+export function parseOhlcv(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["ohlcv"]> {
+  return parseOhlcvDetailed(response).points;
+}
+
+function parseHoldersDetailed(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): TokenEnrichmentParse<NonNullable<TokenSnapshot["holders"]>[number]> {
+  const points: NonNullable<TokenSnapshot["holders"]> = [];
+  let rejected = 0;
+  for (const row of responseRows(response)) {
+    const attrs = row.attributes as Record<string, unknown>;
+    if (Array.isArray(attrs.token_holders_list)) {
+      for (const point of attrs.token_holders_list) {
+        if (!Array.isArray(point) || point.length < 2) { rejected += 1; continue; }
+        const time = validTimeString(point[0]);
+        const count = validHolderCount(point[1]);
+        if (time && count !== null) points.push({ time, count });
+        else rejected += 1;
+      }
+      continue;
+    }
+    const time = validTimeString(attrs.time) ?? validTimeString(attrs.timestamp);
+    const count = validHolderCount(attrs.count) ?? validHolderCount(attrs.holders);
+    if (time && count !== null) points.push({ time, count });
+    else if (["time", "timestamp", "count", "holders"].some((key) => attrs[key] !== undefined)) rejected += 1;
+  }
+  return { points: points.slice(0, 100), rejected };
+}
+
+export function parseHolders(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["holders"]> {
+  return parseHoldersDetailed(response).points;
+}
+
+function validTopHolderShare(value: unknown): number | null {
+  const share = finiteNumber(value);
+  return share !== null && share >= 0 && share <= 100 ? share : null;
+}
+
+function parseTopHoldersDetailed(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): TokenEnrichmentParse<NonNullable<TokenSnapshot["topHolders"]>[number]> {
+  const points: NonNullable<TokenSnapshot["topHolders"]> = [];
+  let rejected = 0;
+  for (const row of responseRows(response)) {
+    const attrs = row.attributes as Record<string, unknown>;
+    const holders = Array.isArray(attrs.holders) ? attrs.holders : [attrs];
+    for (const holder of holders) {
+      if (typeof holder !== "object" || holder === null || Array.isArray(holder)) { rejected += 1; continue; }
+      const entry = holder as Record<string, unknown>;
+      const address = nonEmptyString(entry.address) ?? nonEmptyString(entry.wallet_address);
+      const shareValue = entry.share_percentage ?? entry.percentage;
+      const sharePercent = shareValue === undefined || shareValue === null ? null : validTopHolderShare(shareValue);
+      if (address && (shareValue === undefined || shareValue === null || sharePercent !== null)) points.push({ address, sharePercent });
+      else rejected += 1;
+    }
+  }
+  return { points: points.slice(0, 100), rejected };
+}
+
+export function parseTopHolders(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): NonNullable<TokenSnapshot["topHolders"]> {
+  return parseTopHoldersDetailed(response).points;
+}
 
 export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: CoinGeckoConfig): Promise<LiveSnapshotData> {
   config = config.budget ? config : liveConfigWithBudget(config);
@@ -218,47 +336,108 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
   const universe = buildUniverse(uniqueCandidates, { smallUniverse: input.smallUniverse, smallUniverseLimit: limit, limit });
   const tokenById = new Map(uniqueCandidates.map((token) => [token.id, token]));
   const tokens: TokenSnapshot[] = universe.map(({ id }) => tokenById.get(id)).filter((token): token is NonNullable<typeof token> => token !== null).map((token) => ({ id: token.id, symbol: token.symbol, name: token.name, mint: token.mint, priceUsd: token.priceUsd, priceChange24hPercent: token.priceChange24hPercent, marketCapUsd: token.marketCapUsd }));
-  if (input.enrichTokens) for (const token of tokens.slice(0, 10)) {
+  const schedule = createConcurrencyLimiter(config.maxConcurrency);
+
+  async function enrichToken(token: TokenSnapshot): Promise<void> {
     const address = token.mint;
-    if (!address) continue;
-    try { token.ohlcv = parseOhlcv(await fetchTokenOhlcv(SOLANA, address, "day", config)); } catch { gaps.push(`${token.id}: OHLCV endpoint unavailable`); }
-    try { token.holders = parseHolders(await fetchHoldersChart(SOLANA, address, config)); } catch { gaps.push(`${token.id}: holders chart endpoint unavailable`); }
-    try { token.topHolders = parseTopHolders(await fetchTopHolders(SOLANA, address, config)); } catch { gaps.push(`${token.id}: top holders endpoint unavailable`); }
+    if (!address) { gaps.push(`${token.id}: token mint unavailable for enrichment`); return; }
+    const loadOhlcv = async () => {
+      let response;
+      try { response = await schedule(() => fetchTokenOhlcv(SOLANA, address, "day", config), 2); } catch { gaps.push(`${token.id}: OHLCV endpoint unavailable`); return; }
+      try {
+        const parsed = parseOhlcvDetailed(response);
+        token.ohlcv = parsed.points;
+        if (token.ohlcv.length === 0) gaps.push(`${token.id}: OHLCV endpoint returned no candles`);
+        else if (parsed.rejected > 0) gaps.push(`${token.id}: OHLCV response contained ${parsed.rejected} invalid candle(s); partial history retained`);
+      } catch { gaps.push(`${token.id}: OHLCV endpoint returned invalid candles`); }
+    };
+    const loadHolders = async () => {
+      let response;
+      try { response = await schedule(() => fetchHoldersChart(SOLANA, address, config), 2); } catch { gaps.push(`${token.id}: holders chart endpoint unavailable`); return; }
+      try {
+        const parsed = parseHoldersDetailed(response);
+        token.holders = parsed.points;
+        if (token.holders.length === 0) gaps.push(`${token.id}: holders chart endpoint returned no history`);
+        else if (parsed.rejected > 0) gaps.push(`${token.id}: holders chart response contained ${parsed.rejected} invalid point(s); partial history retained`);
+      } catch { gaps.push(`${token.id}: holders chart endpoint returned invalid history`); }
+    };
+    const loadTopHolders = async () => {
+      let response;
+      try { response = await schedule(() => fetchTopHolders(SOLANA, address, config), 2); } catch { gaps.push(`${token.id}: top holders endpoint unavailable`); return; }
+      try {
+        const parsed = parseTopHoldersDetailed(response);
+        token.topHolders = parsed.points;
+        if (token.topHolders.length === 0) gaps.push(`${token.id}: top-holder snapshot unavailable or empty`);
+        else if (parsed.rejected > 0) gaps.push(`${token.id}: top-holder response contained ${parsed.rejected} invalid row(s); partial snapshot retained`);
+      } catch { gaps.push(`${token.id}: top holders endpoint returned invalid rows`); }
+    };
+    await Promise.all([loadOhlcv(), loadHolders(), loadTopHolders()]);
   }
-  const records: WalletTokenRecord[] = [];
-  for (const token of universe) {
-    const candidate = tokenById.get(token.id);
-    if (!candidate) { gaps.push(`${token.id}: token metadata missing`); continue; }
-    let response;
-    try {
-      response = await fetchTokenTopTraders(SOLANA, candidate.address, config);
-    } catch (error) {
-      gaps.push(`${token.id}: top-trader fetch failed (${error instanceof Error ? error.message : "unknown"})`);
-      continue;
+
+  async function collectTopTraders(): Promise<WalletTokenRecord[]> {
+    const results = await Promise.all(universe.map(async (token) => {
+      const localGaps: string[] = [];
+      const candidate = tokenById.get(token.id);
+      if (!candidate) {
+        localGaps.push(`${token.id}: token metadata missing`);
+        return { mapped: [] as WalletTokenRecord[], localGaps };
+      }
+      let response;
+      try {
+        response = await schedule(() => fetchTokenTopTraders(SOLANA, candidate.address, config), 0);
+      } catch (error) {
+        localGaps.push(`${token.id}: top-trader fetch failed (${error instanceof Error ? error.message : "unknown"})`);
+        return { mapped: [] as WalletTokenRecord[], localGaps };
+      }
+      if (responseIndicatesMoreResults(response)) localGaps.push(`${token.id}: top-trader response truncated; continuation is not documented for this endpoint`);
+      const parsedRows = topTraderRows(response).map((row) => parseTopTraderRecord(row, token, new Date().toISOString()));
+      const mapped = parsedRows.map((row) => row.record).filter((row): row is WalletTokenRecord => row !== null);
+      const excludedRows = parsedRows.filter((row) => row.rejection === "infrastructure-or-automation" || row.rejection === "unsupported-pnl").length;
+      if (excludedRows > 0) localGaps.push(`${token.id}: ${excludedRows} automated, infrastructure, or unsupported top-trader row(s) excluded from wallet evidence`);
+      if (mapped.length === 0) localGaps.push(`${token.id}: no top-trader rows passed wallet, realized-PnL, activity, and timestamp validation`);
+      return { mapped, localGaps };
+    }));
+    const output: WalletTokenRecord[] = [];
+    for (const result of results) {
+      gaps.push(...result.localGaps);
+      output.push(...result.mapped);
     }
-    if (responseIndicatesMoreResults(response)) gaps.push(`${token.id}: top-trader response truncated; continuation is not documented for this endpoint`);
-    const parsedRows = topTraderRows(response).map((row) => parseTopTraderRecord(row, token, new Date().toISOString()));
-    const mapped = parsedRows.map((row) => row.record).filter((row): row is WalletTokenRecord => row !== null);
-    const excludedRows = parsedRows.filter((row) => row.rejection === "infrastructure-or-automation" || row.rejection === "unsupported-pnl").length;
-    if (excludedRows > 0) gaps.push(`${token.id}: ${excludedRows} automated, infrastructure, or unsupported top-trader row(s) excluded from wallet evidence`);
-    records.push(...mapped);
-    if (mapped.length === 0) gaps.push(`${token.id}: no top-trader rows passed wallet, realized-PnL, activity, and timestamp validation`);
+    return output;
   }
-  const walletEnrichment = new Map<string, { pnlUsd: number | null; tradesAvailable: boolean }>();
-  const walletAddresses = input.enrichWallets ? [...new Set(records.map((record) => record.walletAddress))].slice(0, 25) : [];
-  for (const walletAddress of walletAddresses) {
-    let pnlUsd: number | null = null;
-    let tradesAvailable = false;
-    try {
-      const pnl = await fetchWalletPnl(SOLANA, walletAddress, config);
-      pnlUsd = responseNumber(pnl, ["realized_profit_usd", "realized_pnl_usd", "total_pnl_usd", "pnl_usd"]);
-    } catch { gaps.push(`${walletAddress}: wallet PnL endpoint unavailable`); }
-    try {
-      const trades = await fetchWalletTrades(SOLANA, walletAddress, config);
-      tradesAvailable = Array.isArray(trades.data) ? trades.data.length > 0 : Boolean(trades.data);
-    } catch { gaps.push(`${walletAddress}: wallet trades endpoint unavailable`); }
-    walletEnrichment.set(walletAddress, { pnlUsd, tradesAvailable });
+
+  async function enrichWallets(records: WalletTokenRecord[]): Promise<Map<string, { pnlUsd: number | null; tradesAvailable: boolean }>> {
+    const output = new Map<string, { pnlUsd: number | null; tradesAvailable: boolean }>();
+    const walletAddresses = input.enrichWallets ? [...new Set(records.map((record) => record.walletAddress))].slice(0, 25) : [];
+    await Promise.all(walletAddresses.map(async (walletAddress) => {
+      const loadPnl = async () => {
+        try {
+          const pnl = await schedule(() => fetchWalletPnl(SOLANA, walletAddress, config), 1);
+          return responseNumber(pnl, ["realized_profit_usd", "realized_pnl_usd", "total_pnl_usd", "pnl_usd"]);
+        } catch {
+          gaps.push(`${walletAddress}: wallet PnL endpoint unavailable`);
+          return null;
+        }
+      };
+      const loadTrades = async () => {
+        try {
+          const trades = await schedule(() => fetchWalletTrades(SOLANA, walletAddress, config), 1);
+          return Array.isArray(trades.data) ? trades.data.length > 0 : Boolean(trades.data);
+        } catch {
+          gaps.push(`${walletAddress}: wallet trades endpoint unavailable`);
+          return false;
+        }
+      };
+      const [pnlUsd, tradesAvailable] = await Promise.all([loadPnl(), loadTrades()]);
+      output.set(walletAddress, { pnlUsd, tradesAvailable });
+    }));
+    return output;
   }
+
+  const records = await collectTopTraders();
+  const walletEnrichmentPromise = enrichWallets(records);
+  const tokenEnrichmentPromise = input.enrichTokens ? Promise.all(tokens.map(enrichToken)) : Promise.resolve([] as void[]);
+  const walletEnrichment = await walletEnrichmentPromise;
+  await tokenEnrichmentPromise;
   const coverage: LiveSnapshotCoverage = { targetUniverse: limit, candidateCount: poolRows.length, validatedTokenCount: universe.length, pagesFetched, pageLimit, complete: universe.length >= limit && gaps.length === 0, gaps: [...gaps] };
   return { universe, tokens, records, coverageGaps: gaps, coverage, analysisWindow: DEFAULT_ANALYSIS_WINDOW, walletEnrichment };
 }

@@ -3,7 +3,7 @@ import fixture from "@/fixtures/pipeline.json";
 import { parseHouseSnapshot, parseCoinGeckoSimplePriceResponse } from "@/lib/contracts";
 import { buildUniverse, callBudget, canonicalTokenId, completeness, concentrationDistribution, crossTokenRepeatWalletOverlap, deduplicateRecords, houseSnapshotFromRecords, labelledBreakdown, profitShare, rankWallets, sensitivityByOverlap, tokenOverlap, utcWindow, ingestTopTraders } from "@/lib/pipeline";
 import { getCoinGeckoConfig } from "@/lib/server/coingecko";
-import { parseTopTraderRecord } from "@/lib/server/live-snapshot";
+import { parseHolders, parseOhlcv, parseTopHolders, parseTopTraderRecord } from "@/lib/server/live-snapshot";
 const records = [
   { walletAddress: "A", tokenId: " SOL ", realizedPnlUsd: 100, won: true, observedAt: "2026-01-01T00:00:00Z" },
   { walletAddress: "A", tokenId: "sol", realizedPnlUsd: 100, won: true, observedAt: "2026-01-01T00:00:00Z" },
@@ -38,6 +38,20 @@ describe("offline pipeline", () => {
     expect(legacy.coverage?.complete).toBe(false);
     expect(legacy.coverage?.gaps[0]).toContain("schema-version-1 wallet evidence is withheld");
   });
+
+  it("rejects impossible persisted token enrichment measurements", () => {
+    const token = fixture.tokens[0];
+    expect(parseHouseSnapshot({ ...fixture, tokens: [{ ...token, holders: [{ time: "2026-04-28T00:00:00.000Z", count: 0 }] }] }).tokens[0].holders?.[0].count).toBe(0);
+    expect(() => parseHouseSnapshot({ ...fixture, tokens: [{ ...token, holders: [{ time: "2026-04-28T00:00:00.000Z", count: -1 }] }] })).toThrow("snapshot.tokens[0].holders is invalid");
+    expect(() => parseHouseSnapshot({ ...fixture, tokens: [{ ...token, holders: [{ time: "not-a-date", count: 1 }] }] })).toThrow("snapshot.tokens[0].holders is invalid");
+    expect(() => parseHouseSnapshot({ ...fixture, tokens: [{ ...token, holders: [{ time: "2026-02-30T00:00:00.000Z", count: 1 }] }] })).toThrow("snapshot.tokens[0].holders is invalid");
+    expect(parseHouseSnapshot({ ...fixture, tokens: [{ ...token, holders: [{ time: "2024-02-29T24:00:00Z", count: 1 }] }] }).tokens[0].holders?.[0].count).toBe(1);
+    expect(parseHouseSnapshot({ ...fixture, tokens: [{ ...token, holders: [{ time: "2026-04-28T00:00:00.123456Z", count: 1 }] }] }).tokens[0].holders?.[0].count).toBe(1);
+    expect(() => parseHouseSnapshot({ ...fixture, tokens: [{ ...token, topHolders: [{ address: "HolderA", sharePercent: 101 }] }] })).toThrow("snapshot.tokens[0].topHolders is invalid");
+    const legacy = parseHouseSnapshot({ ...fixture, schemaVersion: 1, tokens: [{ ...token, holders: [{ time: "legacy-holder-time", count: -1 }], topHolders: [{ address: "HolderA", sharePercent: 101 }] }] });
+    expect(legacy.tokens[0].holders?.[0].count).toBe(-1);
+    expect(legacy.tokens[0].topHolders?.[0].sharePercent).toBe(101);
+  });
 });
 
 describe("pure helpers", () => { it("rejects unsafe token ids", () => expect(() => canonicalTokenId("solana/../secret")).toThrow()); });
@@ -56,6 +70,17 @@ describe("real pipeline orchestration", () => {
   });
 
 
+  it("parses documented nested holder and OHLCV response shapes", () => {
+    const topHolders = parseTopHolders({ data: { id: "token", type: "top_holder", attributes: { holders: [{ address: "HolderA", percentage: "31.0041" }, { address: "HolderB", percentage: -1 }] } } });
+    expect(topHolders).toEqual([{ address: "HolderA", sharePercent: 31.0041 }]);
+    const holders = parseHolders({ data: { id: "token", type: "token_holders_snapshot", attributes: { token_holders_list: [["not-a-date", 42], ["2026-02-30T00:00:00.000Z", 42], ["2026/02/30", 42], ["2026-04-28T00:00:00.000Z", -1], ["2026-04-28T00:00:00.000Z", 52790]] } } });
+    expect(holders).toEqual([{ time: "2026-04-28T00:00:00.000Z", count: 52790 }]);
+    const ohlcv = parseOhlcv({ data: { id: "token", type: "ohlcv_request_response", attributes: { ohlcv_list: [[1779926400, 82, 84, 79, 80, 31314919], [Number.MAX_SAFE_INTEGER, 82, 84, 79, 80, 31314919], [253402300800, 82, 84, 79, 80, 31314919]] } } });
+    expect(ohlcv).toHaveLength(1);
+    expect(ohlcv[0]).toMatchObject({ open: 82, close: 80, volume: 31314919 });
+    const reversed = parseOhlcv({ data: { id: "token", type: "ohlcv_request_response", attributes: { ohlcv_list: [[1779926400, 82, 84, 79, 80, 31314919], [1779840000, 90, 92, 88, 91, 11314919]] } } });
+    expect(reversed.map((point) => point.close)).toEqual([91, 80]);
+  });
   it("deduplicates repeated wallet-token aggregates even when fallback timestamps differ", () => {
     const repeated = [
       { ...records[0], observedAt: "2026-01-01T00:00:00Z" },
