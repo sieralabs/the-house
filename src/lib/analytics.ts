@@ -12,9 +12,36 @@ export function topTraderProfitShare(snapshot: HouseSnapshot): ProfitShareMetric
   return { value: top / total, label: `${(top / total * 100).toFixed(1)}%`, detail: "Top wallet realized profit ÷ positive realized profit across covered wallets." };
 }
 
-export function overlapEdges(snapshot: HouseSnapshot) {
-  const sets = snapshot.walletEvidence.map((entry) => ({ address: entry.address, tokens: new Set(entry.observations.map((item) => item.tokenId)) }));
-  return sets.flatMap((left, index) => sets.slice(index + 1).map((right) => ({ left: left.address, right: right.address, overlap: [...left.tokens].filter((token) => right.tokens.has(token)).length })).filter((edge) => edge.overlap > 0));
+export interface OverlapEdge { left: string; right: string; overlap: number }
+
+const overlapEdgeCache = new WeakMap<HouseSnapshot, OverlapEdge[]>();
+
+export function overlapEdges(snapshot: HouseSnapshot): OverlapEdge[] {
+  const cached = overlapEdgeCache.get(snapshot);
+  if (cached) return cached;
+  const tokenWallets = new Map<string, string[]>();
+  for (const entry of snapshot.walletEvidence) {
+    for (const tokenId of new Set(entry.observations.map((item) => item.tokenId))) {
+      tokenWallets.set(tokenId, [...(tokenWallets.get(tokenId) ?? []), entry.address]);
+    }
+  }
+  const pairCounts = new Map<string, OverlapEdge>();
+  for (const wallets of tokenWallets.values()) {
+    const uniqueWallets = [...new Set(wallets)].sort();
+    for (let leftIndex = 0; leftIndex < uniqueWallets.length; leftIndex += 1) {
+      for (let rightIndex = leftIndex + 1; rightIndex < uniqueWallets.length; rightIndex += 1) {
+        const left = uniqueWallets[leftIndex];
+        const right = uniqueWallets[rightIndex];
+        const key = `${left}\0${right}`;
+        const edge = pairCounts.get(key) ?? { left, right, overlap: 0 };
+        edge.overlap += 1;
+        pairCounts.set(key, edge);
+      }
+    }
+  }
+  const edges = [...pairCounts.values()].sort((a, b) => b.overlap - a.overlap || a.left.localeCompare(b.left) || a.right.localeCompare(b.right));
+  overlapEdgeCache.set(snapshot, edges);
+  return edges;
 }
 
 export function concentrationDistribution(snapshot: HouseSnapshot) {
