@@ -72,8 +72,12 @@ export function positivePnlOutlierThreshold(wallets: WalletSnapshotLike[]): numb
   const q1 = quantile(values, 0.25);
   const q3 = quantile(values, 0.75);
   const iqr = q3 - q1;
-  if (iqr <= 0) return null;
   return q3 + 3 * iqr;
+}
+
+export function isSnapshotWalletPnlOutlier(snapshot: HouseSnapshot, address: string): boolean {
+  const wallet = snapshot.wallets.find((item) => item.address === address);
+  return wallet ? isWalletPnlStatisticalOutlier(wallet, positivePnlOutlierThreshold(snapshot.wallets)) : false;
 }
 
 export interface WalletSnapshotLike { realizedPnlUsd: number | null }

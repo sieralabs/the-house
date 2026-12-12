@@ -26,6 +26,16 @@ describe("dashboard analytics", () => {
     expect(isWalletPnlStatisticalOutlier(wallets[8], threshold)).toBe(true);
     expect(topTraderProfitShare({ ...snapshot, wallets }).value).toBeCloseTo(13 / (10 + 12 + 11 + 13 + 12 + 10 + 11 + 12));
   });
+  it("keeps zero-IQR outlier fences active without excluding equal values", () => {
+    const wallets = [10, 10, 10, 10, 10, 10, 10, 10, 5_000].map((pnl, index) => ({ ...snapshot.wallets[0], address: `z${index}`, rank: index + 1, realizedPnlUsd: pnl }));
+    const threshold = positivePnlOutlierThreshold(wallets);
+    expect(threshold).toBe(10);
+    expect(isWalletPnlStatisticalOutlier(wallets[8], threshold)).toBe(true);
+    const equal = wallets.slice(0, 8);
+    expect(positivePnlOutlierThreshold(equal)).toBe(10);
+    expect(equal.some((wallet) => isWalletPnlStatisticalOutlier(wallet, 10))).toBe(false);
+  });
+
   it("derives overlap and concentration without mutating the snapshot", () => {
     const data: HouseSnapshot = { ...snapshot, walletEvidence: [
       snapshot.walletEvidence[0],

@@ -3,6 +3,7 @@ import { getSnapshot } from "@/lib/server/snapshot";
 import type { WalletCheckResponse } from "@/lib/contracts";
 import { isValidSolanaAddress } from "@/lib/wallet";
 import { evaluateWalletEvidence } from "@/lib/server/wallet-verdict";
+import { isSnapshotWalletPnlOutlier } from "@/lib/analytics";
 
 const MAX_BODY_BYTES = 512;
 
@@ -25,8 +26,11 @@ export async function POST(request: Request) {
 
   const address = (body as { address: string }).address;
   const snapshot = getSnapshot();
-  const evidence = snapshot.walletEvidence.find((item) => item.address === address) ?? null;
-  const { verdict, reason } = evaluateWalletEvidence(evidence, snapshot.analysisWindow);
+  const unsupportedOutlier = isSnapshotWalletPnlOutlier(snapshot, address);
+  const evidence = unsupportedOutlier ? null : snapshot.walletEvidence.find((item) => item.address === address) ?? null;
+  const evaluated = evaluateWalletEvidence(evidence, snapshot.analysisWindow);
+  const verdict = evaluated.verdict;
+  const reason = unsupportedOutlier ? "This wallet is a statistical outlier in the beta provider data, so its evidence is withheld pending independent verification." : evaluated.reason;
 
   const response: WalletCheckResponse = {
     ok: true,
