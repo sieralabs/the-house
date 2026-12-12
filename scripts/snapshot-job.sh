@@ -20,8 +20,9 @@ fi
 previous="$snapshot_dir/latest.json"
 backup="$snapshot_dir/latest.json.previous"
 schema1_backup="$snapshot_dir/latest.json.schema1"
+schema1_temporary="$schema1_backup.tmp.$$"
 temporary="$snapshot_dir/latest.json.tmp.$$"
-cleanup() { rm -f "$temporary"; }
+cleanup() { rm -f "$temporary" "$schema1_temporary"; }
 trap cleanup EXIT
 
 SNAPSHOT_OUTPUT_PATH="$temporary" bash -c "$job_command"
@@ -79,21 +80,27 @@ for index, row in enumerate(tokens):
 PY
 if [[ -f "$previous" ]]; then
   cp -- "$previous" "$backup"
-  if [[ ! -f "$schema1_backup" ]] && python3 - "$previous" <<'PYSCHEMA'
+  python3 - "$previous" "$schema1_backup" "$schema1_temporary" <<'PYSCHEMA'
 import json
+import os
+import shutil
 import sys
 
-try:
-    with open(sys.argv[1], encoding="utf-8") as handle:
-        snapshot = json.load(handle)
-except Exception:
-    sys.exit(1)
-sys.exit(0 if isinstance(snapshot, dict) and snapshot.get("schemaVersion") == 1 else 1)
+source, target, temporary = sys.argv[1:4]
+
+def is_schema1(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            snapshot = json.load(handle)
+    except Exception:
+        return False
+    return isinstance(snapshot, dict) and snapshot.get("schemaVersion") == 1
+
+if is_schema1(source) and not is_schema1(target):
+    shutil.copyfile(source, temporary)
+    os.chmod(temporary, 0o644)
+    os.replace(temporary, target)
 PYSCHEMA
-  then
-    cp -- "$previous" "$schema1_backup"
-    chmod 0644 -- "$schema1_backup"
-  fi
 fi
 mv -f -- "$temporary" "$previous"
 chmod 0644 -- "$previous"
