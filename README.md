@@ -87,7 +87,7 @@ The client sends `COINGECKO_API_KEY` in the server-side `x-cg-pro-api-key` heade
 
 PR CI and local fixture tests never call CoinGecko. Live refresh belongs outside CI in the separately configured snapshot job. With `COINGECKO_API_KEY` set and no offline input override, the default runner builds the bounded Solana universe, fetches top traders, reports coverage gaps, and writes validated JSON to its configured output path. Offline input variables remain available for tests and controlled replays. The wrapper preserves the previous snapshot when publication fails.
 
-Live refresh also enables bounded wallet PnL/trades enrichment for up to 25 observed wallets and token OHLCV/holder enrichment for up to 10 tokens. Set `ENRICH_WALLETS=0` or `ENRICH_TOKENS=0` for a controlled replay; unavailable provider endpoints remain coverage gaps and are never replaced with fabricated values.
+Live refresh also enables bounded wallet PnL/trades enrichment for up to 25 observed wallets and token OHLCV/holder enrichment across the validated token universe, bounded by the snapshot call budget. Set `ENRICH_WALLETS=0` or `ENRICH_TOKENS=0` for a controlled replay; unavailable provider endpoints remain coverage gaps and are never replaced with fabricated values.
 
 ## Solana usage
 
