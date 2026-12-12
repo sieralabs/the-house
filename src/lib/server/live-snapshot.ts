@@ -336,25 +336,34 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
     const output = new Map<string, { pnlUsd: number | null; tradesAvailable: boolean }>();
     const walletAddresses = input.enrichWallets ? [...new Set(records.map((record) => record.walletAddress))].slice(0, 25) : [];
     await Promise.all(walletAddresses.map(async (walletAddress) => {
-      let pnlUsd: number | null = null;
-      let tradesAvailable = false;
-      try {
-        const pnl = await schedule(() => fetchWalletPnl(SOLANA, walletAddress, config), 1);
-        pnlUsd = responseNumber(pnl, ["realized_profit_usd", "realized_pnl_usd", "total_pnl_usd", "pnl_usd"]);
-      } catch { gaps.push(`${walletAddress}: wallet PnL endpoint unavailable`); }
-      try {
-        const trades = await schedule(() => fetchWalletTrades(SOLANA, walletAddress, config), 1);
-        tradesAvailable = Array.isArray(trades.data) ? trades.data.length > 0 : Boolean(trades.data);
-      } catch { gaps.push(`${walletAddress}: wallet trades endpoint unavailable`); }
+      const loadPnl = async () => {
+        try {
+          const pnl = await schedule(() => fetchWalletPnl(SOLANA, walletAddress, config), 1);
+          return responseNumber(pnl, ["realized_profit_usd", "realized_pnl_usd", "total_pnl_usd", "pnl_usd"]);
+        } catch {
+          gaps.push(`${walletAddress}: wallet PnL endpoint unavailable`);
+          return null;
+        }
+      };
+      const loadTrades = async () => {
+        try {
+          const trades = await schedule(() => fetchWalletTrades(SOLANA, walletAddress, config), 1);
+          return Array.isArray(trades.data) ? trades.data.length > 0 : Boolean(trades.data);
+        } catch {
+          gaps.push(`${walletAddress}: wallet trades endpoint unavailable`);
+          return false;
+        }
+      };
+      const [pnlUsd, tradesAvailable] = await Promise.all([loadPnl(), loadTrades()]);
       output.set(walletAddress, { pnlUsd, tradesAvailable });
     }));
     return output;
   }
 
-  const traderPromise = collectTopTraders();
+  const records = await collectTopTraders();
+  const walletEnrichmentPromise = enrichWallets(records);
   const tokenEnrichmentPromise = input.enrichTokens ? Promise.all(tokens.map(enrichToken)) : Promise.resolve([] as void[]);
-  const records = await traderPromise;
-  const walletEnrichment = await enrichWallets(records);
+  const walletEnrichment = await walletEnrichmentPromise;
   await tokenEnrichmentPromise;
   const coverage: LiveSnapshotCoverage = { targetUniverse: limit, candidateCount: poolRows.length, validatedTokenCount: universe.length, pagesFetched, pageLimit, complete: universe.length >= limit && gaps.length === 0, gaps: [...gaps] };
   return { universe, tokens, records, coverageGaps: gaps, coverage, analysisWindow: DEFAULT_ANALYSIS_WINDOW, walletEnrichment };

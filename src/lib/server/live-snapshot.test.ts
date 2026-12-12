@@ -83,7 +83,7 @@ describe("live snapshot builder", () => {
         { id: "pool-a", type: "pool", attributes: { address: "TokenA", symbol: "AAA", name: "Alpha" } },
         { id: "pool-b", type: "pool", attributes: { address: "TokenB", symbol: "BBB", name: "Beta" } },
       ] };
-      if (url.includes("top_traders")) return { data: { id: "traders", type: "top_traders", attributes: { traders: [] } } };
+      if (url.includes("top_traders")) return { data: { id: "traders", type: "top_traders", attributes: { traders: url.includes("TokenA") ? [{ address: "WalletA", realized_profit_usd: 42, won: true, observed_at: "2026-01-01T00:00:00Z" }] : [] } } };
       return { data: { id: "empty", type: "empty", attributes: {} } };
     };
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
@@ -96,13 +96,16 @@ describe("live snapshot builder", () => {
         resolve(json(bodyFor(url)));
       }, 0));
     });
-    const result = await buildLiveSolanaSnapshot({ smallUniverse: false, universeLimit: 2, enrichTokens: true }, { ...config, maxConcurrency: 2, budget: createCoinGeckoRefreshBudget(999) });
+    const result = await buildLiveSolanaSnapshot({ smallUniverse: false, universeLimit: 2, enrichTokens: true, enrichWallets: true }, { ...config, maxConcurrency: 2, budget: createCoinGeckoRefreshBudget(999) });
     expect(result.universe).toHaveLength(2);
     const traderIndexes = urls.flatMap((url, index) => url.includes("top_traders") ? [index] : []);
     const firstEnrichmentIndex = urls.findIndex((url) => /holders_chart|top_holders|ohlcv/.test(url));
     expect(traderIndexes).toHaveLength(2);
     expect(firstEnrichmentIndex).toBeGreaterThan(-1);
     expect(Math.max(...traderIndexes)).toBeLessThan(firstEnrichmentIndex);
+    const walletIndexes = urls.flatMap((url, index) => url.includes("/wallets/") ? [index] : []);
+    expect(walletIndexes).toHaveLength(2);
+    expect(Math.max(...walletIndexes)).toBeLessThan(firstEnrichmentIndex);
     expect(maxActive).toBeLessThanOrEqual(2);
   });
 
