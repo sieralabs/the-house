@@ -44,6 +44,8 @@ describe("offline pipeline", () => {
     expect(parseHouseSnapshot({ ...fixture, tokens: [{ ...token, holders: [{ time: "2026-04-28T00:00:00.000Z", count: 0 }] }] }).tokens[0].holders?.[0].count).toBe(0);
     expect(() => parseHouseSnapshot({ ...fixture, tokens: [{ ...token, holders: [{ time: "2026-04-28T00:00:00.000Z", count: -1 }] }] })).toThrow("snapshot.tokens[0].holders is invalid");
     expect(() => parseHouseSnapshot({ ...fixture, tokens: [{ ...token, holders: [{ time: "not-a-date", count: 1 }] }] })).toThrow("snapshot.tokens[0].holders is invalid");
+    expect(() => parseHouseSnapshot({ ...fixture, tokens: [{ ...token, holders: [{ time: "2026-02-30T00:00:00.000Z", count: 1 }] }] })).toThrow("snapshot.tokens[0].holders is invalid");
+    expect(parseHouseSnapshot({ ...fixture, tokens: [{ ...token, holders: [{ time: "2024-02-29T24:00:00Z", count: 1 }] }] }).tokens[0].holders?.[0].count).toBe(1);
     expect(() => parseHouseSnapshot({ ...fixture, tokens: [{ ...token, topHolders: [{ address: "HolderA", sharePercent: 101 }] }] })).toThrow("snapshot.tokens[0].topHolders is invalid");
     const legacy = parseHouseSnapshot({ ...fixture, schemaVersion: 1, tokens: [{ ...token, holders: [{ time: "legacy-holder-time", count: -1 }], topHolders: [{ address: "HolderA", sharePercent: 101 }] }] });
     expect(legacy.tokens[0].holders?.[0].count).toBe(-1);
@@ -70,7 +72,7 @@ describe("real pipeline orchestration", () => {
   it("parses documented nested holder and OHLCV response shapes", () => {
     const topHolders = parseTopHolders({ data: { id: "token", type: "top_holder", attributes: { holders: [{ address: "HolderA", percentage: "31.0041" }, { address: "HolderB", percentage: -1 }] } } });
     expect(topHolders).toEqual([{ address: "HolderA", sharePercent: 31.0041 }]);
-    const holders = parseHolders({ data: { id: "token", type: "token_holders_snapshot", attributes: { token_holders_list: [["not-a-date", 42], ["2026-04-28T00:00:00.000Z", -1], ["2026-04-28T00:00:00.000Z", 52790]] } } });
+    const holders = parseHolders({ data: { id: "token", type: "token_holders_snapshot", attributes: { token_holders_list: [["not-a-date", 42], ["2026-02-30T00:00:00.000Z", 42], ["2026-04-28T00:00:00.000Z", -1], ["2026-04-28T00:00:00.000Z", 52790]] } } });
     expect(holders).toEqual([{ time: "2026-04-28T00:00:00.000Z", count: 52790 }]);
     const ohlcv = parseOhlcv({ data: { id: "token", type: "ohlcv_request_response", attributes: { ohlcv_list: [[1779926400, 82, 84, 79, 80, 31314919], [Number.MAX_SAFE_INTEGER, 82, 84, 79, 80, 31314919]] } } });
     expect(ohlcv).toHaveLength(1);

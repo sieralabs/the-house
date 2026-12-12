@@ -1,4 +1,4 @@
-import type { TokenSnapshot, WalletTokenRecord } from "../contracts.ts";
+import { validCalendarTimestampString, type TokenSnapshot, type WalletTokenRecord } from "../contracts.ts";
 import { buildUniverse, canonicalTokenId, HARD_CALL_BUDGET, MAX_RETRIES, type UniverseToken } from "../pipeline/index.ts";
 import {
   createCoinGeckoRefreshBudget,
@@ -202,7 +202,7 @@ function responseNumber(value: unknown, keys: string[]): number | null {
 function responseRows(value: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): CoinGeckoJsonApiResource[] { return Array.isArray(value.data) ? value.data : [value.data]; }
 function validTimeString(value: unknown): string | null {
   const time = nonEmptyString(value);
-  return time && Number.isFinite(new Date(time).getTime()) ? time : null;
+  return time && validCalendarTimestampString(time) ? time : null;
 }
 function validHolderCount(value: unknown): number | null {
   const count = finiteNumber(value);
