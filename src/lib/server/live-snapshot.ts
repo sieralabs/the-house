@@ -157,6 +157,30 @@ function responseIndicatesMoreResults(response: CoinGeckoOnchainResponse): boole
   return page !== null && totalPages !== null && page < totalPages;
 }
 
+function createConcurrencyLimiter(maxConcurrency: number) {
+  const limit = Math.max(1, Math.floor(maxConcurrency));
+  let active = 0;
+  const queue: Array<{ task: () => Promise<unknown>; priority: number; resolve: (value: unknown) => void; reject: (error: unknown) => void }> = [];
+  const pump = () => {
+    while (active < limit && queue.length > 0) {
+      let bestIndex = 0;
+      for (let index = 1; index < queue.length; index += 1) if (queue[index].priority < queue[bestIndex].priority) bestIndex = index;
+      const [item] = queue.splice(bestIndex, 1);
+      active += 1;
+      Promise.resolve().then(item.task).then(item.resolve, item.reject).finally(() => {
+        active -= 1;
+        pump();
+      });
+    }
+  };
+  return function schedule<T>(task: () => Promise<T>, priority = 1): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      queue.push({ task, priority, resolve: resolve as (value: unknown) => void, reject });
+      pump();
+    });
+  };
+}
+
 function deduplicateTokensByMint(tokens: Array<UniverseToken & TokenSnapshot & { address: string }>): Array<UniverseToken & TokenSnapshot & { address: string }> {
   const unique = new Map<string, UniverseToken & TokenSnapshot & { address: string }>();
   for (const token of tokens) {
@@ -245,77 +269,93 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
   const universe = buildUniverse(uniqueCandidates, { smallUniverse: input.smallUniverse, smallUniverseLimit: limit, limit });
   const tokenById = new Map(uniqueCandidates.map((token) => [token.id, token]));
   const tokens: TokenSnapshot[] = universe.map(({ id }) => tokenById.get(id)).filter((token): token is NonNullable<typeof token> => token !== null).map((token) => ({ id: token.id, symbol: token.symbol, name: token.name, mint: token.mint, priceUsd: token.priceUsd, priceChange24hPercent: token.priceChange24hPercent, marketCapUsd: token.marketCapUsd }));
-  if (input.enrichTokens) {
-    const enrichmentConcurrency = Math.max(1, Math.floor(config.maxConcurrency / 3));
-    async function enrichToken(token: TokenSnapshot): Promise<void> {
-      const address = token.mint;
-      if (!address) { gaps.push(`${token.id}: token mint unavailable for enrichment`); return; }
-      const loadOhlcv = async () => {
-        let response;
-        try { response = await fetchTokenOhlcv(SOLANA, address, "day", config); } catch { gaps.push(`${token.id}: OHLCV endpoint unavailable`); return; }
-        try {
-          token.ohlcv = parseOhlcv(response);
-          if (token.ohlcv.length === 0) gaps.push(`${token.id}: OHLCV endpoint returned no candles`);
-        } catch { gaps.push(`${token.id}: OHLCV endpoint returned invalid candles`); }
-      };
-      const loadHolders = async () => {
-        let response;
-        try { response = await fetchHoldersChart(SOLANA, address, config); } catch { gaps.push(`${token.id}: holders chart endpoint unavailable`); return; }
-        try {
-          token.holders = parseHolders(response);
-          if (token.holders.length === 0) gaps.push(`${token.id}: holders chart endpoint returned no history`);
-        } catch { gaps.push(`${token.id}: holders chart endpoint returned invalid history`); }
-      };
-      const loadTopHolders = async () => {
-        let response;
-        try { response = await fetchTopHolders(SOLANA, address, config); } catch { gaps.push(`${token.id}: top holders endpoint unavailable`); return; }
-        try {
-          token.topHolders = parseTopHolders(response);
-          if (token.topHolders.length === 0) gaps.push(`${token.id}: top-holder snapshot unavailable or empty`);
-        } catch { gaps.push(`${token.id}: top holders endpoint returned invalid rows`); }
-      };
-      const loaders = [loadOhlcv, loadHolders, loadTopHolders];
-      if (config.maxConcurrency >= 3) await Promise.all(loaders.map((load) => load()));
-      else for (const load of loaders) await load();
-    }
-    for (let index = 0; index < tokens.length; index += enrichmentConcurrency) {
-      await Promise.all(tokens.slice(index, index + enrichmentConcurrency).map(enrichToken));
-    }
+  const schedule = createConcurrencyLimiter(config.maxConcurrency);
+
+  async function enrichToken(token: TokenSnapshot): Promise<void> {
+    const address = token.mint;
+    if (!address) { gaps.push(`${token.id}: token mint unavailable for enrichment`); return; }
+    const loadOhlcv = async () => {
+      let response;
+      try { response = await schedule(() => fetchTokenOhlcv(SOLANA, address, "day", config), 2); } catch { gaps.push(`${token.id}: OHLCV endpoint unavailable`); return; }
+      try {
+        token.ohlcv = parseOhlcv(response);
+        if (token.ohlcv.length === 0) gaps.push(`${token.id}: OHLCV endpoint returned no candles`);
+      } catch { gaps.push(`${token.id}: OHLCV endpoint returned invalid candles`); }
+    };
+    const loadHolders = async () => {
+      let response;
+      try { response = await schedule(() => fetchHoldersChart(SOLANA, address, config), 2); } catch { gaps.push(`${token.id}: holders chart endpoint unavailable`); return; }
+      try {
+        token.holders = parseHolders(response);
+        if (token.holders.length === 0) gaps.push(`${token.id}: holders chart endpoint returned no history`);
+      } catch { gaps.push(`${token.id}: holders chart endpoint returned invalid history`); }
+    };
+    const loadTopHolders = async () => {
+      let response;
+      try { response = await schedule(() => fetchTopHolders(SOLANA, address, config), 2); } catch { gaps.push(`${token.id}: top holders endpoint unavailable`); return; }
+      try {
+        token.topHolders = parseTopHolders(response);
+        if (token.topHolders.length === 0) gaps.push(`${token.id}: top-holder snapshot unavailable or empty`);
+      } catch { gaps.push(`${token.id}: top holders endpoint returned invalid rows`); }
+    };
+    await Promise.all([loadOhlcv(), loadHolders(), loadTopHolders()]);
   }
-  const records: WalletTokenRecord[] = [];
-  for (const token of universe) {
-    const candidate = tokenById.get(token.id);
-    if (!candidate) { gaps.push(`${token.id}: token metadata missing`); continue; }
-    let response;
-    try {
-      response = await fetchTokenTopTraders(SOLANA, candidate.address, config);
-    } catch (error) {
-      gaps.push(`${token.id}: top-trader fetch failed (${error instanceof Error ? error.message : "unknown"})`);
-      continue;
+
+  async function collectTopTraders(): Promise<WalletTokenRecord[]> {
+    const results = await Promise.all(universe.map(async (token) => {
+      const localGaps: string[] = [];
+      const candidate = tokenById.get(token.id);
+      if (!candidate) {
+        localGaps.push(`${token.id}: token metadata missing`);
+        return { mapped: [] as WalletTokenRecord[], localGaps };
+      }
+      let response;
+      try {
+        response = await schedule(() => fetchTokenTopTraders(SOLANA, candidate.address, config), 0);
+      } catch (error) {
+        localGaps.push(`${token.id}: top-trader fetch failed (${error instanceof Error ? error.message : "unknown"})`);
+        return { mapped: [] as WalletTokenRecord[], localGaps };
+      }
+      if (responseIndicatesMoreResults(response)) localGaps.push(`${token.id}: top-trader response truncated; continuation is not documented for this endpoint`);
+      const parsedRows = topTraderRows(response).map((row) => parseTopTraderRecord(row, token, new Date().toISOString()));
+      const mapped = parsedRows.map((row) => row.record).filter((row): row is WalletTokenRecord => row !== null);
+      const excludedRows = parsedRows.filter((row) => row.rejection === "infrastructure-or-automation" || row.rejection === "unsupported-pnl").length;
+      if (excludedRows > 0) localGaps.push(`${token.id}: ${excludedRows} automated, infrastructure, or unsupported top-trader row(s) excluded from wallet evidence`);
+      if (mapped.length === 0) localGaps.push(`${token.id}: no top-trader rows passed wallet, realized-PnL, activity, and timestamp validation`);
+      return { mapped, localGaps };
+    }));
+    const output: WalletTokenRecord[] = [];
+    for (const result of results) {
+      gaps.push(...result.localGaps);
+      output.push(...result.mapped);
     }
-    if (responseIndicatesMoreResults(response)) gaps.push(`${token.id}: top-trader response truncated; continuation is not documented for this endpoint`);
-    const parsedRows = topTraderRows(response).map((row) => parseTopTraderRecord(row, token, new Date().toISOString()));
-    const mapped = parsedRows.map((row) => row.record).filter((row): row is WalletTokenRecord => row !== null);
-    const excludedRows = parsedRows.filter((row) => row.rejection === "infrastructure-or-automation" || row.rejection === "unsupported-pnl").length;
-    if (excludedRows > 0) gaps.push(`${token.id}: ${excludedRows} automated, infrastructure, or unsupported top-trader row(s) excluded from wallet evidence`);
-    records.push(...mapped);
-    if (mapped.length === 0) gaps.push(`${token.id}: no top-trader rows passed wallet, realized-PnL, activity, and timestamp validation`);
+    return output;
   }
-  const walletEnrichment = new Map<string, { pnlUsd: number | null; tradesAvailable: boolean }>();
-  const walletAddresses = input.enrichWallets ? [...new Set(records.map((record) => record.walletAddress))].slice(0, 25) : [];
-  for (const walletAddress of walletAddresses) {
-    let pnlUsd: number | null = null;
-    let tradesAvailable = false;
-    try {
-      const pnl = await fetchWalletPnl(SOLANA, walletAddress, config);
-      pnlUsd = responseNumber(pnl, ["realized_profit_usd", "realized_pnl_usd", "total_pnl_usd", "pnl_usd"]);
-    } catch { gaps.push(`${walletAddress}: wallet PnL endpoint unavailable`); }
-    try {
-      const trades = await fetchWalletTrades(SOLANA, walletAddress, config);
-      tradesAvailable = Array.isArray(trades.data) ? trades.data.length > 0 : Boolean(trades.data);
-    } catch { gaps.push(`${walletAddress}: wallet trades endpoint unavailable`); }
-    walletEnrichment.set(walletAddress, { pnlUsd, tradesAvailable });
+
+  async function enrichWallets(records: WalletTokenRecord[]): Promise<Map<string, { pnlUsd: number | null; tradesAvailable: boolean }>> {
+    const output = new Map<string, { pnlUsd: number | null; tradesAvailable: boolean }>();
+    const walletAddresses = input.enrichWallets ? [...new Set(records.map((record) => record.walletAddress))].slice(0, 25) : [];
+    await Promise.all(walletAddresses.map(async (walletAddress) => {
+      let pnlUsd: number | null = null;
+      let tradesAvailable = false;
+      try {
+        const pnl = await schedule(() => fetchWalletPnl(SOLANA, walletAddress, config), 1);
+        pnlUsd = responseNumber(pnl, ["realized_profit_usd", "realized_pnl_usd", "total_pnl_usd", "pnl_usd"]);
+      } catch { gaps.push(`${walletAddress}: wallet PnL endpoint unavailable`); }
+      try {
+        const trades = await schedule(() => fetchWalletTrades(SOLANA, walletAddress, config), 1);
+        tradesAvailable = Array.isArray(trades.data) ? trades.data.length > 0 : Boolean(trades.data);
+      } catch { gaps.push(`${walletAddress}: wallet trades endpoint unavailable`); }
+      output.set(walletAddress, { pnlUsd, tradesAvailable });
+    }));
+    return output;
   }
+
+  const traderPromise = collectTopTraders();
+  const tokenEnrichmentPromise = input.enrichTokens ? Promise.all(tokens.map(enrichToken)) : Promise.resolve([] as void[]);
+  const records = await traderPromise;
+  const walletEnrichment = await enrichWallets(records);
+  await tokenEnrichmentPromise;
   const coverage: LiveSnapshotCoverage = { targetUniverse: limit, candidateCount: poolRows.length, validatedTokenCount: universe.length, pagesFetched, pageLimit, complete: universe.length >= limit && gaps.length === 0, gaps: [...gaps] };
   return { universe, tokens, records, coverageGaps: gaps, coverage, analysisWindow: DEFAULT_ANALYSIS_WINDOW, walletEnrichment };
 }

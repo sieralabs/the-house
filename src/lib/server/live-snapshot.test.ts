@@ -73,6 +73,39 @@ describe("live snapshot builder", () => {
     expect(result.records[0]).toMatchObject({ walletAddress: "WalletCase", realizedPnlUsd: 42, tokenId: "token-x" });
   });
 
+
+  it("collects trader evidence before optional enrichment within the configured concurrency", async () => {
+    const urls: string[] = [];
+    let active = 0;
+    let maxActive = 0;
+    const bodyFor = (url: string): unknown => {
+      if (url.includes("/pools/megafilter")) return { data: [
+        { id: "pool-a", type: "pool", attributes: { address: "TokenA", symbol: "AAA", name: "Alpha" } },
+        { id: "pool-b", type: "pool", attributes: { address: "TokenB", symbol: "BBB", name: "Beta" } },
+      ] };
+      if (url.includes("top_traders")) return { data: { id: "traders", type: "top_traders", attributes: { traders: [] } } };
+      return { data: { id: "empty", type: "empty", attributes: {} } };
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      urls.push(url);
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      return new Promise<Response>((resolve) => setTimeout(() => {
+        active -= 1;
+        resolve(json(bodyFor(url)));
+      }, 0));
+    });
+    const result = await buildLiveSolanaSnapshot({ smallUniverse: false, universeLimit: 2, enrichTokens: true }, { ...config, maxConcurrency: 2, budget: createCoinGeckoRefreshBudget(999) });
+    expect(result.universe).toHaveLength(2);
+    const traderIndexes = urls.flatMap((url, index) => url.includes("top_traders") ? [index] : []);
+    const firstEnrichmentIndex = urls.findIndex((url) => /holders_chart|top_holders|ohlcv/.test(url));
+    expect(traderIndexes).toHaveLength(2);
+    expect(firstEnrichmentIndex).toBeGreaterThan(-1);
+    expect(Math.max(...traderIndexes)).toBeLessThan(firstEnrichmentIndex);
+    expect(maxActive).toBeLessThanOrEqual(2);
+  });
+
   it("deduplicates pool rows by mint while keeping distinct mints separate", async () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(json({ data: [
