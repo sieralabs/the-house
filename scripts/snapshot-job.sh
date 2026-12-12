@@ -37,8 +37,8 @@ with open(path, encoding="utf-8") as handle:
 
 if not isinstance(snapshot, dict):
     raise SystemExit("snapshot must be an object")
-if snapshot.get("schemaVersion") != 1:
-    raise SystemExit("snapshot.schemaVersion must be 1")
+if snapshot.get("schemaVersion") != 2:
+    raise SystemExit("snapshot.schemaVersion must be 2")
 if snapshot.get("source") not in {"fixture", "coingecko"}:
     raise SystemExit("snapshot.source is invalid")
 if "generatedAt" not in snapshot or (snapshot["generatedAt"] is not None and not isinstance(snapshot["generatedAt"], str)):

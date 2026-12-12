@@ -11,6 +11,7 @@ export interface WalletVerdictSnapshot {
   verdict: string | null;
   reason: string | null;
   source: "fixture" | "snapshot";
+  dataQualityNote?: string | null;
 }
 
 export const walletVerdictFixture: WalletVerdictSnapshot = {
@@ -39,7 +40,7 @@ export function walletVerdictFromSnapshot(
     address: wallet.address,
     status: "ready",
     realizedPnlUsd: wallet.realizedPnlUsd,
-    winRatePercent: wallet.winRatePercent,
+    winRatePercent: source === "fixture" ? wallet.winRatePercent : null,
     tokenCount: wallet.tokenCount,
     verdict: null,
     reason: null,

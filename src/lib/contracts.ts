@@ -22,6 +22,7 @@ export interface WalletSnapshot {
   realizedPnlUsd: number | null;
   winRatePercent: number | null;
   tokenCount: number;
+  positiveTokenCount?: number;
 }
 
 export interface WalletObservation {
@@ -56,7 +57,7 @@ export interface WalletEvidenceEnrichment {
 }
 
 export interface HouseSnapshot {
-  schemaVersion: 1;
+  schemaVersion: 2;
   generatedAt: string | null;
   source: SnapshotSource;
   analysisWindow: string;
@@ -89,6 +90,13 @@ export interface WalletTokenRecord {
   realizedPnlUsd: number;
   won: boolean;
   observedAt: string;
+  traderName?: string | null;
+  traderLabel?: string | null;
+  traderType?: string | null;
+  totalBuyCount?: number | null;
+  totalSellCount?: number | null;
+  totalBuyUsd?: number | null;
+  totalSellUsd?: number | null;
 }
 
 export interface RankedWallet {
@@ -129,7 +137,7 @@ function nullableNumber(value: unknown, label: string): number | null {
 
 export function parseHouseSnapshot(value: unknown): HouseSnapshot {
   const root = objectRecord(value, "snapshot");
-  if (root.schemaVersion !== 1) throw new ContractError("snapshot.schemaVersion must be 1");
+  if (root.schemaVersion !== 2) throw new ContractError("snapshot.schemaVersion must be 2");
   if (root.source !== "fixture" && root.source !== "coingecko") throw new ContractError("snapshot.source is invalid");
   if (!(["string", "object"].includes(typeof root.analysisWindow)) || typeof root.analysisWindow !== "string" || root.analysisWindow.length === 0) {
     throw new ContractError("snapshot.analysisWindow is invalid");
@@ -143,12 +151,14 @@ export function parseHouseSnapshot(value: unknown): HouseSnapshot {
     const row = objectRecord(item, `snapshot.wallets[${index}]`);
     if (typeof row.rank !== "number" || !Number.isInteger(row.rank) || row.rank < 1) throw new ContractError(`snapshot.wallets[${index}].rank is invalid`);
     if (typeof row.tokenCount !== "number" || !Number.isInteger(row.tokenCount) || row.tokenCount < 0) throw new ContractError(`snapshot.wallets[${index}].tokenCount is invalid`);
+    if (row.positiveTokenCount !== undefined && (typeof row.positiveTokenCount !== "number" || !Number.isInteger(row.positiveTokenCount) || row.positiveTokenCount < 0)) throw new ContractError(`snapshot.wallets[${index}].positiveTokenCount is invalid`);
     return {
       address: stringField(row.address, `snapshot.wallets[${index}].address`),
       rank: row.rank,
       realizedPnlUsd: nullableNumber(row.realizedPnlUsd, `snapshot.wallets[${index}].realizedPnlUsd`),
       winRatePercent: nullableNumber(row.winRatePercent, `snapshot.wallets[${index}].winRatePercent`),
       tokenCount: row.tokenCount,
+      ...(row.positiveTokenCount !== undefined ? { positiveTokenCount: row.positiveTokenCount as number } : {}),
     };
   });
 
@@ -225,7 +235,7 @@ export function parseHouseSnapshot(value: unknown): HouseSnapshot {
       };
     }
   }
-  return { schemaVersion: 1, generatedAt: root.generatedAt as string | null, source: root.source, analysisWindow: root.analysisWindow, wallets, tokens, walletEvidence, coverage, walletEnrichment };
+  return { schemaVersion: 2, generatedAt: root.generatedAt as string | null, source: root.source, analysisWindow: root.analysisWindow, wallets, tokens, walletEvidence, coverage, walletEnrichment };
 }
 
 export function parseCoinGeckoSimplePriceResponse(value: unknown): CoinGeckoSimplePriceResponse {

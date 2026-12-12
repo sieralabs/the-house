@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { snapshot } from "@/data/snapshot";
-import { concentrationDistribution, labelCoverage, overlapEdges, tokenByParam, topTraderProfitShare } from "@/lib/analytics";
+import { concentrationDistribution, isWalletPnlStatisticalOutlier, labelCoverage, overlapEdges, positivePnlOutlierThreshold, tokenByParam, topTraderProfitShare } from "@/lib/analytics";
 import type { HouseSnapshot } from "@/lib/contracts";
 
 describe("dashboard analytics", () => {
@@ -18,13 +18,40 @@ describe("dashboard analytics", () => {
     expect(topTraderProfitShare(data).value).toBeCloseTo(0.75);
   });
 
+
+  it("withholds robust statistical PnL outliers from aggregate metrics", () => {
+    const wallets = [10, 12, 11, 13, 12, 10, 11, 12, 5_000].map((pnl, index) => ({ ...snapshot.wallets[0], address: `w${index}`, rank: index + 1, realizedPnlUsd: pnl }));
+    const threshold = positivePnlOutlierThreshold(wallets);
+    expect(threshold).not.toBeNull();
+    expect(isWalletPnlStatisticalOutlier(wallets[8], threshold)).toBe(true);
+    expect(topTraderProfitShare({ ...snapshot, wallets }).value).toBeCloseTo(13 / (10 + 12 + 11 + 13 + 12 + 10 + 11 + 12));
+  });
+  it("keeps zero-IQR outlier fences active without excluding equal values", () => {
+    const wallets = [10, 10, 10, 10, 10, 10, 10, 10, 5_000].map((pnl, index) => ({ ...snapshot.wallets[0], address: `z${index}`, rank: index + 1, realizedPnlUsd: pnl }));
+    const threshold = positivePnlOutlierThreshold(wallets);
+    expect(threshold).toBe(10);
+    expect(isWalletPnlStatisticalOutlier(wallets[8], threshold)).toBe(true);
+    const equal = wallets.slice(0, 8);
+    expect(positivePnlOutlierThreshold(equal)).toBe(10);
+    expect(equal.some((wallet) => isWalletPnlStatisticalOutlier(wallet, 10))).toBe(false);
+  });
+
   it("derives overlap and concentration without mutating the snapshot", () => {
-    const data: HouseSnapshot = { ...snapshot, walletEvidence: [
-      snapshot.walletEvidence[0],
-      { ...snapshot.walletEvidence[0], address: "2", observations: [snapshot.walletEvidence[0].observations[0]] },
-    ] };
+    const shared = snapshot.walletEvidence[0].observations[0];
+    const data: HouseSnapshot = { ...snapshot,
+      wallets: [...snapshot.wallets, { ...snapshot.wallets[0], address: "2", rank: 2 }],
+      walletEvidence: [
+        snapshot.walletEvidence[0],
+        { ...snapshot.walletEvidence[0], address: "2", observations: [shared, { ...snapshot.walletEvidence[0].observations[1], tokenId: "other-beta" }, { ...snapshot.walletEvidence[0].observations[2], tokenId: "other-gamma" }] },
+      ] };
     expect(overlapEdges(data)).toEqual([{ left: snapshot.walletEvidence[0].address, right: "2", overlap: 1 }]);
     expect(concentrationDistribution(data)[0]?.count).toBe(2);
+  });
+
+  it("returns no concentration rows when no wallet is qualified", () => {
+    const data: HouseSnapshot = { ...snapshot, wallets: [{ ...snapshot.wallets[0], positiveTokenCount: 1 }] };
+    expect(concentrationDistribution(data)).toEqual([]);
+    expect(overlapEdges(data)).toEqual([]);
   });
 
   it("supports labelled/unlabelled fallback and token route params", () => {

@@ -11,10 +11,10 @@ import {
   fetchWalletTrades,
   type CoinGeckoConfig,
   type CoinGeckoJsonApiResource,
+  type CoinGeckoOnchainResponse,
 } from "./coingecko.ts";
 
 const SOLANA = "solana";
-const MAX_TOP_TRADERS_PAGE = 100;
 const MAX_POOL_REQUESTS_PER_PAGE = 3;
 const RESERVED_WALLET_ENRICHMENT_CALLS = 25 * 2 * (MAX_RETRIES + 1);
 const RESERVED_TRADER_CALLS = MAX_RETRIES + 1;
@@ -86,15 +86,54 @@ function poolToToken(resource: CoinGeckoJsonApiResource, included: CoinGeckoJson
   const marketCapUsd = finiteNumber(attrs.market_cap_usd) ?? finiteNumber(attrs.market_cap);
   return { address, id, symbol, name, mint: address, priceUsd, priceChange24hPercent: change, marketCapUsd };
 }
-function topTraderToRecord(resource: CoinGeckoJsonApiResource, token: UniverseToken, observedAt: string): WalletTokenRecord | null {
+const AUTOMATED_TRADE_COUNT_THRESHOLD = 10_000;
+const INFRASTRUCTURE_DESCRIPTOR = /\b(mev|market[- ]?maker|liquidity|arbitrage|bot|wintermute|jump trading|alameda|pool|amm|router|vault|bridge|program|contract|exchange|cex)\b/i;
+
+export interface TopTraderParseResult {
+  record: WalletTokenRecord | null;
+  rejection: "missing-fields" | "infrastructure-or-automation" | "unsupported-pnl" | null;
+}
+
+export function parseTopTraderRecord(resource: CoinGeckoJsonApiResource, token: UniverseToken, observedAt: string): TopTraderParseResult {
   const attrs = resource.attributes;
   const walletAddress = nonEmptyString(attrs.address) ?? nonEmptyString(attrs.wallet_address) ?? nonEmptyString(attrs.trader_address);
   const pnl = finiteNumber(attrs.realized_profit_usd) ?? finiteNumber(attrs.realized_pnl_usd) ?? finiteNumber(attrs.realized_profit) ?? finiteNumber(attrs.profit_usd) ?? finiteNumber(attrs.pnl_usd);
-  // CoinGecko's top-trader response does not expose `won`; positive realized PnL is the auditable winner definition.
   const won = typeof attrs.won === "boolean" ? attrs.won : pnl !== null ? pnl > 0 : null;
   const timestamp = nonEmptyString(attrs.observed_at) ?? nonEmptyString(attrs.last_trade_at) ?? observedAt;
-  if (!walletAddress || pnl === null || won === null || !Number.isFinite(Date.parse(timestamp))) return null;
-  return { walletAddress, tokenId: token.id, realizedPnlUsd: pnl, won, observedAt: new Date(timestamp).toISOString() };
+  const traderName = nonEmptyString(attrs.name);
+  const traderLabel = nonEmptyString(attrs.label);
+  const traderType = nonEmptyString(attrs.type);
+  const totalBuyCount = finiteNumber(attrs.total_buy_count);
+  const totalSellCount = finiteNumber(attrs.total_sell_count);
+  const totalBuyUsd = finiteNumber(attrs.total_buy_usd);
+  const totalSellUsd = finiteNumber(attrs.total_sell_usd);
+  if (!walletAddress || pnl === null || won === null || !Number.isFinite(Date.parse(timestamp))) return { record: null, rejection: "missing-fields" };
+  const descriptor = [traderName, traderLabel, traderType].filter(Boolean).join(" ");
+  const tradeCount = (totalBuyCount ?? 0) + (totalSellCount ?? 0);
+  if (INFRASTRUCTURE_DESCRIPTOR.test(descriptor) || tradeCount >= AUTOMATED_TRADE_COUNT_THRESHOLD) {
+    return { record: null, rejection: "infrastructure-or-automation" };
+  }
+  const volumeUsd = Math.max(totalBuyUsd ?? 0, totalSellUsd ?? 0);
+  if (volumeUsd > 0 && Math.abs(pnl) > volumeUsd * 1.000001) {
+    return { record: null, rejection: "unsupported-pnl" };
+  }
+  return {
+    record: {
+      walletAddress,
+      tokenId: token.id,
+      realizedPnlUsd: pnl,
+      won,
+      observedAt: new Date(timestamp).toISOString(),
+      traderName,
+      traderLabel,
+      traderType,
+      totalBuyCount,
+      totalSellCount,
+      totalBuyUsd,
+      totalSellUsd,
+    },
+    rejection: null,
+  };
 }
 
 function topTraderRows(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJsonApiResource }): CoinGeckoJsonApiResource[] {
@@ -102,6 +141,20 @@ function topTraderRows(response: { data: CoinGeckoJsonApiResource[] | CoinGeckoJ
   const traders = response.data.attributes.traders;
   if (!Array.isArray(traders)) return [];
   return traders.filter((item): item is CoinGeckoJsonApiResource => typeof item === "object" && item !== null && !Array.isArray(item)).map((item) => ({ id: String(item.id ?? item.attributes?.address ?? "trader"), type: "top_trader", attributes: (item.attributes && typeof item.attributes === "object" && !Array.isArray(item.attributes) ? item.attributes : item) as Record<string, unknown> }));
+}
+
+function responseIndicatesMoreResults(response: CoinGeckoOnchainResponse): boolean {
+  const nextLink = response.links?.next;
+  if (typeof nextLink === "string" && nextLink.trim()) return true;
+  const meta = response.meta ?? {};
+  for (const key of ["next_page", "nextPage", "next"]) {
+    const value = meta[key];
+    if (typeof value === "number" && Number.isFinite(value)) return true;
+    if (typeof value === "string" && value.trim()) return true;
+  }
+  const page = finiteNumber(meta.page);
+  const totalPages = finiteNumber(meta.total_pages) ?? finiteNumber(meta.totalPages);
+  return page !== null && totalPages !== null && page < totalPages;
 }
 
 function deduplicateTokensByMint(tokens: Array<UniverseToken & TokenSnapshot & { address: string }>): Array<UniverseToken & TokenSnapshot & { address: string }> {
@@ -173,28 +226,23 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
     try { token.topHolders = parseTopHolders(await fetchTopHolders(SOLANA, address, config)); } catch { gaps.push(`${token.id}: top holders endpoint unavailable`); }
   }
   const records: WalletTokenRecord[] = [];
-  const traderPageLimit = Math.min(pageLimit, Math.max(1, Math.floor(Math.max(1, (config.budget?.remaining ?? HARD_CALL_BUDGET - 1) - RESERVED_WALLET_ENRICHMENT_CALLS) / ((MAX_RETRIES + 1) * Math.max(universe.length, 1)))));
   for (const token of universe) {
     const candidate = tokenById.get(token.id);
     if (!candidate) { gaps.push(`${token.id}: token metadata missing`); continue; }
-    let tokenRows = 0;
-    let traderPaginationTruncated = false;
-    for (let page = 1; page <= traderPageLimit; page += 1) {
-      let response;
-      try {
-        response = await fetchTokenTopTraders(SOLANA, candidate.address, config, page);
-      } catch (error) {
-        gaps.push(`${token.id}: top-trader fetch failed (${error instanceof Error ? error.message : "unknown"})`);
-        break;
-      }
-      const mapped = topTraderRows(response).map((row) => topTraderToRecord(row, token, new Date().toISOString())).filter((row): row is WalletTokenRecord => row !== null);
-      records.push(...mapped); tokenRows += mapped.length;
-      const hasMore = Array.isArray(response.data) && response.data.length >= MAX_TOP_TRADERS_PAGE || response.links?.next != null;
-      if (!hasMore) break;
-      if (page === traderPageLimit) traderPaginationTruncated = true;
+    let response;
+    try {
+      response = await fetchTokenTopTraders(SOLANA, candidate.address, config);
+    } catch (error) {
+      gaps.push(`${token.id}: top-trader fetch failed (${error instanceof Error ? error.message : "unknown"})`);
+      continue;
     }
-    if (traderPaginationTruncated) gaps.push(`${token.id}: top-trader pagination stopped at configured budget page limit; additional rows may be omitted`);
-    if (tokenRows === 0) gaps.push(`${token.id}: no top-trader rows had validated wallet, realized PnL, won, and timestamp fields`);
+    if (responseIndicatesMoreResults(response)) gaps.push(`${token.id}: top-trader response truncated; continuation is not documented for this endpoint`);
+    const parsedRows = topTraderRows(response).map((row) => parseTopTraderRecord(row, token, new Date().toISOString()));
+    const mapped = parsedRows.map((row) => row.record).filter((row): row is WalletTokenRecord => row !== null);
+    const excludedRows = parsedRows.filter((row) => row.rejection === "infrastructure-or-automation" || row.rejection === "unsupported-pnl").length;
+    if (excludedRows > 0) gaps.push(`${token.id}: ${excludedRows} automated, infrastructure, or unsupported top-trader row(s) excluded from wallet evidence`);
+    records.push(...mapped);
+    if (mapped.length === 0) gaps.push(`${token.id}: no top-trader rows passed wallet, realized-PnL, activity, and timestamp validation`);
   }
   const walletEnrichment = new Map<string, { pnlUsd: number | null; tradesAvailable: boolean }>();
   const walletAddresses = input.enrichWallets ? [...new Set(records.map((record) => record.walletAddress))].slice(0, 25) : [];
