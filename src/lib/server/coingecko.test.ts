@@ -20,7 +20,7 @@ describe("CoinGecko Onchain client", () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(response());
     await fetchTokenTopTraders("solana", "So11111111111111111111111111111111111111112", config());
     const [url, init] = fetchMock.mock.calls[0];
-    expect(String(url)).toBe("https://example.test/api/v3/onchain/networks/solana/tokens/So11111111111111111111111111111111111111112/top_traders");
+    expect(String(url)).toBe("https://example.test/api/v3/onchain/networks/solana/tokens/So11111111111111111111111111111111111111112/top_traders?traders=max&sort=realized_pnl_usd_desc&include_address_label=true");
     expect((init as RequestInit).headers).toEqual({ "x-cg-pro-api-key": "test-key" });
   });
 

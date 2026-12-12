@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { snapshot } from "@/data/snapshot";
-import { concentrationDistribution, labelCoverage, overlapEdges, tokenByParam, topTraderProfitShare } from "@/lib/analytics";
+import { concentrationDistribution, isWalletPnlStatisticalOutlier, labelCoverage, overlapEdges, positivePnlOutlierThreshold, tokenByParam, topTraderProfitShare } from "@/lib/analytics";
 import type { HouseSnapshot } from "@/lib/contracts";
 
 describe("dashboard analytics", () => {
@@ -18,6 +18,14 @@ describe("dashboard analytics", () => {
     expect(topTraderProfitShare(data).value).toBeCloseTo(0.75);
   });
 
+
+  it("withholds robust statistical PnL outliers from aggregate metrics", () => {
+    const wallets = [10, 12, 11, 13, 12, 10, 11, 12, 5_000].map((pnl, index) => ({ ...snapshot.wallets[0], address: `w${index}`, rank: index + 1, realizedPnlUsd: pnl }));
+    const threshold = positivePnlOutlierThreshold(wallets);
+    expect(threshold).not.toBeNull();
+    expect(isWalletPnlStatisticalOutlier(wallets[8], threshold)).toBe(true);
+    expect(topTraderProfitShare({ ...snapshot, wallets }).value).toBeCloseTo(13 / (10 + 12 + 11 + 13 + 12 + 10 + 11 + 12));
+  });
   it("derives overlap and concentration without mutating the snapshot", () => {
     const data: HouseSnapshot = { ...snapshot, walletEvidence: [
       snapshot.walletEvidence[0],

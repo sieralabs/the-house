@@ -3,6 +3,7 @@ import fixture from "@/fixtures/pipeline.json";
 import { parseHouseSnapshot, parseCoinGeckoSimplePriceResponse } from "@/lib/contracts";
 import { buildUniverse, callBudget, canonicalTokenId, completeness, concentrationDistribution, crossTokenRepeatWalletOverlap, deduplicateRecords, houseSnapshotFromRecords, labelledBreakdown, profitShare, rankWallets, sensitivityByOverlap, tokenOverlap, utcWindow, ingestTopTraders } from "@/lib/pipeline";
 import { getCoinGeckoConfig } from "@/lib/server/coingecko";
+import { parseTopTraderRecord } from "@/lib/server/live-snapshot";
 const records = [
   { walletAddress: "A", tokenId: " SOL ", realizedPnlUsd: 100, won: true, observedAt: "2026-01-01T00:00:00Z" },
   { walletAddress: "A", tokenId: "sol", realizedPnlUsd: 100, won: true, observedAt: "2026-01-01T00:00:00Z" },
@@ -37,7 +38,25 @@ describe("real pipeline orchestration", () => {
   });
   it("orchestrates bounded top-trader pages without network access", async () => {
     const result = await ingestTopTraders([{ id: "sol", symbol: "SOL", name: "Sol" }, { id: "jup", symbol: "JUP", name: "Jup" }], async (token, page) => ({ records: [{ walletAddress: "W", tokenId: token.id, realizedPnlUsd: page, won: true, observedAt: `2026-01-0${page}` }], nextPage: page < 2 ? page + 1 : undefined }), { maxPages: 2, retries: 0, concurrency: 2 });
-    expect(result).toHaveLength(4);
+    expect(result).toHaveLength(2);
+  });
+
+
+  it("deduplicates repeated wallet-token aggregates even when fallback timestamps differ", () => {
+    const repeated = [
+      { ...records[0], observedAt: "2026-01-01T00:00:00Z" },
+      { ...records[0], observedAt: "2026-01-01T00:00:01Z" },
+    ];
+    expect(deduplicateRecords(repeated)).toHaveLength(1);
+    expect(rankWallets(repeated)[0]?.score).toBe(100);
+  });
+  it("excludes market-making, automated, and unsupported top-trader rows", () => {
+    const token = { id: "token-one", symbol: "ONE", name: "One" };
+    const base = { id: "trader", type: "top_trader", attributes: { address: "Wallet", realized_pnl_usd: "1000", total_buy_count: "10", total_sell_count: "12", total_buy_usd: "900", total_sell_usd: "1900" } };
+    expect(parseTopTraderRecord(base, token, "2026-01-01T00:00:00Z").record?.realizedPnlUsd).toBe(1000);
+    expect(parseTopTraderRecord({ ...base, attributes: { ...base.attributes, label: "Wintermute Automated Liquidity Bot" } }, token, "2026-01-01T00:00:00Z").rejection).toBe("infrastructure-or-automation");
+    expect(parseTopTraderRecord({ ...base, attributes: { ...base.attributes, total_buy_count: "6000", total_sell_count: "5000" } }, token, "2026-01-01T00:00:00Z").rejection).toBe("infrastructure-or-automation");
+    expect(parseTopTraderRecord({ ...base, attributes: { ...base.attributes, realized_pnl_usd: "5000" } }, token, "2026-01-01T00:00:00Z").rejection).toBe("unsupported-pnl");
   });
   it("honors pagination bounds and rejects a zero page limit", async () => {
     const pages: number[] = [];

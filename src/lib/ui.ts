@@ -11,6 +11,7 @@ export interface WalletVerdictSnapshot {
   verdict: string | null;
   reason: string | null;
   source: "fixture" | "snapshot";
+  dataQualityNote?: string | null;
 }
 
 export const walletVerdictFixture: WalletVerdictSnapshot = {

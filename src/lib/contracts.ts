@@ -89,6 +89,13 @@ export interface WalletTokenRecord {
   realizedPnlUsd: number;
   won: boolean;
   observedAt: string;
+  traderName?: string | null;
+  traderLabel?: string | null;
+  traderType?: string | null;
+  totalBuyCount?: number | null;
+  totalSellCount?: number | null;
+  totalBuyUsd?: number | null;
+  totalSellUsd?: number | null;
 }
 
 export interface RankedWallet {

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getSnapshot } from "@/lib/server/snapshot";
+import { isWalletPnlStatisticalOutlier, positivePnlOutlierThreshold } from "@/lib/analytics";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,8 @@ function money(value: number | null) {
 
 export default function WeeklyReportPage() {
   const snapshot = getSnapshot();
-  const winners = snapshot.wallets.filter((wallet) => wallet.tokenCount >= 2).slice(0, 10);
+  const outlierThreshold = positivePnlOutlierThreshold(snapshot.wallets);
+  const winners = snapshot.wallets.filter((wallet) => wallet.tokenCount >= 2 && wallet.realizedPnlUsd !== null && Number.isFinite(wallet.realizedPnlUsd) && wallet.realizedPnlUsd > 0 && !isWalletPnlStatisticalOutlier(wallet, outlierThreshold)).slice(0, 10);
   const gaps = snapshot.coverage?.gaps ?? [];
   return <main className="methodology-page">
     <Link className="back-link" href="/">← Back to dashboard</Link>
