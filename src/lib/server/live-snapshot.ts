@@ -255,10 +255,24 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
         fetchHoldersChart(SOLANA, address, config),
         fetchTopHolders(SOLANA, address, config),
       ]);
-      if (ohlcv.status === "fulfilled") token.ohlcv = parseOhlcv(ohlcv.value); else gaps.push(`${token.id}: OHLCV endpoint unavailable`);
-      if (holders.status === "fulfilled") token.holders = parseHolders(holders.value); else gaps.push(`${token.id}: holders chart endpoint unavailable`);
-      if (topHolders.status === "fulfilled") token.topHolders = parseTopHolders(topHolders.value); else gaps.push(`${token.id}: top holders endpoint unavailable`);
-      if (!token.topHolders?.length) gaps.push(`${token.id}: top-holder snapshot unavailable or empty`);
+      if (ohlcv.status === "fulfilled") {
+        try {
+          token.ohlcv = parseOhlcv(ohlcv.value);
+          if (token.ohlcv.length === 0) gaps.push(`${token.id}: OHLCV endpoint returned no candles`);
+        } catch { gaps.push(`${token.id}: OHLCV endpoint returned invalid candles`); }
+      } else gaps.push(`${token.id}: OHLCV endpoint unavailable`);
+      if (holders.status === "fulfilled") {
+        try {
+          token.holders = parseHolders(holders.value);
+          if (token.holders.length === 0) gaps.push(`${token.id}: holders chart endpoint returned no history`);
+        } catch { gaps.push(`${token.id}: holders chart endpoint returned invalid history`); }
+      } else gaps.push(`${token.id}: holders chart endpoint unavailable`);
+      if (topHolders.status === "fulfilled") {
+        try {
+          token.topHolders = parseTopHolders(topHolders.value);
+          if (token.topHolders.length === 0) gaps.push(`${token.id}: top-holder snapshot unavailable or empty`);
+        } catch { gaps.push(`${token.id}: top holders endpoint returned invalid rows`); }
+      } else gaps.push(`${token.id}: top holders endpoint unavailable`);
     }
     for (let index = 0; index < tokens.length; index += enrichmentConcurrency) {
       await Promise.all(tokens.slice(index, index + enrichmentConcurrency).map(enrichToken));
