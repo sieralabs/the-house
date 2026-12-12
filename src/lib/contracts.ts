@@ -235,7 +235,12 @@ export function parseHouseSnapshot(value: unknown): HouseSnapshot {
       };
     }
   }
-  return { schemaVersion: root.schemaVersion, generatedAt: root.generatedAt as string | null, source: root.source, analysisWindow: root.analysisWindow, wallets, tokens, walletEvidence, coverage, walletEnrichment };
+  const legacyLive = root.schemaVersion === 1 && root.source === "coingecko";
+  const legacyGap = "schema-version-1 wallet evidence is withheld because it predates automated/infrastructure trader validation";
+  const safeWallets = legacyLive ? wallets.map((wallet) => ({ ...wallet, realizedPnlUsd: null, winRatePercent: null, positiveTokenCount: 0 })) : wallets;
+  const safeWalletEvidence = legacyLive ? walletEvidence.map((entry) => ({ ...entry, observations: [] })) : walletEvidence;
+  const safeCoverage = legacyLive && coverage ? { ...coverage, complete: false, gaps: coverage.gaps.includes(legacyGap) ? coverage.gaps : [...coverage.gaps, legacyGap] } : coverage;
+  return { schemaVersion: root.schemaVersion, generatedAt: root.generatedAt as string | null, source: root.source, analysisWindow: root.analysisWindow, wallets: safeWallets, tokens, walletEvidence: safeWalletEvidence, coverage: safeCoverage, walletEnrichment };
 }
 
 export function parseCoinGeckoSimplePriceResponse(value: unknown): CoinGeckoSimplePriceResponse {

@@ -29,6 +29,15 @@ describe("offline pipeline", () => {
     expect(parseHouseSnapshot({ ...fixture, schemaVersion: 1 }).schemaVersion).toBe(1);
     expect(() => parseHouseSnapshot({ ...fixture, schemaVersion: 3 })).toThrow("snapshot.schemaVersion must be 1 or 2");
   });
+
+  it("withholds unchecked wallet evidence from legacy live snapshots", () => {
+    const legacy = parseHouseSnapshot({ ...fixture, schemaVersion: 1, source: "coingecko", coverage: { targetUniverse: 1, candidateCount: 1, validatedTokenCount: 1, pagesFetched: 1, pageLimit: 1, complete: true, gaps: [] } });
+    expect(legacy.wallets[0].realizedPnlUsd).toBeNull();
+    expect(legacy.wallets[0].positiveTokenCount).toBe(0);
+    expect(legacy.walletEvidence[0].observations).toEqual([]);
+    expect(legacy.coverage?.complete).toBe(false);
+    expect(legacy.coverage?.gaps[0]).toContain("schema-version-1 wallet evidence is withheld");
+  });
 });
 
 describe("pure helpers", () => { it("rejects unsafe token ids", () => expect(() => canonicalTokenId("solana/../secret")).toThrow()); });
