@@ -1,5 +1,5 @@
 import type { TokenSnapshot, WalletTokenRecord } from "../contracts.ts";
-import { buildUniverse, canonicalTokenId, HARD_CALL_BUDGET, MAX_RETRIES, type UniverseToken } from "../pipeline/index.ts";
+import { buildUniverse, canonicalTokenId, HARD_CALL_BUDGET, MAX_CONCURRENCY, MAX_RETRIES, type UniverseToken } from "../pipeline/index.ts";
 import {
   createCoinGeckoRefreshBudget,
   fetchSolanaPoolMegafilter,
@@ -246,7 +246,7 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
   const tokenById = new Map(uniqueCandidates.map((token) => [token.id, token]));
   const tokens: TokenSnapshot[] = universe.map(({ id }) => tokenById.get(id)).filter((token): token is NonNullable<typeof token> => token !== null).map((token) => ({ id: token.id, symbol: token.symbol, name: token.name, mint: token.mint, priceUsd: token.priceUsd, priceChange24hPercent: token.priceChange24hPercent, marketCapUsd: token.marketCapUsd }));
   if (input.enrichTokens) {
-    const enrichmentConcurrency = 4;
+    const enrichmentConcurrency = Math.max(1, Math.floor(MAX_CONCURRENCY / 3));
     async function enrichToken(token: TokenSnapshot): Promise<void> {
       const address = token.mint;
       if (!address) { gaps.push(`${token.id}: token mint unavailable for enrichment`); return; }
