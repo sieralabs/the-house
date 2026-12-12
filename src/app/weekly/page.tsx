@@ -9,19 +9,19 @@ function humanCoverageGap(gap: string) {
   if (/invalid_pool_id/i.test(gap)) return "One provider pool identifier was invalid, so that market was omitted from coverage.";
   if (/pool_history_unavailable/i.test(gap)) return "Provider pool history is unavailable for part of the covered market.";
   if (/top-trader fetch failed/i.test(gap)) {
-    const token = gap.split(":")[0];
+    const token = gap.split(": ")[0];
     return `${token}: provider top-trader evidence is unavailable; affected wallets were not inferred.`;
   }
   if (/no top-trader rows/i.test(gap)) {
-    const token = gap.split(":")[0];
+    const token = gap.split(": ")[0];
     return `${token}: no trader rows passed validation; this token has partial wallet coverage.`;
   }
   if (/top-holder snapshot unavailable/i.test(gap)) {
-    const token = gap.split(":")[0];
+    const token = gap.split(": ")[0];
     return `${token}: top-holder evidence is unavailable from the provider.`;
   }
   if (/OHLCV endpoint unavailable/i.test(gap)) {
-    const token = gap.split(":")[0];
+    const token = gap.split(": ")[0];
     return `${token}: OHLCV market history is unavailable from the provider.`;
   }
   return gap.replaceAll("_", " ");
