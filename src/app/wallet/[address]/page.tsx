@@ -15,10 +15,11 @@ export default async function WalletPage({
   const snapshot = getSnapshot();
   const decodedAddress = decodeURIComponent(address);
   const wallet = isValidSolanaAddress(decodedAddress) ? snapshot.wallets.find((item) => item.address === decodedAddress) : undefined;
-  const evidence = isValidSolanaAddress(decodedAddress) ? snapshot.walletEvidence.find((item) => item.address === decodedAddress) ?? null : null;
-  const verdict = evaluateWalletEvidence(evidence, snapshot.analysisWindow);
   const outlierThreshold = positivePnlOutlierThreshold(snapshot.wallets);
   const unsupportedOutlier = wallet ? isWalletPnlStatisticalOutlier(wallet, outlierThreshold) : false;
+  const evidence = !unsupportedOutlier && isValidSolanaAddress(decodedAddress) ? snapshot.walletEvidence.find((item) => item.address === decodedAddress) ?? null : null;
+  const evaluated = evaluateWalletEvidence(evidence, snapshot.analysisWindow);
+  const verdict = unsupportedOutlier ? { ...evaluated, reason: "This wallet is a statistical outlier in the beta provider data, so its evidence is withheld pending independent verification." } : evaluated;
   const walletForCard = wallet && unsupportedOutlier ? { ...wallet, realizedPnlUsd: null, winRatePercent: null } : wallet;
 
   return (
