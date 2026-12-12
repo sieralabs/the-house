@@ -1,5 +1,5 @@
 import type { TokenSnapshot, WalletTokenRecord } from "../contracts.ts";
-import { buildUniverse, canonicalTokenId, HARD_CALL_BUDGET, MAX_CONCURRENCY, MAX_RETRIES, type UniverseToken } from "../pipeline/index.ts";
+import { buildUniverse, canonicalTokenId, HARD_CALL_BUDGET, MAX_RETRIES, type UniverseToken } from "../pipeline/index.ts";
 import {
   createCoinGeckoRefreshBudget,
   fetchSolanaPoolMegafilter,
@@ -246,33 +246,37 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
   const tokenById = new Map(uniqueCandidates.map((token) => [token.id, token]));
   const tokens: TokenSnapshot[] = universe.map(({ id }) => tokenById.get(id)).filter((token): token is NonNullable<typeof token> => token !== null).map((token) => ({ id: token.id, symbol: token.symbol, name: token.name, mint: token.mint, priceUsd: token.priceUsd, priceChange24hPercent: token.priceChange24hPercent, marketCapUsd: token.marketCapUsd }));
   if (input.enrichTokens) {
-    const enrichmentConcurrency = Math.max(1, Math.floor(MAX_CONCURRENCY / 3));
+    const enrichmentConcurrency = Math.max(1, Math.floor(config.maxConcurrency / 3));
     async function enrichToken(token: TokenSnapshot): Promise<void> {
       const address = token.mint;
       if (!address) { gaps.push(`${token.id}: token mint unavailable for enrichment`); return; }
-      const [ohlcv, holders, topHolders] = await Promise.allSettled([
-        fetchTokenOhlcv(SOLANA, address, "day", config),
-        fetchHoldersChart(SOLANA, address, config),
-        fetchTopHolders(SOLANA, address, config),
-      ]);
-      if (ohlcv.status === "fulfilled") {
+      const loadOhlcv = async () => {
+        let response;
+        try { response = await fetchTokenOhlcv(SOLANA, address, "day", config); } catch { gaps.push(`${token.id}: OHLCV endpoint unavailable`); return; }
         try {
-          token.ohlcv = parseOhlcv(ohlcv.value);
+          token.ohlcv = parseOhlcv(response);
           if (token.ohlcv.length === 0) gaps.push(`${token.id}: OHLCV endpoint returned no candles`);
         } catch { gaps.push(`${token.id}: OHLCV endpoint returned invalid candles`); }
-      } else gaps.push(`${token.id}: OHLCV endpoint unavailable`);
-      if (holders.status === "fulfilled") {
+      };
+      const loadHolders = async () => {
+        let response;
+        try { response = await fetchHoldersChart(SOLANA, address, config); } catch { gaps.push(`${token.id}: holders chart endpoint unavailable`); return; }
         try {
-          token.holders = parseHolders(holders.value);
+          token.holders = parseHolders(response);
           if (token.holders.length === 0) gaps.push(`${token.id}: holders chart endpoint returned no history`);
         } catch { gaps.push(`${token.id}: holders chart endpoint returned invalid history`); }
-      } else gaps.push(`${token.id}: holders chart endpoint unavailable`);
-      if (topHolders.status === "fulfilled") {
+      };
+      const loadTopHolders = async () => {
+        let response;
+        try { response = await fetchTopHolders(SOLANA, address, config); } catch { gaps.push(`${token.id}: top holders endpoint unavailable`); return; }
         try {
-          token.topHolders = parseTopHolders(topHolders.value);
+          token.topHolders = parseTopHolders(response);
           if (token.topHolders.length === 0) gaps.push(`${token.id}: top-holder snapshot unavailable or empty`);
         } catch { gaps.push(`${token.id}: top holders endpoint returned invalid rows`); }
-      } else gaps.push(`${token.id}: top holders endpoint unavailable`);
+      };
+      const loaders = [loadOhlcv, loadHolders, loadTopHolders];
+      if (config.maxConcurrency >= 3) await Promise.all(loaders.map((load) => load()));
+      else for (const load of loaders) await load();
     }
     for (let index = 0; index < tokens.length; index += enrichmentConcurrency) {
       await Promise.all(tokens.slice(index, index + enrichmentConcurrency).map(enrichToken));
