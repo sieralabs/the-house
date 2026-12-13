@@ -34,13 +34,12 @@ export default async function WalletPage({
       {!unsupportedOutlier && evidenceRows.length > 0 && <section className="wallet-evidence" aria-labelledby="wallet-evidence-title">
         <p className="eyebrow">Snapshot evidence</p>
         <h2 id="wallet-evidence-title">Token observations</h2>
-        <p className="detail-lede">Validated rows recorded for this wallet in the {snapshot.analysisWindow} snapshot. Missing comparison fields stay unavailable.</p>
+        <p className="detail-lede">Validated per-token rows recorded for this wallet in the {snapshot.analysisWindow} snapshot.</p>
         <div className="evidence-list">{evidenceRows.map((observation) => {
           const token = tokenById.get(observation.tokenId);
           return <div className="evidence-row" key={observation.tokenId}>
             <strong>{token ? <Link href={`/token/${encodeURIComponent(token.mint ?? token.id)}`}>{observation.tokenSymbol}</Link> : observation.tokenSymbol}</strong>
             <span>Observed realized PnL {formatUsd(observation.repeatWinnerPnlUsd)}</span>
-            <span>Comparison PnL {formatUsd(observation.userPnlUsd)}</span>
           </div>;
         })}</div>
         <p className="detail-attribution">Source: {snapshot.source} · Method: {evidence?.pnlMethod ?? "unavailable"} · Quote currency: {evidence?.quoteCurrency ?? "USD"}.</p>
