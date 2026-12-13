@@ -243,7 +243,25 @@ export function aggregateClosedSwapPositions(
       Math.abs(nonFeeSolDelta) >= MIXED_SOL_CONSIDERATION_MIN;
     if (!isStableSwapTx && !hasMeaningfulSolLeg) continue;
 
-    const existing = mintFlows.get(mint) ?? {
+    let existing = mintFlows.get(mint);
+    if (
+      tokenAmount > 0 &&
+      existing &&
+      existing.buys > 0 &&
+      existing.sells > 0 &&
+      existing.boughtQty > 0 &&
+      existing.hadQuoteFlow &&
+      Math.abs(existing.boughtQty - existing.soldQty) <=
+        existing.boughtQty * INVENTORY_CLOSE_TOLERANCE
+    ) {
+      closed.push(
+        finalizePosition(mint, existing, snapshotByMint, tokenLogos, solUsdPrice),
+      );
+      mintFlows.delete(mint);
+      existing = undefined;
+    }
+
+    const active = existing ?? {
       buys: 0,
       sells: 0,
       boughtQty: 0,
@@ -253,33 +271,33 @@ export function aggregateClosedSwapPositions(
       hadSolLeg: false,
       hadQuoteFlow: false,
     };
-    existing.netSol += solDelta;
-    existing.netStableUsd += stableUsdDelta;
-    if (hasMeaningfulSolLeg) existing.hadSolLeg = true;
-    existing.hadQuoteFlow = true;
+    active.netSol += solDelta;
+    active.netStableUsd += stableUsdDelta;
+    if (hasMeaningfulSolLeg) active.hadSolLeg = true;
+    active.hadQuoteFlow = true;
     if (tokenAmount > 0) {
-      existing.buys += 1;
-      existing.boughtQty += tokenAmount;
+      active.buys += 1;
+      active.boughtQty += tokenAmount;
     } else {
-      existing.sells += 1;
-      existing.soldQty += Math.abs(tokenAmount);
+      active.sells += 1;
+      active.soldQty += Math.abs(tokenAmount);
     }
 
     const exactCycleClosed =
-      existing.buys > 0 &&
-      existing.sells > 0 &&
-      existing.boughtQty > 0 &&
-      existing.hadQuoteFlow &&
-      Math.abs(existing.boughtQty - existing.soldQty) <=
-        existing.boughtQty * EXACT_CLOSE_TOLERANCE;
+      active.buys > 0 &&
+      active.sells > 0 &&
+      active.boughtQty > 0 &&
+      active.hadQuoteFlow &&
+      Math.abs(active.boughtQty - active.soldQty) <=
+        active.boughtQty * EXACT_CLOSE_TOLERANCE;
 
     if (exactCycleClosed) {
       closed.push(
-        finalizePosition(mint, existing, snapshotByMint, tokenLogos, solUsdPrice),
+        finalizePosition(mint, active, snapshotByMint, tokenLogos, solUsdPrice),
       );
       mintFlows.delete(mint);
     } else {
-      mintFlows.set(mint, existing);
+      mintFlows.set(mint, active);
     }
   }
 

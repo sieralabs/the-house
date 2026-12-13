@@ -13,10 +13,51 @@ describe("aggregateClosedSwapPositions", () => {
     const mintMixedBuy = "2fCgVHrJewLLAbMsPA2AqGbKVtMwAtogUTAYKoSLLVQi";
     const mintSameTs = "3797bemmrgzbwqxc6dubevdpzeqcbwus3desan19hgr7";
     const mintUsdcPure = "4jl9dg9fqg5x8bktrb68qvwq462vqcmpehae4x8ejcrj";
+    const mintDustRebuy = "52sS7rBgRebuy1111111111111111111111111111111";
     const airdropMint = "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe";
 
     // Supplied in newest-first Helius order:
     const txs: HeliusEnhancedTx[] = [
+      // Dust-complete cycle (buy 100 for 1 SOL, sell 99 for 2 SOL) followed by rebuy 100 for 3 SOL
+      {
+        signature: "sig-dust-rebuy",
+        timestamp: 1_700_012_100,
+        accountData: [
+          {
+            account: WALLET,
+            nativeBalanceChange: -3_000_000_000,
+            tokenBalanceChanges: [
+              { userAccount: WALLET, mint: mintDustRebuy, rawTokenAmount: { tokenAmount: "100", decimals: 0 } },
+            ],
+          },
+        ],
+      },
+      {
+        signature: "sig-dust-sell99",
+        timestamp: 1_700_012_060,
+        accountData: [
+          {
+            account: WALLET,
+            nativeBalanceChange: 2_000_000_000,
+            tokenBalanceChanges: [
+              { userAccount: WALLET, mint: mintDustRebuy, rawTokenAmount: { tokenAmount: "-99", decimals: 0 } },
+            ],
+          },
+        ],
+      },
+      {
+        signature: "sig-dust-buy100",
+        timestamp: 1_700_012_030,
+        accountData: [
+          {
+            account: WALLET,
+            nativeBalanceChange: -1_000_000_000,
+            tokenBalanceChanges: [
+              { userAccount: WALLET, mint: mintDustRebuy, rawTokenAmount: { tokenAmount: "100", decimals: 0 } },
+            ],
+          },
+        ],
+      },
       // Zero-quote airdrop spam (ignored)
       {
         signature: "sig-airdrop",
@@ -189,12 +230,16 @@ describe("aggregateClosedSwapPositions", () => {
     ];
 
     const result = aggregateClosedSwapPositions(WALLET, txs, snapshot);
-    // 2 sameTs cycles (1 WIN +1 SOL, 1 LOSS -1 SOL) + 1 pureUSDC WIN + 1 mixedBuy LOSS + 1 residual WIN = 5 closed
-    expect(result.closedRoundTrips).toBe(5);
-    expect(result.classifiedRoundTrips).toBe(5);
-    expect(result.winningRoundTrips).toBe(3);
-    expect(result.sampledWinRatePercent).toBe(60);
-    expect(result.openMintsCount).toBe(0);
+    // 2 sameTs + 1 pureUSDC + 1 mixedBuy + 1 residual + 1 dustRebuy prior cycle = 6 closed, 1 open rebuy
+    expect(result.closedRoundTrips).toBe(6);
+    expect(result.classifiedRoundTrips).toBe(6);
+    expect(result.winningRoundTrips).toBe(4);
+    expect(result.sampledWinRatePercent).toBe(66.7);
+    expect(result.openMintsCount).toBe(1);
+
+    const dustPos = result.positions.find((p) => p.mint === mintDustRebuy);
+    expect(dustPos?.netSol).toBeCloseTo(1, 4);
+    expect(dustPos?.won).toBe(true);
 
     const resPos = result.positions.find((p) => p.mint === mintResidual);
     expect(resPos?.netSol).toBeCloseTo(0.1, 4);
