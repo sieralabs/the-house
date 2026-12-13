@@ -1,0 +1,47 @@
+import Link from "next/link";
+import { getSnapshot } from "@/lib/server/snapshot";
+
+export const dynamic = "force-dynamic";
+
+export default function SdkMcpPage() {
+  const snapshot = getSnapshot();
+  const usableOhlcv = snapshot.tokens.filter((token) => (token.ohlcv?.length ?? 0) === 1 || (token.ohlcv ?? []).some((point) => point.close > 0)).length;
+  const topHolders = snapshot.tokens.filter((token) => (token.topHolders?.length ?? 0) > 0).length;
+  const houseSold = snapshot.tokens.filter((token) => token.houseSoldPercent !== null && token.houseSoldPercent !== undefined).length;
+
+  return <main className="methodology-page">
+    <Link className="back-link" href="/">← Back to dashboard</Link>
+    <p className="eyebrow">Public read API · SDK · MCP</p>
+    <h1>Build on the same snapshot.</h1>
+    <p className="methodology-lede">The public interfaces read the already published snapshot. They do not call CoinGecko at request time, do not sign wallet transactions, and do not fill unsupported fields.</p>
+    <section className="methodology-grid">
+      <article>
+        <h2>Read-only API</h2>
+        <p>Every response carries <code>generatedAt</code>, <code>source</code>, <code>analysisWindow</code>, and <code>coverage</code>.</p>
+        <ul>
+          <li><code>GET /api/watchlist</code> — qualified repeat-winner rows shown on the homepage.</li>
+          <li><code>GET /api/tokens?search=&page=&pageSize=</code> — token evidence with search and pagination.</li>
+          <li><code>GET /api/weekly</code> — weekly evidence report data and summarized coverage gaps.</li>
+          <li><code>GET /api/wallet/&lt;address&gt;</code> — wallet verdict and validated per-token evidence rows.</li>
+        </ul>
+      </article>
+      <article>
+        <h2>TypeScript SDK</h2>
+        <p>Package: <code>@sieralabsthehouse/sdk</code>. The client defaults to <code>https://the-house.sieralabs.com</code> and exposes typed <code>watchlist()</code>, <code>tokens()</code>, <code>weekly()</code>, and <code>wallet(address)</code> methods.</p>
+        <p><code>npm run sdk:build</code> builds the package in this repository. See the SDK README for the runnable live example.</p>
+      </article>
+      <article>
+        <h2>MCP server</h2>
+        <p>Package: <code>@sieralabsthehouse/mcp</code>. The stdio server answers <code>initialize</code> and <code>tools/list</code>, then exposes the same four read-only tools: <code>watchlist</code>, <code>tokens</code>, <code>weekly</code>, and <code>wallet</code>.</p>
+        <p><code>npm run mcp:build</code> builds the server. Set <code>HOUSE_BASE_URL</code> only when testing a non-default deployment.</p>
+      </article>
+      <article>
+        <h2>Honest data boundaries</h2>
+        <p><code>winRatePercent</code> is always <code>null</code> because the current snapshot does not support a complete per-wallet outcome denominator.</p>
+        <p>Snapshot provenance: <strong>{snapshot.source === "fixture" ? "fixture fallback" : "CoinGecko snapshot"}</strong>, generated <strong>{snapshot.generatedAt ?? "unknown"}</strong>, analysis window <strong>{snapshot.analysisWindow}</strong>.{snapshot.source === "fixture" ? " These figures are fixture coverage, not live production coverage." : ""}</p>
+        <p>Current token evidence coverage: OHLCV <strong>{usableOhlcv}/{snapshot.tokens.length}</strong>, top-holder snapshots <strong>{topHolders}/{snapshot.tokens.length}</strong>, House-sold <strong>{houseSold}/{snapshot.tokens.length}</strong>. Empty coverage remains unavailable and must not be inferred by API, SDK, or MCP clients.</p>
+      </article>
+    </section>
+    <footer className="footer"><span>The House · evidence-only public interfaces</span><a href="https://github.com/sieralabs/the-house" rel="noreferrer" target="_blank">GitHub repository</a><Link href="/">Return to The House</Link></footer>
+  </main>;
+}
