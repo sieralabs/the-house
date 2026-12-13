@@ -13,7 +13,8 @@
     "test": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run && node --test tests/*.test.mjs",
     "e2e-smoke": "npm run build && node scripts/e2e-smoke.mjs",
     "e2e": "playwright test",
-    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json"
+    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
+    "sdk:build": "tsc -p sdk/tsconfig.json"
   },
   "dependencies": {
     "next": "^16.5.0",
