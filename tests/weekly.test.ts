@@ -20,10 +20,13 @@ describe("weekly coverage notes", () => {
       "token-b: top-trader fetch failed (CoinGecko status 404)",
       "token-a: no top-trader rows passed wallet, realized-PnL, activity, and timestamp validation",
       "token-c: 3 automated, infrastructure, or unsupported top-trader row(s) excluded from wallet evidence",
+      "token-d: wallet trades endpoint unavailable",
+      "token-e: wallet trades endpoint unavailable",
     ])).toEqual([
       "Provider top-trader evidence is unavailable for 2 token entries; affected wallets were not inferred.",
       "No validated trader evidence was recorded for 1 token entry.",
       "Automated, infrastructure, or unsupported top-trader rows were excluded across 1 token entry.",
+      "Wallet trade-history evidence is unavailable from the provider for 2 wallet entries.",
     ]);
   });
 });
