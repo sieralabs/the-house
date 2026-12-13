@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ApiPlayground } from "@/components/ApiPlayground";
 import { SiteFooter } from "@/components/SiteChrome";
+import { useSectionScrollSpy } from "@/components/useSectionScrollSpy";
 
 export interface SdkMcpSummary {
   source: "fixture" | "coingecko";
@@ -97,28 +98,11 @@ export default function SdkMcpClient({ summary }: { summary: SdkMcpSummary }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  useEffect(() => {
-    const ids = SDK_MCP_NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id));
-    const sections = ids
-      .map((id) => document.getElementById(id))
-      .filter((el): el is HTMLElement => el !== null);
-    if (sections.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]?.target.id) {
-          setActiveId(visible[0].target.id);
-        }
-      },
-      { rootMargin: "-90px 0px -65% 0px", threshold: 0.01 },
-    );
-
-    for (const s of sections) observer.observe(s);
-    return () => observer.disconnect();
-  }, []);
+  const sectionIds = useMemo(
+    () => SDK_MCP_NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id)),
+    [],
+  );
+  useSectionScrollSpy(sectionIds, setActiveId);
 
   const filteredGroups = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -251,19 +235,19 @@ export default function SdkMcpClient({ summary }: { summary: SdkMcpSummary }) {
 
             <div className="gb-cards">
               <a className="gb-card" href="#api-endpoints">
-                <b>1. REST Endpoints →</b>
+                <b>1. REST Endpoints{"\u00A0"}→</b>
                 <span>Watchlist, tokens, weekly report, and wallet verdicts with provenance.</span>
               </a>
               <a className="gb-card" href="#typescript-sdk">
-                <b>2. @sieralabsthehouse/sdk →</b>
+                <b>2. @sieralabsthehouse/sdk{"\u00A0"}→</b>
                 <span>Typed browser &amp; Node client defaulting to the-house.sieralabs.com.</span>
               </a>
               <a className="gb-card" href="#mcp-server">
-                <b>3. @sieralabsthehouse/mcp →</b>
+                <b>3. @sieralabsthehouse/mcp{"\u00A0"}→</b>
                 <span>Newline-delimited JSON-RPC stdio server exposing 4 read-only tools.</span>
               </a>
               <a className="gb-card" href="#playground">
-                <b>4. Live Playground →</b>
+                <b>4. Live Playground{"\u00A0"}→</b>
                 <span>Test live endpoints and inspect cURL + SDK snippets interactively.</span>
               </a>
             </div>
@@ -407,13 +391,14 @@ npm run mcp:build && HOUSE_BASE_URL=https://the-house.sieralabs.com node mcp/dis
             <ApiPlayground sampleWallet={summary.sampleWallet} />
           </section>
 
-          <div className="gb-footer-wrap">
-            <SiteFooter
-              sourceText={summary.sourceText}
-              analysisWindow={summary.analysisWindow}
-            />
-          </div>
         </main>
+      </div>
+
+      <div className="gb-footer-wrap">
+        <SiteFooter
+          sourceText={summary.sourceText}
+          analysisWindow={summary.analysisWindow}
+        />
       </div>
     </div>
   );

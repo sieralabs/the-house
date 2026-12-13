@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { SiteFooter } from "@/components/SiteChrome";
+import { useSectionScrollSpy } from "@/components/useSectionScrollSpy";
 
 export interface DocsSnapshotSummary {
   source: "fixture" | "coingecko";
@@ -116,28 +117,11 @@ export default function DocsClient({ summary }: { summary: DocsSnapshotSummary }
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  useEffect(() => {
-    const ids = DOCS_NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id));
-    const sections = ids
-      .map((id) => document.getElementById(id))
-      .filter((el): el is HTMLElement => el !== null);
-    if (sections.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]?.target.id) {
-          setActiveId(visible[0].target.id);
-        }
-      },
-      { rootMargin: "-90px 0px -65% 0px", threshold: 0.01 },
-    );
-
-    for (const s of sections) observer.observe(s);
-    return () => observer.disconnect();
-  }, []);
+  const sectionIds = useMemo(
+    () => DOCS_NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id)),
+    [],
+  );
+  useSectionScrollSpy(sectionIds, setActiveId);
 
   const filteredGroups = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -274,19 +258,19 @@ export default function DocsClient({ summary }: { summary: DocsSnapshotSummary }
 
             <div className="gb-cards">
               <a className="gb-card" href="#quickstart">
-                <b>1. Quick Start →</b>
+                <b>1. Quick Start{"\u00A0"}→</b>
                 <span>Inspect the repeat-winner cohort and check any Solana wallet in seconds.</span>
               </a>
               <a className="gb-card" href="#qualification">
-                <b>2. Repeat-Winner Rules →</b>
+                <b>2. Repeat-Winner Rules{"\u00A0"}→</b>
                 <span>N &ge; 3 distinct positive mints, bot exclusions, and outlier holdbacks.</span>
               </a>
               <a className="gb-card" href="#rest-api">
-                <b>3. OpenAPI &amp; Swagger →</b>
+                <b>3. OpenAPI &amp; Swagger{"\u00A0"}→</b>
                 <span>Try all REST endpoints live via /api/docs or import /api/docs/json.</span>
               </a>
               <a className="gb-card" href="#sdk">
-                <b>4. SDK &amp; MCP →</b>
+                <b>4. SDK &amp; MCP{"\u00A0"}→</b>
                 <span>Typed @sieralabsthehouse/sdk client and stdio MCP tool server.</span>
               </a>
             </div>
@@ -642,7 +626,9 @@ curl -s -X POST https://the-house.sieralabs.com/api/wallet/check \\
             <CodeBlock
               label="Fetch OpenAPI specification and tokens"
               code={`curl -s https://the-house.sieralabs.com/api/docs/json | jq '.paths | keys'
-curl -s "https://the-house.sieralabs.com/api/tokens?search=${summary.sampleTokenId}&pageSize=5" \\
+curl -s -G https://the-house.sieralabs.com/api/tokens \\
+  --data-urlencode "search=${summary.sampleTokenId}" \\
+  --data-urlencode "pageSize=5" \\
   -H "X-API-Key: th_live_your_key_here"`}
             />
           </section>
@@ -787,10 +773,11 @@ const walletReport = await house.wallet("${summary.sampleWallet}");`}
             </p>
           </section>
 
-          <div className="gb-footer-wrap">
-            <SiteFooter sourceText={summary.sourceText} analysisWindow={summary.analysisWindow} />
-          </div>
         </main>
+      </div>
+
+      <div className="gb-footer-wrap">
+        <SiteFooter sourceText={summary.sourceText} analysisWindow={summary.analysisWindow} />
       </div>
     </div>
   );

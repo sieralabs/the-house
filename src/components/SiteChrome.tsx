@@ -96,25 +96,24 @@ export function SiteFooter({
 
       <div className="footer-bottom">
         <span>
-          © {new Date().getFullYear()} SIERA Labs · The House · {sourceText} ·{" "}
-          {analysisWindow}
+          © {new Date().getFullYear()} The House · {sourceText} · {analysisWindow}
         </span>
         <div className="footer-links">
-          <Link href="/docs">Documentation</Link>
-          <Link href="/pitch">Pitch deck</Link>
-          <a href="/api/docs">Swagger API</a>
-          <a href="/api/docs/json">OpenAPI JSON</a>
-          <Link href="/weekly">Weekly snapshot</Link>
-          <Link href="/methodology">Methodology &amp; limits</Link>
-          <Link href="/sdk-mcp">API / SDK / MCP</Link>
-          <Link href="/dashboard">API keys console</Link>
-          <Link href="/pricing">Research tiers</Link>
+          <Link href="/docs">Docs</Link>
+          <Link href="/pitch">Pitch</Link>
+          <a href="/api/docs">Swagger</a>
+          <a href="/api/docs/json">OpenAPI</a>
+          <Link href="/weekly">Weekly</Link>
+          <Link href="/methodology">Methodology</Link>
+          <Link href="/sdk-mcp">SDK / MCP</Link>
+          <Link href="/dashboard">API Console</Link>
+          <Link href="/pricing">Pricing</Link>
           <a
             href="https://github.com/sieralabs/the-house"
             rel="noreferrer"
             target="_blank"
           >
-            GitHub repository
+            GitHub
           </a>
         </div>
       </div>

@@ -546,7 +546,7 @@ export function Dashboard({
               </div>
               <p className="section-lede">
                 Frequency of qualified repeat-winner rows by token mint, with
-                duplicate symbols disambiguated by mint prefix.
+                every symbol paired with its 4-character mint prefix.
               </p>
               {distributionBars.length > 0 ? (
                 <ConcentrationBreakdown

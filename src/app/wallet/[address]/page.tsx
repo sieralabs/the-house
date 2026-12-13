@@ -16,13 +16,25 @@ import {
   positivePnlOutlierThreshold,
 } from "@/lib/analytics";
 import { sanitizeDisplayText } from "@/lib/sanitize";
-import { formatRealizedUsd } from "@/lib/format";
+import {
+  formatExactUsd,
+  formatRealizedUsd,
+  shortSolanaAddress,
+} from "@/lib/format";
 import { qualifiedRepeatWinnerRank } from "@/lib/public-api";
 
 export const dynamic = "force-dynamic";
 
 function formatUsd(value: number | null) {
   return formatRealizedUsd(value, "Unavailable");
+}
+
+function formatRowUsd(value: number | null) {
+  if (value === null || !Number.isFinite(value)) return "Unavailable";
+  if (value !== 0 && Math.abs(value) < 0.01) {
+    return formatRealizedUsd(value, "Unavailable");
+  }
+  return formatExactUsd(value, "Unavailable");
 }
 
 export default async function WalletPage({
@@ -117,23 +129,37 @@ export default async function WalletPage({
               {evidenceRows.map((observation, index) => {
                 const token = tokenById.get(observation.tokenId);
                 const sym = sanitizeDisplayText(observation.tokenSymbol);
+                const tokenName = token?.name ? sanitizeDisplayText(token.name) : null;
+                const mintOrId = token?.mint ?? observation.tokenId.replace(/^solana_/, "");
+                const shortMint = shortSolanaAddress(mintOrId);
                 const logoUrl = token?.mint ? (tokenLogos[token.mint] ?? null) : null;
                 return (
                   <div className="evidence-row" key={observation.tokenId}>
                     <span className="evidence-token-cell">
                       <TokenAvatar symbol={sym} logoUrl={logoUrl} index={index} size="sm" />
-                      <strong>
-                        {token ? (
-                          <Link href={`/token/${encodeURIComponent(token.mint ?? token.id)}`}>
-                            {sym}
-                          </Link>
-                        ) : (
-                          sym
-                        )}
-                      </strong>
+                      <span className="evidence-token-meta">
+                        <strong>
+                          {token ? (
+                            <Link href={`/token/${encodeURIComponent(token.mint ?? token.id)}`}>
+                              {sym}
+                            </Link>
+                          ) : (
+                            sym
+                          )}
+                        </strong>
+                        {tokenName && tokenName.toLowerCase() !== sym.toLowerCase() ? (
+                          <span className="evidence-token-name">{tokenName}</span>
+                        ) : null}
+                      </span>
+                      <code className="evidence-mint" title={mintOrId}>
+                        {shortMint}
+                      </code>
                     </span>
-                    <span>
-                      Observed realized PnL {formatUsd(observation.repeatWinnerPnlUsd)}
+                    <span className="evidence-value-cell">
+                      <span className="evidence-value-label">Observed realized PnL</span>
+                      <strong className="evidence-pnl">
+                        {formatRowUsd(observation.repeatWinnerPnlUsd)}
+                      </strong>
                     </span>
                   </div>
                 );

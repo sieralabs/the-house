@@ -352,8 +352,9 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
                 type="button"
                 className={sortMode === "recurrence" ? "active" : undefined}
                 onClick={() => setSortMode("recurrence")}
+                title="Sort by most distinct profitable tokens"
               >
-                By recurrence (most mints)
+                By recurrence
               </button>
               <button
                 type="button"

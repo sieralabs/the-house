@@ -2,7 +2,10 @@ import Link from "next/link";
 import { SiteNavbar, SiteFooter } from "@/components/SiteChrome";
 import { getSnapshot } from "@/lib/server/snapshot";
 import { qualifiedRepeatWinnerList } from "@/lib/public-api";
-import { positiveTokenOutcomeCount } from "@/lib/analytics";
+import {
+  positivePnlOutlierThreshold,
+  positiveTokenOutcomeCount,
+} from "@/lib/analytics";
 import { summarizeCoverageGaps } from "@/lib/weekly";
 import {
   formatRealizedUsd,
@@ -28,6 +31,11 @@ export default function WeeklyReportPage() {
     snapshot,
     "recurrence",
   );
+  const outlierThreshold = positivePnlOutlierThreshold(snapshot.wallets);
+  const outlierThresholdDetail =
+    outlierThreshold !== null
+      ? `${excludedOutliers.toLocaleString("en-US")} wallets above ${formatRealizedUsd(outlierThreshold)} (Q3 + 3×IQR) withheld`
+      : "Unavailable (fewer than 8 positive realized PnL wallets)";
   const winners = repeatWinners.slice(0, 10);
 
   const gaps = summarizeCoverageGaps(snapshot.coverage?.gaps ?? []);
@@ -83,7 +91,7 @@ export default function WeeklyReportPage() {
                 <dt>Qualified repeat winners (N ≥ 3)</dt>
                 <dd>
                   {repeatWinners.length.toLocaleString("en-US")} wallets (
-                  {excludedOutliers.toLocaleString("en-US")} &gt;$1M outliers
+                  {excludedOutliers.toLocaleString("en-US")} statistical outliers
                   withheld)
                 </dd>
               </div>
@@ -100,8 +108,16 @@ export default function WeeklyReportPage() {
             </p>
             <dl>
               <div>
+                <dt>Multi-week delta</dt>
+                <dd>Unavailable (single point-in-time snapshot)</dd>
+              </div>
+              <div>
                 <dt>Screen threshold</dt>
                 <dd>≥ 3 positive tokens &amp; non-outlier realized PnL (matches Watchlist #1)</dd>
+              </div>
+              <div>
+                <dt>Outlier threshold</dt>
+                <dd>{outlierThresholdDetail}</dd>
               </div>
               <div>
                 <dt>Win-rate inference</dt>

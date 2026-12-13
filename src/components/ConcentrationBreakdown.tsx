@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { sanitizeDisplayText } from "@/lib/sanitize";
 
 export interface ConcentrationBarRow {
@@ -37,15 +37,6 @@ export function ConcentrationBreakdown({
 }) {
   const [page, setPage] = useState(1);
 
-  const symbolFreq = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const row of rows) {
-      const safe = sanitizeDisplayText(row.symbol).toUpperCase();
-      counts.set(safe, (counts.get(safe) ?? 0) + 1);
-    }
-    return counts;
-  }, [rows]);
-
   const maxCount = Math.max(rows[0]?.count ?? 1, 1);
   const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const safePage = Math.min(Math.max(1, page), totalPages);
@@ -58,16 +49,15 @@ export function ConcentrationBreakdown({
       <div className="distribution-list">
         {visibleRows.map((row) => {
           const safe = sanitizeDisplayText(row.symbol);
-          const isDup = (symbolFreq.get(safe.toUpperCase()) ?? 0) > 1;
           const suffixSource = row.mint ?? row.id;
-          const label =
-            isDup && suffixSource.length >= 4
-              ? `${safe} · ${suffixSource.slice(0, 4)}`
-              : safe;
+          const mintPrefix = suffixSource.length >= 4 ? suffixSource.slice(0, 4) : null;
           const pct = Math.min(100, (row.count / maxCount) * 100);
           return (
             <div className="distribution-row" key={row.id}>
-              <span title={`${safe} (${suffixSource})`}>{label}</span>
+              <span className="dist-label" title={`${safe} (${suffixSource})`}>
+                <span className="dist-sym">{safe}</span>
+                {mintPrefix ? <code className="dist-mint">{mintPrefix}</code> : null}
+              </span>
               <div className="bar">
                 <i style={{ width: `${pct}%` }} />
               </div>

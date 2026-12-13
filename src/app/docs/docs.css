@@ -9,10 +9,10 @@
   position: sticky;
   top: 12px;
   z-index: 50;
-  width: min(1260px, calc(100% - 28px));
+  width: min(1232px, calc(100% - 48px));
   margin: 12px auto 0;
   border-radius: 9999px;
-  background: rgba(18, 14, 11, 0.88);
+  background: rgba(15, 11, 8, 0.97);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
   backdrop-filter: blur(18px) saturate(1.4);
   border: 1px solid rgba(241, 218, 201, 0.14);
@@ -173,7 +173,9 @@
 .gb-shell {
   display: grid;
   grid-template-columns: 264px minmax(0, 1fr);
-  width: min(1260px, calc(100% - 32px));
+  max-width: 1280px;
+  width: 100%;
+  padding: 0 24px;
   margin: 0 auto;
   align-items: start;
 }
@@ -226,7 +228,7 @@
 }
 
 .gb-main {
-  padding: 0 8px 60px 42px;
+  padding: 0 0 48px 36px;
   min-width: 0;
 }
 
@@ -302,7 +304,8 @@
 .gb-card b {
   display: block;
   color: var(--ink);
-  font-size: 14.5px;
+  font-size: 13.8px;
+  letter-spacing: -0.01em;
   margin-bottom: 4px;
 }
 
@@ -350,7 +353,7 @@
   color: var(--ink-2);
   font-size: 15px;
   line-height: 1.65;
-  max-width: 74ch;
+  max-width: 82ch;
   margin: 0 0 16px;
 }
 
@@ -366,14 +369,15 @@
 .gb-sec ol {
   color: var(--ink-2);
   line-height: 1.7;
-  max-width: 74ch;
+  max-width: 82ch;
   font-size: 14px;
   margin: 0 0 12px;
 }
 
 .gb-sec ul,
 .gb-sec ol {
-  padding-left: 22px;
+  padding-left: 1.4rem;
+  list-style-position: outside;
 }
 
 .gb-sec li {
@@ -392,18 +396,18 @@
   border: 1px solid rgba(255, 150, 64, 0.22);
   border-radius: 5px;
   padding: 1px 6px;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .gb-pre-wrap {
   position: relative;
   margin: 0 0 16px;
-  max-width: 74ch;
+  width: 100%;
 }
 
 .gb-pre-wrap pre {
   margin: 0;
-  padding: 14px 66px 14px 16px;
+  padding: 14px 72px 14px 16px;
   border-radius: 12px;
   background: rgba(11, 9, 7, 0.9);
   border: 1px solid rgba(241, 218, 201, 0.14);
@@ -411,7 +415,8 @@
   font-size: 12.5px;
   line-height: 1.6;
   color: #efe2d2;
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .gb-pre-wrap pre code {
@@ -419,6 +424,7 @@
   border: 0;
   padding: 0;
   color: inherit;
+  white-space: inherit;
 }
 
 .gb-copy {
@@ -452,7 +458,7 @@
   padding: 14px 16px;
   border-radius: 12px;
   margin: 0 0 18px;
-  max-width: 74ch;
+  width: 100%;
   border: 1px solid rgba(241, 218, 201, 0.14);
   background: rgba(247, 241, 232, 0.03);
 }
@@ -473,12 +479,16 @@
 
 .gb-table-wrap {
   width: 100%;
-  max-width: 74ch;
   overflow-x: auto;
   border: 1px solid rgba(241, 218, 201, 0.14);
   border-radius: 12px;
   background: rgba(247, 241, 232, 0.025);
   margin: 0 0 18px;
+}
+
+.gb-table td:first-child,
+.gb-table td:first-child code {
+  white-space: nowrap;
 }
 
 .gb-table {
@@ -511,7 +521,7 @@
   border: 1px solid rgba(241, 218, 201, 0.14);
   border-radius: 16px;
   background: rgba(14, 11, 8, 0.85);
-  max-width: 74ch;
+  width: 100%;
 }
 
 .gb-diagram svg {
@@ -528,7 +538,14 @@
 }
 
 .gb-footer-wrap {
-  margin-top: 28px;
+  max-width: 1280px;
+  width: 100%;
+  margin: 28px auto 0;
+  padding: 0 24px;
+}
+
+.gb-footer-wrap .site-footer {
+  margin-top: 0;
 }
 
 .gb-main .api-playground-section {
@@ -538,6 +555,7 @@
 
 @media (max-width: 960px) {
   .gb-nav {
+    width: calc(100% - 28px);
     border-radius: 16px;
   }
   .gb-nav-in {
@@ -587,5 +605,18 @@
   }
   .gb-main {
     padding: 0 4px 48px;
+  }
+}
+
+@media (max-width: 560px) {
+  .gb-shell,
+  .gb-footer-wrap {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .gb-sec p code,
+  .gb-sec li code {
+    white-space: normal;
+    overflow-wrap: break-word;
   }
 }
