@@ -271,17 +271,33 @@ h1, h2, h3, p {
   color: var(--cream-50);
 }
 
+.hero-static-line {
+  display: block;
+}
+
 .hero-cycle-wrap {
-  display: inline-block;
-  min-height: 1.08em;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  overflow: hidden;
 }
 
 .hero-cycle-word {
+  grid-area: 1 / 1;
   display: inline-block;
   background: linear-gradient(90deg, var(--ember-500) 0%, var(--ember-300) 55%, var(--ember-400) 100%);
   background-size: 200% auto;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
+}
+
+.hero-cycle-sizer {
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.hero-cycle-active {
   animation: heroWordEnter 0.45s cubic-bezier(0.22, 1, 0.36, 1), gradientGlide 5s linear infinite;
 }
 
