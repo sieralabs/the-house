@@ -98,9 +98,6 @@ export function PricingSection({ compact = false }: { compact?: boolean }) {
     >
       <div className="pricing-hero-head">
         <span className="eyebrow">Open Console · Metered Research API</span>
-        <div className="pricing-zero-callout" aria-hidden="true">
-          $0
-        </div>
         <h2 id="pricing-title">
           Free wallet verification. Metered scale when bots ship.
         </h2>
