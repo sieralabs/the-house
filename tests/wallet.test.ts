@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { encodeBase58, connectReadOnlyWallet, createReadOnlySignInMessage, createShareResultPayload, isValidSolanaAddress, validateReadOnlySignInMessage } from "@/lib/wallet";
-import { evaluateWalletEvidence } from "@/lib/server/wallet-verdict";
+import { comparisonEvidenceForWallet, evaluateWalletEvidence } from "@/lib/server/wallet-verdict";
+import { snapshot as fixtureSnapshot } from "@/data/snapshot";
 
 describe("Solana wallet validation", () => {
   it("accepts a canonical 32-byte Solana address", () => {
@@ -70,6 +71,19 @@ describe("Solana wallet validation", () => {
       verdict: "not-qualified",
       reason: "The 2025-12-02 to 2026-01-01 snapshot contains this wallet, but fewer than two covered comparisons show a wallet loss beside positive House exit PnL.",
     });
+  });
+
+
+  it("does not treat wallet-level enrichment PnL as token-specific evidence", () => {
+    const snapshot = {
+      ...fixtureSnapshot,
+      walletEnrichment: {
+        [fixtureSnapshot.wallets[0].address]: { pnlUsd: -320, tradesAvailable: true },
+      },
+    };
+    const evidence = comparisonEvidenceForWallet(snapshot, fixtureSnapshot.wallets[0].address);
+    expect(evidence?.observations.every((observation) => observation.userPnlUsd === null && observation.userExitedBeforeWinner === null)).toBe(true);
+    expect(evaluateWalletEvidence(evidence, fixtureSnapshot.analysisWindow).verdict).toBe("insufficient-data");
   });
 
   it("builds a deterministic 1200x630 share payload", () => {

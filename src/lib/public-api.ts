@@ -1,0 +1,234 @@
+import type { HouseSnapshot, SnapshotCoverage, SnapshotSource, TokenSnapshot, WalletEvidence, WalletVerdict } from "@/lib/contracts";
+import { isWalletPnlStatisticalOutlier, positivePnlOutlierThreshold, positiveTokenOutcomeCount, topTraderProfitShare } from "@/lib/analytics";
+import { comparisonEvidenceForWallet, evaluateWalletEvidence } from "@/lib/server/wallet-verdict";
+import { summarizeCoverageGaps } from "@/lib/weekly";
+
+export interface PublicApiMeta {
+  generatedAt: string | null;
+  source: SnapshotSource;
+  analysisWindow: string;
+  coverage: SnapshotCoverage | null;
+}
+
+export interface PublicWalletRow {
+  rank: number;
+  snapshotRank: number;
+  address: string;
+  realizedPnlUsd: number | null;
+  winRatePercent: null;
+  tokenCount: number;
+  positiveTokenCount: number;
+  evidenceRows: number;
+}
+
+export interface PublicWatchlistResponse extends PublicApiMeta {
+  qualification: {
+    minimumPositiveTokens: 3;
+    positiveAggregatePnlRequired: true;
+    statisticalOutliersExcluded: true;
+  };
+  totalQualified: number;
+  excludedOutliers: number;
+  wallets: PublicWalletRow[];
+}
+
+export interface PublicTokenRow extends TokenSnapshot {
+  evidenceRows: number;
+}
+
+export interface PublicTokensResponse extends PublicApiMeta {
+  query: { search: string; page: number; pageSize: number };
+  total: number;
+  totalPages: number;
+  coverageCounts: {
+    ohlcvPaths: number;
+    topHolderSnapshots: number;
+    houseSold: number;
+    totalTokens: number;
+  };
+  tokens: PublicTokenRow[];
+}
+
+export interface PublicWeeklyResponse extends PublicApiMeta {
+  repeatWinnerScreen: {
+    minimumPositiveTokens: 2;
+    winners: Array<{
+      address: string;
+      positiveTokenCount: number;
+      realizedPnlUsd: number | null;
+      winRatePercent: null;
+    }>;
+  };
+  profitShare: ReturnType<typeof topTraderProfitShare>;
+  coverageSummary: {
+    targetUniverse: number | null;
+    validatedTokenCount: number | null;
+    pagesFetched: number | null;
+    complete: boolean | null;
+    gaps: string[];
+  };
+  limitations: string[];
+}
+
+export interface PublicWalletResponse extends PublicApiMeta {
+  address: string;
+  verdict: WalletVerdict;
+  reason: string;
+  qualifiedRepeatWinner: boolean;
+  wallet: {
+    address: string;
+    rank: number;
+    realizedPnlUsd: number | null;
+    winRatePercent: null;
+    tokenCount: number;
+    positiveTokenCount: number;
+  } | null;
+  evidence: WalletEvidence | null;
+}
+
+function meta(snapshot: HouseSnapshot): PublicApiMeta {
+  return {
+    generatedAt: snapshot.generatedAt,
+    source: snapshot.source,
+    analysisWindow: snapshot.analysisWindow,
+    coverage: snapshot.coverage ?? null,
+  };
+}
+
+export function publicApiError(snapshot: HouseSnapshot, error: string): PublicApiMeta & { error: string } {
+  return { error, ...meta(snapshot) };
+}
+
+function positiveCount(snapshot: HouseSnapshot, wallet: HouseSnapshot["wallets"][number]): number {
+  return wallet.positiveTokenCount ?? positiveTokenOutcomeCount(snapshot, wallet.address);
+}
+
+function evidenceRows(snapshot: HouseSnapshot, address: string): number {
+  return snapshot.walletEvidence.find((entry) => entry.address === address)?.observations.length ?? 0;
+}
+
+function walletRow(snapshot: HouseSnapshot, wallet: HouseSnapshot["wallets"][number], rank: number): PublicWalletRow {
+  return {
+    rank,
+    snapshotRank: wallet.rank,
+    address: wallet.address,
+    realizedPnlUsd: wallet.realizedPnlUsd,
+    winRatePercent: null,
+    tokenCount: wallet.tokenCount,
+    positiveTokenCount: positiveCount(snapshot, wallet),
+    evidenceRows: evidenceRows(snapshot, wallet.address),
+  };
+}
+
+export function publicWatchlist(snapshot: HouseSnapshot, limit = 5): PublicWatchlistResponse {
+  const threshold = positivePnlOutlierThreshold(snapshot.wallets);
+  const positiveWinners = snapshot.wallets.filter((wallet) => positiveCount(snapshot, wallet) >= 3 && wallet.realizedPnlUsd !== null && Number.isFinite(wallet.realizedPnlUsd) && wallet.realizedPnlUsd > 0);
+  const excludedOutliers = positiveWinners.filter((wallet) => isWalletPnlStatisticalOutlier(wallet, threshold)).length;
+  const qualified = positiveWinners.filter((wallet) => !isWalletPnlStatisticalOutlier(wallet, threshold));
+  return {
+    ...meta(snapshot),
+    qualification: {
+      minimumPositiveTokens: 3,
+      positiveAggregatePnlRequired: true,
+      statisticalOutliersExcluded: true,
+    },
+    totalQualified: qualified.length,
+    excludedOutliers,
+    wallets: qualified.slice(0, limit).map((wallet, index) => walletRow(snapshot, wallet, index + 1)),
+  };
+}
+
+export interface TokenQuery { search: string; page: number; pageSize: number }
+
+export function parseTokenQuery(searchParams: URLSearchParams): TokenQuery | { error: string } {
+  const rawPage = searchParams.get("page") ?? "1";
+  const rawPageSize = searchParams.get("pageSize") ?? "25";
+  if (!/^\d+$/.test(rawPage) || !/^\d+$/.test(rawPageSize)) return { error: "page and pageSize must be positive integers." };
+  const page = Number(rawPage);
+  const pageSize = Number(rawPageSize);
+  if (!Number.isSafeInteger(page) || !Number.isSafeInteger(pageSize)) return { error: "page and pageSize must be positive integers." };
+  if (page < 1) return { error: "page must be at least 1." };
+  if (pageSize < 1 || pageSize > 100) return { error: "pageSize must be between 1 and 100." };
+  return { search: (searchParams.get("search") ?? "").trim().toLowerCase(), page, pageSize };
+}
+
+function usableOhlcv(token: TokenSnapshot): boolean {
+  const points = token.ohlcv ?? [];
+  return points.length === 1 || points.some((point) => point.close > 0);
+}
+
+export function publicTokens(snapshot: HouseSnapshot, query: TokenQuery): PublicTokensResponse {
+  const evidenceByToken = new Map<string, number>();
+  for (const entry of snapshot.walletEvidence) {
+    for (const observation of entry.observations) evidenceByToken.set(observation.tokenId, (evidenceByToken.get(observation.tokenId) ?? 0) + 1);
+  }
+  const filtered = query.search ? snapshot.tokens.filter((token) => [token.id, token.symbol, token.name, token.mint ?? ""].some((value) => value.toLowerCase().includes(query.search))) : snapshot.tokens;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / query.pageSize));
+  const page = Math.min(query.page, totalPages);
+  const tokens = filtered.slice((page - 1) * query.pageSize, page * query.pageSize).map((token) => ({ ...token, evidenceRows: evidenceByToken.get(token.id) ?? 0 }));
+  return {
+    ...meta(snapshot),
+    query: { ...query, page },
+    total: filtered.length,
+    totalPages,
+    coverageCounts: {
+      ohlcvPaths: snapshot.tokens.filter(usableOhlcv).length,
+      topHolderSnapshots: snapshot.tokens.filter((token) => (token.topHolders?.length ?? 0) > 0).length,
+      houseSold: snapshot.tokens.filter((token) => token.houseSoldPercent !== null && token.houseSoldPercent !== undefined).length,
+      totalTokens: snapshot.tokens.length,
+    },
+    tokens,
+  };
+}
+
+export function publicWeekly(snapshot: HouseSnapshot): PublicWeeklyResponse {
+  const threshold = positivePnlOutlierThreshold(snapshot.wallets);
+  const winners = snapshot.wallets.filter((wallet) => positiveCount(snapshot, wallet) >= 2 && wallet.realizedPnlUsd !== null && Number.isFinite(wallet.realizedPnlUsd) && wallet.realizedPnlUsd > 0 && !isWalletPnlStatisticalOutlier(wallet, threshold)).slice(0, 10).map((wallet) => ({
+    address: wallet.address,
+    positiveTokenCount: positiveCount(snapshot, wallet),
+    realizedPnlUsd: wallet.realizedPnlUsd,
+    winRatePercent: null,
+  }));
+  return {
+    ...meta(snapshot),
+    repeatWinnerScreen: { minimumPositiveTokens: 2, winners },
+    profitShare: topTraderProfitShare(snapshot),
+    coverageSummary: {
+      targetUniverse: snapshot.coverage?.targetUniverse ?? null,
+      validatedTokenCount: snapshot.coverage?.validatedTokenCount ?? null,
+      pagesFetched: snapshot.coverage?.pagesFetched ?? null,
+      complete: snapshot.coverage?.complete ?? null,
+      gaps: summarizeCoverageGaps(snapshot.coverage?.gaps ?? []),
+    },
+    limitations: [
+      "A weekly comparison requires snapshots from multiple weeks; week-over-week change is unavailable from a point-in-time snapshot.",
+      "Win rate is unavailable because the current snapshot does not support a complete per-wallet outcome denominator.",
+      "Realized PnL depends on the declared analysis window and provider coverage.",
+    ],
+  };
+}
+
+export function publicWallet(snapshot: HouseSnapshot, address: string): PublicWalletResponse {
+  const wallet = snapshot.wallets.find((item) => item.address === address) ?? null;
+  const threshold = positivePnlOutlierThreshold(snapshot.wallets);
+  const unsupportedOutlier = wallet ? isWalletPnlStatisticalOutlier(wallet, threshold) : false;
+  const evidence = unsupportedOutlier ? null : comparisonEvidenceForWallet(snapshot, address);
+  const evaluated = evaluateWalletEvidence(evidence, snapshot.analysisWindow);
+  const qualifiedRepeatWinner = wallet !== null && positiveCount(snapshot, wallet) >= 3 && wallet.realizedPnlUsd !== null && Number.isFinite(wallet.realizedPnlUsd) && wallet.realizedPnlUsd > 0 && !unsupportedOutlier;
+  return {
+    ...meta(snapshot),
+    address,
+    verdict: evaluated.verdict,
+    reason: unsupportedOutlier ? "This wallet is a statistical outlier in the beta provider data, so its evidence is withheld pending independent verification." : evaluated.reason,
+    qualifiedRepeatWinner,
+    wallet: wallet ? {
+      address: wallet.address,
+      rank: wallet.rank,
+      realizedPnlUsd: unsupportedOutlier ? null : wallet.realizedPnlUsd,
+      winRatePercent: null,
+      tokenCount: wallet.tokenCount,
+      positiveTokenCount: positiveCount(snapshot, wallet),
+    } : null,
+    evidence,
+  };
+}

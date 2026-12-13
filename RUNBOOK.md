@@ -16,3 +16,6 @@
 2026-12-13 12:38 WIB — [code] — rendered validated per-token evidence rows on wallet detail pages without repeating aggregate enrichment values — lint, typecheck, and 76 tests pass.
 2026-12-13 12:38 WIB — [e2e] — opened every homepage top-five qualified wallet locally against real schema-version-2 diagnostic data — wallet pages return 200 with 5, 3, 12, 3, and 4 evidence rows.
 2026-12-13 12:45 WIB — [review] — completed integrated endpoint/browser validation and reviewer passes for the remediation PRs — zero unresolved real-bug threads, 77 tests pass, production build passes.
+2026-12-13 13:47 WIB — [code] — added focused public read-only snapshot API routes for watchlist, tokens, weekly, and wallet evidence — lint, typecheck, and 82 tests pass.
+2026-12-13 13:47 WIB — [e2e] — ran production build and local endpoints against the live schema-version-2 snapshot — homepage and weekly return 200, four API routes return real snapshot data, invalid token pagination and wallet input return 400 with snapshot metadata, and API watchlist/token coverage numbers match the homepage.
+2026-12-13 13:57 WIB — [review] — fixed wallet-scoped enrichment PnL leaking into per-token comparison evidence — lint, typecheck, production build, and 83 tests pass; live-snapshot E2E returns insufficient-data with zero non-null comparison rows for an enriched wallet.

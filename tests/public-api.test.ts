@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { snapshot } from "@/data/snapshot";
+import { parseTokenQuery, publicTokens, publicWallet, publicWatchlist, publicWeekly } from "@/lib/public-api";
+
+describe("public snapshot API payloads", () => {
+  it("returns watchlist rows with snapshot metadata and no win-rate fabrication", () => {
+    const response = publicWatchlist(snapshot);
+    expect(response.generatedAt).toBe(snapshot.generatedAt);
+    expect(response.source).toBe(snapshot.source);
+    expect(response.analysisWindow).toBe(snapshot.analysisWindow);
+    expect(response.coverage).toBeNull();
+    expect(response.totalQualified).toBe(1);
+    expect(response.wallets).toHaveLength(1);
+    expect(response.wallets[0]).toMatchObject({
+      rank: 1,
+      address: snapshot.wallets[0].address,
+      positiveTokenCount: 3,
+      evidenceRows: 3,
+      winRatePercent: null,
+    });
+  });
+
+  it("paginates and searches tokens while reporting honest coverage counts", () => {
+    const query = parseTokenQuery(new URLSearchParams("search=alpha&page=1&pageSize=2"));
+    expect(query).toEqual({ search: "alpha", page: 1, pageSize: 2 });
+    if ("error" in query) throw new Error(query.error);
+    const response = publicTokens(snapshot, query);
+    expect(response.total).toBe(1);
+    expect(response.tokens).toHaveLength(1);
+    expect(response.tokens[0].symbol).toBe("ALPHA");
+    expect(response.tokens[0].evidenceRows).toBe(1);
+    expect(response.coverageCounts).toEqual({ ohlcvPaths: 0, topHolderSnapshots: 0, houseSold: 0, totalTokens: 3 });
+  });
+
+  it("rejects invalid token pagination", () => {
+    expect(parseTokenQuery(new URLSearchParams("page=0"))).toEqual({ error: "page must be at least 1." });
+    expect(parseTokenQuery(new URLSearchParams("pageSize=101"))).toEqual({ error: "pageSize must be between 1 and 100." });
+    expect(parseTokenQuery(new URLSearchParams("page=x"))).toEqual({ error: "page and pageSize must be positive integers." });
+  });
+
+  it("returns weekly metadata without win-rate fabrication", () => {
+    const response = publicWeekly(snapshot);
+    expect(response.repeatWinnerScreen.winners).toHaveLength(1);
+    expect(response.repeatWinnerScreen.winners[0].winRatePercent).toBeNull();
+    expect(response.limitations.join(" ")).toContain("Win rate is unavailable");
+  });
+
+  it("returns wallet evidence with metadata and null public win rate", () => {
+    const response = publicWallet(snapshot, snapshot.wallets[0].address);
+    expect(response.generatedAt).toBe(snapshot.generatedAt);
+    expect(response.qualifiedRepeatWinner).toBe(true);
+    expect(response.wallet?.winRatePercent).toBeNull();
+    expect(response.evidence?.observations).toHaveLength(3);
+  });
+});
