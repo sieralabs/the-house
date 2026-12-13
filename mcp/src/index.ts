@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { realpathSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
@@ -6,6 +7,8 @@ import { resolve } from "node:path";
 export const MCP_SERVER_NAME = "@sieralabsthehouse/mcp";
 export const MCP_SERVER_VERSION = "0.1.0";
 export const DEFAULT_BASE_URL = "https://the-house.sieralabs.com";
+export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const;
+export const LATEST_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0];
 
 type JsonRpcId = string | number | null;
 
@@ -86,7 +89,12 @@ async function fetchJson(baseUrl: string, path: string): Promise<unknown> {
     headers: { accept: "application/json" },
     signal: AbortSignal.timeout(10_000),
   });
-  const payload: unknown = await response.json().catch(() => null);
+  let payload: unknown = null;
+  try {
+    payload = await response.json();
+  } catch (error) {
+    if (response.ok) throw error;
+  }
   if (!response.ok) {
     const message = typeof payload === "object" && payload !== null && "error" in payload && typeof payload.error === "string" ? payload.error : `The House API request failed with status ${response.status}.`;
     throw new Error(message);
@@ -110,9 +118,12 @@ export function createHouseApiClient(baseUrl = DEFAULT_BASE_URL): HouseMcpClient
   };
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function objectParams(value: unknown): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
-  return value as Record<string, unknown>;
+  return isPlainObject(value) ? value : {};
 }
 
 function optionalInteger(params: Record<string, unknown>, key: string, minimum: number, maximum?: number): number | undefined {
@@ -132,11 +143,31 @@ function toolErrorResult(error: unknown) {
   return { content: [{ type: "text", text: error instanceof Error ? error.message : "Tool execution failed." }], isError: true };
 }
 
+function validateArgumentKeys(name: string, args: Record<string, unknown>): void {
+  const allowed: Record<string, readonly string[]> = {
+    watchlist: [],
+    tokens: ["search", "page", "pageSize"],
+    weekly: [],
+    wallet: ["address"],
+  };
+  for (const key of Object.keys(args)) {
+    if (!allowed[name].includes(key)) throw new Error(`Unknown argument for ${name}: ${key}.`);
+  }
+}
+
 async function callTool(client: HouseMcpClient, params: unknown) {
   const input = objectParams(params);
   const name = input.name;
   if (typeof name !== "string") throw new Error("tools/call params.name must be a string.");
-  const args = objectParams(input.arguments);
+  if (!toolDefinitions.some((tool) => tool.name === name)) throw new Error(`Unknown tool: ${name}`);
+
+  let args: Record<string, unknown> = {};
+  if (input.arguments !== undefined) {
+    if (!isPlainObject(input.arguments)) throw new Error("tools/call params.arguments must be an object when supplied.");
+    args = input.arguments;
+  }
+  validateArgumentKeys(name, args);
+
   if (name === "watchlist") return client.watchlist();
   if (name === "weekly") return client.weekly();
   if (name === "tokens") {
@@ -148,22 +179,23 @@ async function callTool(client: HouseMcpClient, params: unknown) {
       pageSize: optionalInteger(args, "pageSize", 1, 100),
     });
   }
-  if (name === "wallet") {
-    if (typeof args.address !== "string" || args.address.trim().length === 0) throw new Error("address must be a non-empty string.");
-    return client.wallet(args.address);
-  }
-  throw new Error(`Unknown tool: ${name}`);
+  if (typeof args.address !== "string" || args.address.trim().length === 0) throw new Error("address must be a non-empty string.");
+  return client.wallet(args.address);
 }
 
-export async function handleMcpMessage(message: JsonRpcRequest, client: HouseMcpClient): Promise<JsonRpcResponse | null> {
-  const id = message.id ?? null;
-  if (message.jsonrpc !== "2.0" || typeof message.method !== "string") return jsonError(id, -32600, "Invalid JSON-RPC request.");
-  const hasId = message.id !== undefined && message.id !== null;
+export async function handleMcpMessage(message: unknown, client: HouseMcpClient): Promise<JsonRpcResponse | null> {
+  if (!isPlainObject(message)) return jsonError(null, -32600, "Invalid JSON-RPC request.");
+  const request = message as JsonRpcRequest;
+  const id = request.id ?? null;
+  if (request.jsonrpc !== "2.0" || typeof request.method !== "string") return jsonError(id, -32600, "Invalid JSON-RPC request.");
+  const hasId = request.id !== undefined && request.id !== null;
 
-  if (message.method === "initialize") {
+  if (request.method === "initialize") {
     if (!hasId) return null;
-    const params = objectParams(message.params);
-    const requestedVersion = typeof params.protocolVersion === "string" ? params.protocolVersion : "2025-06-18";
+    const params = objectParams(request.params);
+    const requestedVersion = typeof params.protocolVersion === "string" && SUPPORTED_PROTOCOL_VERSIONS.includes(params.protocolVersion as (typeof SUPPORTED_PROTOCOL_VERSIONS)[number])
+      ? params.protocolVersion
+      : LATEST_PROTOCOL_VERSION;
     return jsonResult(id, {
       protocolVersion: requestedVersion,
       capabilities: { tools: { listChanged: false } },
@@ -171,23 +203,23 @@ export async function handleMcpMessage(message: JsonRpcRequest, client: HouseMcp
     });
   }
 
-  if (message.method === "notifications/initialized") return null;
-  if (message.method === "ping") return hasId ? jsonResult(id, {}) : null;
+  if (request.method === "notifications/initialized") return null;
+  if (request.method === "ping") return hasId ? jsonResult(id, {}) : null;
 
-  if (message.method === "tools/list") {
+  if (request.method === "tools/list") {
     return hasId ? jsonResult(id, { tools: toolDefinitions }) : null;
   }
 
-  if (message.method === "tools/call") {
+  if (request.method === "tools/call") {
     if (!hasId) return null;
     try {
-      return jsonResult(id, toolTextResult(await callTool(client, message.params)));
+      return jsonResult(id, toolTextResult(await callTool(client, request.params)));
     } catch (error) {
       return jsonResult(id, toolErrorResult(error));
     }
   }
 
-  return hasId ? jsonError(id, -32601, `Method not found: ${message.method}`) : null;
+  return hasId ? jsonError(id, -32601, `Method not found: ${request.method}`) : null;
 }
 
 export function startStdioServer(client = createHouseApiClient(process.env.HOUSE_BASE_URL ?? DEFAULT_BASE_URL)): void {
@@ -195,9 +227,9 @@ export function startStdioServer(client = createHouseApiClient(process.env.HOUSE
   lines.on("line", (line) => {
     void (async () => {
       if (!line.trim()) return;
-      let message: JsonRpcRequest;
+      let message: unknown;
       try {
-        message = JSON.parse(line) as JsonRpcRequest;
+        message = JSON.parse(line) as unknown;
       } catch {
         process.stdout.write(`${JSON.stringify(jsonError(null, -32700, "Parse error."))}\n`);
         return;
@@ -210,5 +242,13 @@ export function startStdioServer(client = createHouseApiClient(process.env.HOUSE
   });
 }
 
-const isMain = process.argv[1] ? fileURLToPath(import.meta.url) === resolve(process.argv[1]) : false;
-if (isMain) startStdioServer();
+export function isMainModule(moduleUrl = import.meta.url, argvPath = process.argv[1]): boolean {
+  if (!argvPath) return false;
+  try {
+    return realpathSync(fileURLToPath(moduleUrl)) === realpathSync(resolve(argvPath));
+  } catch {
+    return false;
+  }
+}
+
+if (isMainModule()) startStdioServer();

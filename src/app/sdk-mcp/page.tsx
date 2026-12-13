@@ -38,6 +38,7 @@ export default function SdkMcpPage() {
       <article>
         <h2>Honest data boundaries</h2>
         <p><code>winRatePercent</code> is always <code>null</code> because the current snapshot does not support a complete per-wallet outcome denominator.</p>
+        <p>Snapshot provenance: <strong>{snapshot.source === "fixture" ? "fixture fallback" : "CoinGecko snapshot"}</strong>, generated <strong>{snapshot.generatedAt ?? "unknown"}</strong>, analysis window <strong>{snapshot.analysisWindow}</strong>.{snapshot.source === "fixture" ? " These figures are fixture coverage, not live production coverage." : ""}</p>
         <p>Current token evidence coverage: OHLCV <strong>{usableOhlcv}/{snapshot.tokens.length}</strong>, top-holder snapshots <strong>{topHolders}/{snapshot.tokens.length}</strong>, House-sold <strong>{houseSold}/{snapshot.tokens.length}</strong>. Empty coverage remains unavailable and must not be inferred by API, SDK, or MCP clients.</p>
       </article>
     </section>
