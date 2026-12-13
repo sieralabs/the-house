@@ -174,7 +174,8 @@ export function HeroSection({
                 {formatRealizedUsd(proofWallet.realizedPnlUsd)}
               </strong>
               <span className="hero-proof-sub">
-                Win rate: Unavailable on snapshot (click wallet for Helius RPC)
+                Across {proofWallet.positiveTokenCount} positive pools · click wallet
+                for on-chain swap check →
               </span>
             </div>
             <div className="hero-proof-cell">
@@ -196,9 +197,8 @@ export function HeroSection({
 
         <p className="hero-proof-disclosure">
           <strong>Profit-row disclosure:</strong> CoinGecko aggregate top-trader rows
-          report positive-pool realized profit without counterparty loss pairing. Missing
-          losing trades stay marked &ldquo;Unavailable&rdquo; on snapshot — never guessed
-          or backfilled.
+          report positive-pool realized profit without counterparty loss pairing. Click
+          any wallet to verify closed Solana swaps directly on-chain.
         </p>
       </div>
 

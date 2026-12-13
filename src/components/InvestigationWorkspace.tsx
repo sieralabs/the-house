@@ -437,7 +437,7 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
               ? `${props.excludedOutliers.toLocaleString("en-US")} statistical outlier${props.excludedOutliers === 1 ? "" : "s"} withheld · `
               : ""}
             Profit rows reflect CoinGecko top-trader realized profit without counterparty
-            loss pairing (win rate requires on-demand Helius RPC).
+            loss pairing (open any wallet for live on-chain swap check).
           </p>
         </div>
 

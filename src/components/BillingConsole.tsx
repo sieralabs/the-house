@@ -478,7 +478,7 @@ export function BillingConsole({
       const signature =
         typeof result === "string" ? result : result.signature;
       setManualTxSig(signature);
-      setNotice("Transaction broadcast! Confirming Mainnet USDC receipt via Helius RPC…");
+      setNotice("Transaction broadcast! Confirming Mainnet USDC receipt via Solana RPC…");
       await confirmSignature(signature);
     } catch (err) {
       setError(

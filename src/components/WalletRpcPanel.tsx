@@ -67,7 +67,7 @@ export function WalletRpcPanel({ address }: { address: string }) {
           <h2 id="rpc-panel-title">Live Solana swap win rate</h2>
           <p className="rpc-subtitle">
             Fetched only when clicked — inspects recent on-chain token round-trips and
-            SOL balance via Solana RPC (Helius), complementing the CoinGecko 30d
+            SOL balance via Solana RPC, complementing the CoinGecko 30d
             discovery snapshot.
           </p>
         </div>
@@ -283,7 +283,7 @@ export function WalletRpcPanel({ address }: { address: string }) {
           )}
 
           <p className="detail-attribution">
-            On-chain check via Solana RPC (Helius) · Sampled from latest{" "}
+            On-chain check via Solana RPC · Sampled from latest{" "}
             {report.txScanned} transactions{" "}
             {report.latestSignature ? (
               <>
