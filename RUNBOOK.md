@@ -15,3 +15,4 @@
 2026-12-13 11:22 WIB — [review] — fixed reviewer findings on rollback release alignment, wallet coverage grouping, normalized token identifiers, and invalid-token classification — zero unresolved review threads.
 2026-12-13 12:38 WIB — [code] — rendered validated per-token evidence rows on wallet detail pages without repeating aggregate enrichment values — lint, typecheck, and 76 tests pass.
 2026-12-13 12:38 WIB — [e2e] — opened every homepage top-five qualified wallet locally against real schema-version-2 diagnostic data — wallet pages return 200 with 5, 3, 12, 3, and 4 evidence rows.
+2026-12-13 12:45 WIB — [review] — completed integrated endpoint/browser validation and reviewer passes for the remediation PRs — zero unresolved real-bug threads, 77 tests pass, production build passes.
