@@ -781,10 +781,9 @@ export function BillingConsole({
               <div className="billing-subcard">
                 <h3>Mainnet SPL USDC Upgrade</h3>
                 <p className="rpc-subtitle">
-                  Creates an intent-bound Mainnet USDC transfer (mint{" "}
-                  <code>{shortAddr(usdcMint)}</code>) to treasury{" "}
-                  <code>{shortAddr(treasury)}</code> and verifies it on-chain via
-                  Solana RPC before upgrading active keys.
+                  Pay on Solana Mainnet (<code>{shortAddr(usdcMint)}</code> →{" "}
+                  <code>{shortAddr(treasury)}</code>); verified via Solana RPC
+                  before upgrading active keys.
                 </p>
                 <div className="wallet-actions">
                   <button

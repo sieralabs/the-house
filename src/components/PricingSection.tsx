@@ -149,8 +149,9 @@ export function PricingSection({ compact = false }: { compact?: boolean }) {
 
       <p className="pricing-honesty-note">
         Public snapshot verification stays free on the web. Sign in with Phantom or
-        Solflare below to mint instant Explorer / 14-day Pro Trial API keys or settle
-        10 / 50 Mainnet SPL USDC passes directly on-chain — zero copy-trading signals.
+        Solflare on the API Keys Console to create instant Free Explorer / 14-day Pro
+        Trial keys or settle 10 / 50 Mainnet SPL USDC passes directly on-chain — zero
+        copy-trading signals.
       </p>
     </section>
   );
