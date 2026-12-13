@@ -37,3 +37,4 @@
 2026-12-14 03:53 WIB — [start] — fresh clone for visual QA UI minors (footer wrap, docs timestamp, sdk-mcp break, results align, duplicate row, wallet spacing) — started, live deploy untouched.
 2026-12-14 03:56 WIB — [code] — footer POWERED BY label kept on one line and homepage token results count center-aligned with search input — code done, e2e pending.
 2026-12-14 04:02 WIB — [e2e] — production build served locally against live schema-v2 snapshot — footer label one line on home and weekly, results count center delta 0px (baseline 14px), overlap rows 12 unique pairs, 123 tests pass — e2e pass.
+2026-12-14 04:03 WIB — [pr] — opened ready PR #34 for footer powered-by one-line label and token results alignment, overlap duplicate investigated as distinct pairs — PR open, not merged.
