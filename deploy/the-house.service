@@ -19,6 +19,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ReadOnlyPaths=/var/lib/the-house/snapshots
+ReadWritePaths=/var/lib/the-house/billing
 
 [Install]
 WantedBy=multi-user.target

@@ -110,11 +110,16 @@ export function resolveBillingDbPath(): string {
   const configured = process.env.HOUSE_BILLING_DB_PATH?.trim();
   if (configured) return configured;
   try {
-    accessSync("/var/lib/the-house", fsConstants.W_OK);
-    mkdirSync(VPS_BILLING_DIR, { recursive: true });
+    accessSync(VPS_BILLING_DIR, fsConstants.W_OK);
     return path.join(VPS_BILLING_DIR, "billing.db");
   } catch {
-    return path.join(process.cwd(), ".data", "house-billing.db");
+    try {
+      accessSync("/var/lib/the-house", fsConstants.W_OK);
+      mkdirSync(VPS_BILLING_DIR, { recursive: true });
+      return path.join(VPS_BILLING_DIR, "billing.db");
+    } catch {
+      return path.join(process.cwd(), ".data", "house-billing.db");
+    }
   }
 }
 
