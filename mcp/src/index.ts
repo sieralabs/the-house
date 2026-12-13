@@ -77,7 +77,7 @@ export const toolDefinitions = [
     description: "Get read-only wallet verdict and validated per-token evidence rows for a Solana address.",
     inputSchema: {
       type: "object",
-      properties: { address: { type: "string", description: "Canonical Solana wallet address." } },
+      properties: { address: { type: "string", minLength: 1, pattern: "\\S", description: "Canonical non-empty Solana wallet address." } },
       required: ["address"],
       additionalProperties: false,
     },

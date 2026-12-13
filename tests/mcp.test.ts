@@ -40,6 +40,8 @@ describe("The House MCP server protocol", () => {
   });
 
   it("returns protocol errors for invalid wallet parameters", async () => {
+    const walletTool = toolDefinitions.find((tool) => tool.name === "wallet");
+    expect(walletTool?.inputSchema.properties.address).toMatchObject({ minLength: 1, pattern: "\\S" });
     const response = await handleMcpMessage({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "wallet", arguments: { address: "" } } }, client);
     expect(response).toMatchObject({ jsonrpc: "2.0", id: 4, error: { code: -32602, message: "address must be a non-empty string." } });
     expect(response && "result" in response).toBe(false);
