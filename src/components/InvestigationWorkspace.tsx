@@ -517,13 +517,25 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
                   {activeGraphNode && (
                     <g
                       pointerEvents="none"
-                      transform={`translate(${Math.max(82, Math.min(338, activeGraphNode.x))}, ${Math.max(24, activeGraphNode.y - 28)})`}
+                      transform={`translate(${Math.max(
+                        66,
+                        Math.min(
+                          354,
+                          activeGraphNode.y < 125
+                            ? activeGraphNode.x + 52
+                            : activeGraphNode.x,
+                        ),
+                      )}, ${
+                        activeGraphNode.y < 125
+                          ? Math.max(22, activeGraphNode.y - 22)
+                          : Math.max(24, activeGraphNode.y - 30)
+                      })`}
                     >
                       <rect
-                        x="-74"
-                        y="-13"
-                        width="148"
-                        height="22"
+                        x="-58"
+                        y="-12"
+                        width="116"
+                        height="21"
                         rx="6"
                         fill="rgba(23, 19, 16, 0.94)"
                         stroke="#ff9640"
@@ -535,11 +547,11 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
                         y="1.5"
                         textAnchor="middle"
                         fill="#ffb366"
-                        fontSize="9.5"
+                        fontSize="9"
                         fontFamily="monospace"
                         fontWeight="700"
                       >
-                        {`◈ OVERLAP HUB · ${activeHubPeers} PEER${activeHubPeers === 1 ? "" : "S"}`}
+                        {`◈ CLUSTER · ${activeHubPeers} PEER${activeHubPeers === 1 ? "" : "S"}`}
                       </text>
                     </g>
                   )}

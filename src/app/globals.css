@@ -742,6 +742,7 @@ button.share-button:hover:not(:disabled) {
 }
 
 .ws-graph-footer {
+  margin-top: auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
