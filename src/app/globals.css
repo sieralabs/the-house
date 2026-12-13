@@ -1769,7 +1769,7 @@ button.share-button:hover:not(:disabled) {
 
 .distribution-list {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   margin-top: 14px;
 }
 
@@ -1778,7 +1778,7 @@ button.share-button:hover:not(:disabled) {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 20px;
   flex-wrap: wrap;
 }
 
@@ -1872,8 +1872,8 @@ button.share-button:hover:not(:disabled) {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  margin-top: 18px;
-  padding-top: 14px;
+  margin-top: 22px;
+  padding-top: 18px;
   border-top: 1px solid var(--line-hair);
   font-size: 0.76rem;
   color: var(--muted);
