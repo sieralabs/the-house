@@ -4,7 +4,8 @@ test("new user can understand the product and reach the evidence flow", async ({
   await page.goto("/");
   await expect(page).toHaveTitle("The House");
   await expect(page.getByRole("heading", { name: /Find the wallets that keep winning/i })).toBeVisible();
-  await expect(page.locator(".data-badge")).toContainText(/snapshot|Fixture demo/i);
+  await expect(page.locator(".data-badge")).toHaveAttribute("href", "/dashboard");
+  await expect(page.locator(".data-badge")).toContainText(/API Dashboard/i);
   await expect(page.getByText("Solana wallet intelligence", { exact: true }).first()).toBeVisible();
   await expect(page.locator(".hero-proof-card")).toBeVisible();
   await expect(page.locator(".hero-proof-disclosure")).toContainText(/counterparty loss pairing/i);

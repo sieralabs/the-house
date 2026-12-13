@@ -143,8 +143,7 @@ export function NavbarDock({
     routePath === "/docs" ||
     routePath === "/methodology" ||
     routePath === "/sdk-mcp" ||
-    routePath === "/pitch" ||
-    routePath === "/dashboard";
+    routePath === "/pitch";
   const pricingActive = isHome
     ? homeSection === "pricing"
     : routePath === "/pricing";
@@ -367,10 +366,15 @@ export function NavbarDock({
           </nav>
 
           <div className="topbar-right">
-            <span className="data-badge" title="Snapshot source status">
+            <Link
+              className="data-badge"
+              href="/dashboard"
+              aria-current={routePath === "/dashboard" ? "page" : undefined}
+              title={`Open API Keys & USDC Dashboard (${sourceText})`}
+            >
               <span className="live-dot" aria-hidden="true" />
-              {sourceText}
-            </span>
+              API Dashboard
+            </Link>
             <a
               className="nav-cta-btn"
               href={`${prefix}#wallet-check`}
