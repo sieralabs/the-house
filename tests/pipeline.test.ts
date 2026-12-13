@@ -119,6 +119,7 @@ describe("real pipeline orchestration", () => {
     const mixedRows = [...rows, { walletAddress: "A", tokenId: "three", realizedPnlUsd: -10, won: false, observedAt: "1" }];
     expect(houseSnapshotFromRecords(mixedRows, [{ id: "one", symbol: "ONE", name: "One", priceUsd: null, priceChange24hPercent: null, marketCapUsd: null }], "window").wallets[0]).toMatchObject({ tokenCount: 3, positiveTokenCount: 2 });
     expect(snapshot.walletEnrichment).toEqual({ A: { pnlUsd: -20, tradesAvailable: true } });
+    expect(snapshot.walletEvidence.find((entry) => entry.address === "A")?.observations.every((observation) => observation.userPnlUsd === null && observation.userExitedBeforeWinner === null)).toBe(true);
     expect(parseHouseSnapshot(snapshot).walletEnrichment?.A).toEqual({ pnlUsd: -20, tradesAvailable: true });
   });
 });

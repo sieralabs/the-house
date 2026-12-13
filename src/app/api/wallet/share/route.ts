@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSnapshot } from "@/lib/server/snapshot";
-import { evaluateWalletEvidence } from "@/lib/server/wallet-verdict";
+import { comparisonEvidenceForWallet, evaluateWalletEvidence } from "@/lib/server/wallet-verdict";
 import { isSnapshotWalletPnlOutlier } from "@/lib/analytics";
 import { createShareResultPayload, isValidSolanaAddress } from "@/lib/wallet";
 
@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   if (!isValidSolanaAddress(address)) return NextResponse.json({ error: "Enter a valid Solana address." }, { status: 400 });
   const snapshot = getSnapshot();
   const unsupportedOutlier = isSnapshotWalletPnlOutlier(snapshot, address);
-  const evidence = unsupportedOutlier ? null : snapshot.walletEvidence.find((item) => item.address === address) ?? null;
+  const evidence = unsupportedOutlier ? null : comparisonEvidenceForWallet(snapshot, address);
   const result = evaluateWalletEvidence(evidence, snapshot.analysisWindow);
   const payload = createShareResultPayload(address, result.verdict, snapshot.analysisWindow);
   if (unsupportedOutlier) payload.text = `${payload.text} Evidence withheld pending independent verification.`;

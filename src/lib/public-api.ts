@@ -1,6 +1,6 @@
 import type { HouseSnapshot, SnapshotCoverage, SnapshotSource, TokenSnapshot, WalletEvidence, WalletVerdict } from "@/lib/contracts";
 import { isWalletPnlStatisticalOutlier, positivePnlOutlierThreshold, positiveTokenOutcomeCount, topTraderProfitShare } from "@/lib/analytics";
-import { evaluateWalletEvidence } from "@/lib/server/wallet-verdict";
+import { comparisonEvidenceForWallet, evaluateWalletEvidence } from "@/lib/server/wallet-verdict";
 import { summarizeCoverageGaps } from "@/lib/weekly";
 
 export interface PublicApiMeta {
@@ -212,7 +212,7 @@ export function publicWallet(snapshot: HouseSnapshot, address: string): PublicWa
   const wallet = snapshot.wallets.find((item) => item.address === address) ?? null;
   const threshold = positivePnlOutlierThreshold(snapshot.wallets);
   const unsupportedOutlier = wallet ? isWalletPnlStatisticalOutlier(wallet, threshold) : false;
-  const evidence = unsupportedOutlier ? null : snapshot.walletEvidence.find((item) => item.address === address) ?? null;
+  const evidence = unsupportedOutlier ? null : comparisonEvidenceForWallet(snapshot, address);
   const evaluated = evaluateWalletEvidence(evidence, snapshot.analysisWindow);
   const qualifiedRepeatWinner = wallet !== null && positiveCount(snapshot, wallet) >= 3 && wallet.realizedPnlUsd !== null && Number.isFinite(wallet.realizedPnlUsd) && wallet.realizedPnlUsd > 0 && !unsupportedOutlier;
   return {
