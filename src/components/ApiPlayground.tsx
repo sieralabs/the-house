@@ -1,20 +1,37 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface ApiResultState {
   status: number;
   ok: boolean;
   latencyMs: number;
   contentType: string;
+  tierHeader: string | null;
+  usageSummary: string | null;
   bodyText: string;
 }
 
-async function fetchSnapshotEndpoint(path: string): Promise<ApiResultState> {
+async function fetchSnapshotEndpoint(
+  path: string,
+  apiKey?: string,
+): Promise<ApiResultState> {
   const startedAt = Date.now();
-  const response = await fetch(path, { cache: "no-store" });
+  const trimmedKey = apiKey?.trim() ?? "";
+  const response = await fetch(path, {
+    cache: "no-store",
+    headers: trimmedKey ? { "x-api-key": trimmedKey } : undefined,
+  });
   const latencyMs = Math.max(1, Date.now() - startedAt);
   const contentType = response.headers.get("content-type") ?? "text/plain";
+  const tierHeader = response.headers.get("x-house-tier");
+  const monthUsage = response.headers.get("x-monthly-usage");
+  const monthQuota = response.headers.get("x-monthly-quota");
+  const rpmRemaining = response.headers.get("x-ratelimit-remaining");
+  const usageSummary =
+    monthUsage && monthQuota
+      ? `Usage ${monthUsage}/${monthQuota}${rpmRemaining ? ` · ${rpmRemaining} rpm left` : ""}`
+      : null;
   const rawText = await response.text();
   let formatted = rawText;
   try {
@@ -28,6 +45,8 @@ async function fetchSnapshotEndpoint(path: string): Promise<ApiResultState> {
     ok: response.ok,
     latencyMs,
     contentType,
+    tierHeader,
+    usageSummary,
     bodyText:
       formatted.length > 3600
         ? `${formatted.slice(0, 3600)}\n… (truncated preview — full response ${formatted.length.toLocaleString("en-US")} chars)`
@@ -74,12 +93,24 @@ export function ApiPlayground({ sampleWallet }: { sampleWallet: string }) {
   ];
 
   const [endpoint, setEndpoint] = useState("/api/watchlist");
+  const [apiKey, setApiKey] = useState("");
   const [tab, setTab] = useState<"curl" | "sdk" | "mcp">("curl");
   const [running, setRunning] = useState(false);
   const [copiedCurl, setCopiedCurl] = useState(false);
   const [error, setError] = useState("");
   const [output, setOutput] = useState<ApiResultState | null>(null);
   const requestSeqRef = useRef(0);
+
+  useEffect(() => {
+    function handleSetKey(event: Event) {
+      const detail = (event as CustomEvent<unknown>).detail;
+      if (typeof detail === "string" && detail.trim().length > 0) {
+        setApiKey(detail.trim());
+      }
+    }
+    window.addEventListener("house:set-api-key", handleSetKey);
+    return () => window.removeEventListener("house:set-api-key", handleSetKey);
+  }, []);
 
   async function runRequest(targetPath?: string) {
     const requestId = ++requestSeqRef.current;
@@ -93,7 +124,7 @@ export function ApiPlayground({ sampleWallet }: { sampleWallet: string }) {
     setError("");
     setRunning(true);
     try {
-      const next = await fetchSnapshotEndpoint(raw);
+      const next = await fetchSnapshotEndpoint(raw, apiKey);
       if (requestId !== requestSeqRef.current) return;
       setOutput(next);
     } catch {
@@ -106,7 +137,10 @@ export function ApiPlayground({ sampleWallet }: { sampleWallet: string }) {
     }
   }
 
-  const curlCommand = `curl -sS "https://the-house.sieralabs.com${endpoint}"`;
+  const trimmedKey = apiKey.trim();
+  const curlCommand = trimmedKey
+    ? `curl -sS -H "x-api-key: ${trimmedKey}" "https://the-house.sieralabs.com${endpoint}"`
+    : `curl -sS "https://the-house.sieralabs.com${endpoint}"`;
   const sdkSnippet = buildSdkSnippet(endpoint);
   const mcpSnippet = `npm run mcp:build && node mcp/dist/index.js\n# Calls tools: watchlist, tokens, weekly, wallet`;
 
@@ -167,6 +201,29 @@ export function ApiPlayground({ sampleWallet }: { sampleWallet: string }) {
           </button>
         </div>
 
+        <div className="api-key-row">
+          <label htmlFor="api-key-test-input" className="api-key-label">
+            x-api-key
+          </label>
+          <input
+            id="api-key-test-input"
+            type="text"
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            placeholder="Optional th_live_... key for metered tier headers"
+            spellCheck={false}
+          />
+          {trimmedKey ? (
+            <button
+              type="button"
+              className="secondary api-key-clear"
+              onClick={() => setApiKey("")}
+            >
+              Clear
+            </button>
+          ) : null}
+        </div>
+
         <div className="api-pg-snippets">
           <div className="api-snippet-tabs">
             <button
@@ -219,6 +276,10 @@ export function ApiPlayground({ sampleWallet }: { sampleWallet: string }) {
               </span>
               <span>{output.latencyMs} ms</span>
               <span>{output.contentType}</span>
+              {output.tierHeader ? (
+                <span className="tier-pill ember">{output.tierHeader}</span>
+              ) : null}
+              {output.usageSummary ? <span>{output.usageSummary}</span> : null}
             </div>
             <pre className="api-res-pre">{output.bodyText}</pre>
           </div>

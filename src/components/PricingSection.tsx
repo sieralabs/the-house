@@ -30,8 +30,8 @@ export const HOUSE_PRICING_TIERS: readonly HousePricingTier[] = [
       "On-demand Helius RPC wallet check",
       "TypeScript SDK & stdio MCP access",
     ],
-    ctaLabel: "Test Live API →",
-    ctaHref: "/sdk-mcp?plan=explorer",
+    ctaLabel: "Mint Free API Key →",
+    ctaHref: "/pricing?plan=explorer#console",
   },
   {
     id: "trial",
@@ -48,8 +48,8 @@ export const HOUSE_PRICING_TIERS: readonly HousePricingTier[] = [
       "Zero credit card or pre-deposit",
       "Seamless upgrade to 10 USDC pass",
     ],
-    ctaLabel: "Try API Endpoints →",
-    ctaHref: "/sdk-mcp?plan=trial",
+    ctaLabel: "Start 14-Day Trial Key →",
+    ctaHref: "/pricing?plan=trial#console",
   },
   {
     id: "pro",
@@ -63,11 +63,11 @@ export const HOUSE_PRICING_TIERS: readonly HousePricingTier[] = [
     features: [
       "Dedicated API throughput & SLAs",
       "Batch wallet & overlap graph exports",
-      "Mainnet SPL USDC pass proposal",
+      "Live Mainnet SPL USDC pass checkout",
       "90-day snapshot archive access",
     ],
-    ctaLabel: "View Pro Spec →",
-    ctaHref: "/sdk-mcp?plan=pro",
+    ctaLabel: "Checkout 10 USDC Pass →",
+    ctaHref: "/pricing?plan=pro#console",
   },
   {
     id: "institutional",
@@ -84,8 +84,8 @@ export const HOUSE_PRICING_TIERS: readonly HousePricingTier[] = [
       "Multi-seat workspace & CSV feeds",
       "Priority integration review",
     ],
-    ctaLabel: "Explore Institutional →",
-    ctaHref: "/sdk-mcp?plan=institutional",
+    ctaLabel: "Checkout 50 USDC Pass →",
+    ctaHref: "/pricing?plan=institutional#console",
   },
 ] as const;
 
@@ -148,9 +148,9 @@ export function PricingSection({ compact = false }: { compact?: boolean }) {
       </div>
 
       <p className="pricing-honesty-note">
-        Public snapshot and read-only API endpoints are open today with zero billing
-        wall. Paid 10 / 50 USDC passes represent proposed metered production tiers for
-        high-frequency teams; no trade execution or copy-trading signals are offered.
+        Public snapshot verification stays free on the web. Sign in with Phantom or
+        Solflare below to mint instant Explorer / 14-day Pro Trial API keys or settle
+        10 / 50 Mainnet SPL USDC passes directly on-chain — zero copy-trading signals.
       </p>
     </section>
   );

@@ -18,6 +18,8 @@
     "mcp:build": "tsc -p mcp/tsconfig.json"
   },
   "dependencies": {
+    "@solana/spl-token": "^0.4.15",
+    "@solana/web3.js": "^1.99.0",
     "next": "^16.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
