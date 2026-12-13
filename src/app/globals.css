@@ -2885,6 +2885,10 @@ button.share-button:hover:not(:disabled) {
   padding: clamp(20px, 3vw, 28px);
 }
 
+.verdict-card .detail-lede {
+  max-width: 880px;
+}
+
 .verdict-card h1,
 .embed-card h1 {
   font-family: var(--disp);
@@ -2931,6 +2935,7 @@ button.share-button:hover:not(:disabled) {
 
 .wallet-evidence {
   margin-top: 32px;
+  max-width: 880px;
 }
 
 .evidence-head-row {
