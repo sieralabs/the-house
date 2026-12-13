@@ -30,8 +30,8 @@ export const HOUSE_PRICING_TIERS: readonly HousePricingTier[] = [
       "On-demand Solana RPC wallet check",
       "TypeScript SDK & stdio MCP access",
     ],
-    ctaLabel: "Mint Free API Key →",
-    ctaHref: "/pricing?plan=explorer#console",
+    ctaLabel: "Create Free API Key →",
+    ctaHref: "/dashboard?plan=explorer",
   },
   {
     id: "trial",
@@ -49,7 +49,7 @@ export const HOUSE_PRICING_TIERS: readonly HousePricingTier[] = [
       "Seamless upgrade to 10 USDC pass",
     ],
     ctaLabel: "Start 14-Day Trial Key →",
-    ctaHref: "/pricing?plan=trial#console",
+    ctaHref: "/dashboard?plan=trial",
   },
   {
     id: "pro",
@@ -67,7 +67,7 @@ export const HOUSE_PRICING_TIERS: readonly HousePricingTier[] = [
       "90-day snapshot archive access",
     ],
     ctaLabel: "Checkout 10 USDC Pass →",
-    ctaHref: "/pricing?plan=pro#console",
+    ctaHref: "/dashboard?plan=pro",
   },
   {
     id: "institutional",
@@ -85,7 +85,7 @@ export const HOUSE_PRICING_TIERS: readonly HousePricingTier[] = [
       "Priority integration review",
     ],
     ctaLabel: "Checkout 50 USDC Pass →",
-    ctaHref: "/pricing?plan=institutional#console",
+    ctaHref: "/dashboard?plan=institutional",
   },
 ] as const;
 

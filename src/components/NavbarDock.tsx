@@ -143,7 +143,8 @@ export function NavbarDock({
     routePath === "/docs" ||
     routePath === "/methodology" ||
     routePath === "/sdk-mcp" ||
-    routePath === "/pitch";
+    routePath === "/pitch" ||
+    routePath === "/dashboard";
   const pricingActive = isHome
     ? homeSection === "pricing"
     : routePath === "/pricing";
@@ -304,6 +305,17 @@ export function NavbarDock({
                 </div>
                 <div className="nav-mega-col">
                   <div className="nav-mega-label">Developers &amp; API</div>
+                  <Link
+                    href="/dashboard"
+                    className={routePath === "/dashboard" ? "active" : undefined}
+                    onClick={() => {
+                      setPinnedMenuPath(null);
+                      setHoverMenuPath(null);
+                    }}
+                  >
+                    <strong>API Keys Console</strong>
+                    <span>Ed25519 SIWS login, 14-day trial &amp; Mainnet USDC billing</span>
+                  </Link>
                   <Link
                     href="/sdk-mcp"
                     className={routePath === "/sdk-mcp" ? "active" : undefined}

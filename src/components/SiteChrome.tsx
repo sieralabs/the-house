@@ -107,6 +107,7 @@ export function SiteFooter({
           <Link href="/weekly">Weekly snapshot</Link>
           <Link href="/methodology">Methodology &amp; limits</Link>
           <Link href="/sdk-mcp">API / SDK / MCP</Link>
+          <Link href="/dashboard">API keys console</Link>
           <Link href="/pricing">Research tiers</Link>
           <a
             href="https://github.com/sieralabs/the-house"

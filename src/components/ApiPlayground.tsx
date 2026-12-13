@@ -89,6 +89,22 @@ function buildSdkSnippet(endpointPath: string): string {
   return `// ${pathname} has no dedicated SDK wrapper; call fetch() directly:\nconst res = await fetch("https://the-house.sieralabs.com${endpointPath}");\nconst data = await res.json();`;
 }
 
+export function extractSetApiKeyDetail(detail: unknown): string | null {
+  if (typeof detail === "string" && detail.trim().length > 0) {
+    return detail.trim();
+  }
+  if (
+    detail &&
+    typeof detail === "object" &&
+    "apiKey" in detail &&
+    typeof (detail as { apiKey?: unknown }).apiKey === "string"
+  ) {
+    const trimmed = (detail as { apiKey: string }).apiKey.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  return null;
+}
+
 export function ApiPlayground({ sampleWallet }: { sampleWallet: string }) {
   const presets = [
     { label: "/api/watchlist", path: "/api/watchlist" },
@@ -110,13 +126,26 @@ export function ApiPlayground({ sampleWallet }: { sampleWallet: string }) {
 
   useEffect(() => {
     function handleSetKey(event: Event) {
-      const detail = (event as CustomEvent<unknown>).detail;
-      if (typeof detail === "string" && detail.trim().length > 0) {
-        setApiKey(detail.trim());
+      const apiKeyValue = extractSetApiKeyDetail(
+        (event as CustomEvent<unknown>).detail,
+      );
+      if (apiKeyValue) {
+        setApiKey(apiKeyValue);
       }
     }
+    function handleClearKey() {
+      requestSeqRef.current += 1;
+      setRunning(false);
+      setError("");
+      setApiKey("");
+      setOutput(null);
+    }
     window.addEventListener("house:set-api-key", handleSetKey);
-    return () => window.removeEventListener("house:set-api-key", handleSetKey);
+    window.addEventListener("house:clear-api-key", handleClearKey);
+    return () => {
+      window.removeEventListener("house:set-api-key", handleSetKey);
+      window.removeEventListener("house:clear-api-key", handleClearKey);
+    };
   }, []);
 
   async function runRequest(targetPath?: string) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import {
   createTransferCheckedInstruction,
@@ -96,11 +96,37 @@ function shortAddr(addr: string): string {
   return `${addr.slice(0, 6)}…${addr.slice(-5)}`;
 }
 
+const PLAN_LABELS: Record<"explorer" | "pro_trial" | "pro" | "institutional", string> = {
+  explorer: "Free Explorer",
+  pro_trial: "14-Day Pro Trial",
+  pro: "Pro API",
+  institutional: "Institutional",
+};
+
+const COMPACT_ACCESS_TIERS: ReadonlyArray<{
+  id: "explorer" | "trial" | "pro" | "institutional";
+  name: string;
+  price: string;
+  rate: string;
+}> = [
+  { id: "explorer", name: "Free Explorer", price: "0 USDC / free", rate: "30 RPM · 10,000 / mo" },
+  { id: "trial", name: "Pro Trial (14d)", price: "0 USDC / 14d", rate: "300 RPM · 50,000 / mo" },
+  { id: "pro", name: "Pro API", price: "10 USDC / mo", rate: "300 RPM · 100,000 / mo" },
+  { id: "institutional", name: "Institutional", price: "50 USDC / mo", rate: "1,500 RPM · 2,000,000 / mo" },
+];
+
 export function BillingConsole({
   initialPlan = "explorer",
 }: {
   initialPlan?: string;
 }) {
+  const normalizedInitialPlan =
+    initialPlan === "trial" || initialPlan === "pro" || initialPlan === "institutional"
+      ? initialPlan
+      : "explorer";
+  const [selectedPlan, setSelectedPlan] = useState<
+    "explorer" | "trial" | "pro" | "institutional"
+  >(normalizedInitialPlan);
   const [statusLoading, setStatusLoading] = useState(true);
   const [treasury, setTreasury] = useState("283KaftTNJVVi1SX8JzGhK61L6e5AiUGXvdzte4mafsK");
   const [usdcMint, setUsdcMint] = useState("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
@@ -130,6 +156,7 @@ export function BillingConsole({
   const [busyAction, setBusyAction] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const authGenRef = useRef(0);
 
   const applyBillingSnapshot = useCallback(
     (payload: {
@@ -289,6 +316,7 @@ export function BillingConsole({
   }
 
   async function issueKey(activateTrial: boolean) {
+    const gen = authGenRef.current;
     setError("");
     setNotice("");
     setNewlyIssuedKey("");
@@ -306,6 +334,7 @@ export function BillingConsole({
         rawKey?: string;
         error?: string;
       };
+      if (gen !== authGenRef.current) return;
       if (!res.ok || !data.rawKey) {
         throw new Error(data.error ?? "Unable to issue API key.");
       }
@@ -320,9 +349,10 @@ export function BillingConsole({
       );
       await loadBillingState();
     } catch (err) {
+      if (gen !== authGenRef.current) return;
       setError(err instanceof Error ? err.message : "API key creation failed.");
     } finally {
-      setBusyAction("");
+      if (gen === authGenRef.current) setBusyAction("");
     }
   }
 
@@ -378,6 +408,7 @@ export function BillingConsole({
 
   async function confirmSignature(sig: string) {
     if (!activeIntent) return;
+    const gen = authGenRef.current;
     setError("");
     setNotice("");
     setBusyAction("confirm-tx");
@@ -395,6 +426,7 @@ export function BillingConsole({
         plan?: { tier: string; expiresAt: string };
         issuedKey?: { rawKey: string } | null;
       };
+      if (gen !== authGenRef.current) return;
       if (!res.ok) {
         throw new Error(data.error ?? "On-chain confirmation failed.");
       }
@@ -413,9 +445,10 @@ export function BillingConsole({
       );
       await loadBillingState();
     } catch (err) {
+      if (gen !== authGenRef.current) return;
       setError(err instanceof Error ? err.message : "Confirmation failed.");
     } finally {
-      setBusyAction("");
+      if (gen === authGenRef.current) setBusyAction("");
     }
   }
 
@@ -490,55 +523,71 @@ export function BillingConsole({
   }
 
   async function logout() {
-    await fetch("/api/billing/auth/logout", { method: "POST" });
-    setAuthenticated(false);
-    setWallet("");
-    setKeys([]);
-    setIntents([]);
-    setActiveIntent(null);
-    setNewlyIssuedKey("");
-    setNotice("Signed out.");
+    setError("");
+    setNotice("");
+    setBusyAction("logout");
+    try {
+      const res = await fetch("/api/billing/auth/logout", { method: "POST" });
+      if (!res.ok) {
+        throw new Error("Failed to sign out cleanly; please try again.");
+      }
+      authGenRef.current += 1;
+      setAuthenticated(false);
+      setWallet("");
+      setKeys([]);
+      setIntents([]);
+      setActiveIntent(null);
+      setNewlyIssuedKey("");
+      window.dispatchEvent(new CustomEvent("house:clear-api-key"));
+      setNotice("Signed out.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to sign out cleanly; please try again.",
+      );
+    } finally {
+      setBusyAction("");
+    }
   }
 
   const activeKeys = keys.filter((k) => !k.revokedAt);
+  const selectedTierMeta =
+    COMPACT_ACCESS_TIERS.find((tier) => tier.id === selectedPlan) ??
+    COMPACT_ACCESS_TIERS[0];
+  const nextGoalActionLabel =
+    selectedPlan === "explorer"
+      ? `Click "Create ${PLAN_LABELS[plan.tier]} Key" below`
+      : selectedPlan === "trial"
+        ? plan.trialUsed || plan.tier !== "explorer"
+          ? `Click "Create ${PLAN_LABELS[plan.tier]} Key" below`
+          : `Click "Start 14-Day Pro Trial Key (Free)" below`
+        : selectedPlan === "institutional"
+          ? `Click "Start 50 USDC Institutional Checkout →" below`
+          : `Click "Start 10 USDC Pro Checkout →" below`;
 
   return (
     <section
       className="billing-console-section"
       id="console"
-      aria-labelledby="billing-console-title"
+      aria-labelledby="billing-stats-title"
     >
-      <div className="billing-console-head">
-        <div>
-          <p className="eyebrow">Live Developer Console · Ed25519 + Mainnet USDC</p>
-          <h2 id="billing-console-title">
-            Issue metered API keys &amp; Mainnet USDC checkout
-          </h2>
-          <p className="api-pg-lede">
-            Sign in read-only with Phantom or Solflare (SIWS Ed25519) to issue
-            live <code>th_live_…</code> keys tracked in SQLite, activate a 14-day
-            Pro Trial, or settle Mainnet SPL USDC directly to treasury{" "}
-            <code>{shortAddr(treasury)}</code>.
-          </p>
+      <div className="billing-stats-strip" id="billing-stats-title">
+        <div className="billing-stat-chip">
+          <span>Active keys</span>
+          <strong>{stats.totalIssuedKeys.toLocaleString("en-US")}</strong>
         </div>
-
-        <div className="billing-stats-strip">
-          <div className="billing-stat-chip">
-            <span>Active keys</span>
-            <strong>{stats.totalIssuedKeys.toLocaleString("en-US")}</strong>
-          </div>
-          <div className="billing-stat-chip">
-            <span>14d trials</span>
-            <strong>{stats.activeTrialWallets.toLocaleString("en-US")}</strong>
-          </div>
-          <div className="billing-stat-chip">
-            <span>Paid passes</span>
-            <strong>{stats.confirmedPaidPasses.toLocaleString("en-US")}</strong>
-          </div>
-          <div className="billing-stat-chip">
-            <span>Metered calls</span>
-            <strong>{stats.totalMeteredRequests.toLocaleString("en-US")}</strong>
-          </div>
+        <div className="billing-stat-chip">
+          <span>14d trials</span>
+          <strong>{stats.activeTrialWallets.toLocaleString("en-US")}</strong>
+        </div>
+        <div className="billing-stat-chip">
+          <span>Paid passes</span>
+          <strong>{stats.confirmedPaidPasses.toLocaleString("en-US")}</strong>
+        </div>
+        <div className="billing-stat-chip">
+          <span>Metered calls</span>
+          <strong>{stats.totalMeteredRequests.toLocaleString("en-US")}</strong>
         </div>
       </div>
 
@@ -546,36 +595,59 @@ export function BillingConsole({
         {statusLoading ? (
           <p className="rpc-subtitle">Loading API key &amp; Mainnet billing state…</p>
         ) : !authenticated ? (
-          <div className="billing-signin-box">
-            <div>
-              <h3>Step 1 · Authenticate your Solana wallet</h3>
-              <p>
-                Connect Phantom or Solflare and sign an off-chain Ed25519 login
-                challenge (zero gas fee, zero token approval). Selected plan:{" "}
-                <strong>{initialPlan.toUpperCase()}</strong>.
+          <div className="billing-portal-grid">
+            <div className="billing-subcard">
+              <div className="pricing-tier-top">
+                <h2>Sign in with Solana Wallet</h2>
+                <span className="tier-pill ember">{selectedPlan.toUpperCase()}</span>
+              </div>
+              <p className="rpc-subtitle">
+                Sign a single-use Ed25519 challenge message off-chain to open your
+                API Key workspace — zero gas fee, zero email, and zero token approval.
               </p>
+              <div className="wallet-actions">
+                <button
+                  type="button"
+                  className="ember-btn"
+                  disabled={busyAction !== ""}
+                  onClick={() => void signInWithWallet("solflare")}
+                >
+                  {busyAction === "signin-solflare"
+                    ? "Signing in…"
+                    : "Connect & Sign in with Solflare"}
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busyAction !== ""}
+                  onClick={() => void signInWithWallet("phantom")}
+                >
+                  {busyAction === "signin-phantom"
+                    ? "Signing in…"
+                    : "Connect & Sign in with Phantom"}
+                </button>
+              </div>
             </div>
-            <div className="wallet-actions">
-              <button
-                type="button"
-                className="ember-btn"
-                disabled={busyAction !== ""}
-                onClick={() => void signInWithWallet("phantom")}
-              >
-                {busyAction === "signin-phantom"
-                  ? "Signing in…"
-                  : "Connect & Sign in with Phantom"}
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                disabled={busyAction !== ""}
-                onClick={() => void signInWithWallet("solflare")}
-              >
-                {busyAction === "signin-solflare"
-                  ? "Signing in…"
-                  : "Connect & Sign in with Solflare"}
-              </button>
+
+            <div className="billing-subcard">
+              <h2>Access Tiers Overview</h2>
+              <div className="billing-tier-grid" role="group" aria-label="Select access tier">
+                {COMPACT_ACCESS_TIERS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={selectedPlan === item.id}
+                    className={`billing-tier-pill${selectedPlan === item.id ? " active" : ""}`}
+                    onClick={() => setSelectedPlan(item.id)}
+                  >
+                    <div className="billing-tier-pill-head">
+                      <strong>{item.name}</strong>
+                      <span>{item.price}</span>
+                    </div>
+                    <small>{item.rate}</small>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         ) : (
@@ -584,197 +656,231 @@ export function BillingConsole({
               <div className="billing-wallet-badge">
                 <span className="live-dot" aria-hidden="true" />
                 <code>{shortAddr(wallet)}</code>
-                <span className="tier-pill ember">{plan.tier.replace("_", " ")}</span>
+                <span className="tier-pill ember">{PLAN_LABELS[plan.tier]}</span>
                 {plan.expiresAt && (
                   <small>expires {plan.expiresAt.slice(0, 10)}</small>
                 )}
+                <small>
+                  Selected goal: {selectedTierMeta.name} ({nextGoalActionLabel})
+                </small>
               </div>
-              <button type="button" className="secondary" onClick={() => void logout()}>
+              <button
+                type="button"
+                className="secondary"
+                disabled={busyAction !== ""}
+                onClick={() => void logout()}
+              >
                 Disconnect
               </button>
             </div>
 
-            {/* Key issuance */}
-            <div className="billing-subcard">
-              <h3>API Keys (Explorer / Trial / Paid)</h3>
-              <div className="billing-key-form">
-                <input
-                  type="text"
-                  value={keyLabel}
-                  onChange={(e) => setKeyLabel(e.target.value)}
-                  placeholder="Key label (e.g. Trading Bot)"
-                  aria-label="API key label"
-                />
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={busyAction !== ""}
-                  onClick={() => void issueKey(false)}
-                >
-                  {busyAction === "free-key"
-                    ? "Issuing…"
-                    : `Mint ${plan.tier === "explorer" ? "Explorer (0 USDC)" : plan.tier} Key`}
-                </button>
-                {!plan.trialUsed && plan.tier === "explorer" && (
+            <div className="billing-two-col">
+              {/* Key issuance */}
+              <div className="billing-subcard">
+                <h3>Create &amp; Manage API Keys</h3>
+                <p className="rpc-subtitle">
+                  Create a live <code>th_live_…</code> API key for SDK, MCP, or REST calls.
+                  Your key is auto-loaded into the Playground below.
+                </p>
+                <div className="billing-key-form">
+                  <input
+                    type="text"
+                    value={keyLabel}
+                    onChange={(e) => setKeyLabel(e.target.value)}
+                    placeholder="Key label (e.g. Trading Bot)"
+                    aria-label="API key label"
+                  />
                   <button
                     type="button"
-                    className="ember-btn"
+                    className={
+                      selectedPlan === "explorer" ||
+                      (selectedPlan === "trial" && (plan.trialUsed || plan.tier !== "explorer"))
+                        ? "ember-btn"
+                        : "secondary"
+                    }
                     disabled={busyAction !== ""}
-                    onClick={() => void issueKey(true)}
+                    onClick={() => void issueKey(false)}
                   >
-                    {busyAction === "trial-key"
-                      ? "Activating…"
-                      : "Start 14-Day Pro Trial Key (0 USDC)"}
+                    {busyAction === "free-key"
+                      ? "Creating…"
+                      : `Create ${PLAN_LABELS[plan.tier]} Key`}
                   </button>
+                  {!plan.trialUsed && plan.tier === "explorer" && (
+                    <button
+                      type="button"
+                      className={selectedPlan === "trial" ? "ember-btn" : "secondary"}
+                      disabled={busyAction !== ""}
+                      onClick={() => void issueKey(true)}
+                    >
+                      {busyAction === "trial-key"
+                        ? "Activating…"
+                        : "Start 14-Day Pro Trial Key (Free)"}
+                    </button>
+                  )}
+                </div>
+
+                {newlyIssuedKey && (
+                  <div className="billing-secret-box" role="status">
+                    <div>
+                      <small>Copy now — displayed once (loaded into Playground below):</small>
+                      <code>{newlyIssuedKey}</code>
+                    </div>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(newlyIssuedKey);
+                        setCopiedKey(true);
+                        window.setTimeout(() => setCopiedKey(false), 1800);
+                      }}
+                    >
+                      {copiedKey ? "Copied ✓" : "Copy key"}
+                    </button>
+                  </div>
+                )}
+
+                {activeKeys.length > 0 && (
+                  <div className="billing-key-list">
+                    {activeKeys.map((k) => (
+                      <div className="billing-key-row" key={k.id}>
+                        <div>
+                          <strong>{k.label}</strong>{" "}
+                          <code>{k.keyPrefix}…</code>
+                          <small>
+                            {PLAN_LABELS[k.tier]} · {k.rpmLimit} req/min ·{" "}
+                            {k.monthUsage.toLocaleString("en-US")}/
+                            {k.monthlyQuota.toLocaleString("en-US")} calls this month
+                          </small>
+                        </div>
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={busyAction !== ""}
+                          onClick={() => void revokeKey(k.id)}
+                        >
+                          Revoke
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
 
-              {newlyIssuedKey && (
-                <div className="billing-secret-box" role="status">
-                  <div>
-                    <small>Copy now — displayed once (loaded into Playground below):</small>
-                    <code>{newlyIssuedKey}</code>
-                  </div>
+              {/* Mainnet USDC checkout */}
+              <div className="billing-subcard">
+                <h3>Mainnet SPL USDC Upgrade</h3>
+                <p className="rpc-subtitle">
+                  Creates an intent-bound Mainnet USDC transfer (mint{" "}
+                  <code>{shortAddr(usdcMint)}</code>) to treasury{" "}
+                  <code>{shortAddr(treasury)}</code> and verifies it on-chain via
+                  Solana RPC before upgrading active keys.
+                </p>
+                <div className="wallet-actions">
                   <button
                     type="button"
-                    className="secondary"
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(newlyIssuedKey);
-                      setCopiedKey(true);
-                      window.setTimeout(() => setCopiedKey(false), 1800);
-                    }}
+                    className={selectedPlan === "institutional" ? "secondary" : "ember-btn"}
+                    disabled={busyAction !== ""}
+                    onClick={() => void startCheckoutIntent("pro")}
                   >
-                    {copiedKey ? "Copied ✓" : "Copy key"}
+                    {busyAction === "intent-pro"
+                      ? "Starting…"
+                      : "Start 10 USDC Pro Checkout →"}
+                  </button>
+                  <button
+                    type="button"
+                    className={selectedPlan === "institutional" ? "ember-btn" : "secondary"}
+                    disabled={busyAction !== ""}
+                    onClick={() => void startCheckoutIntent("institutional")}
+                  >
+                    {busyAction === "intent-institutional"
+                      ? "Starting…"
+                      : "Start 50 USDC Institutional Checkout →"}
                   </button>
                 </div>
-              )}
 
-              {activeKeys.length > 0 && (
-                <div className="billing-key-list">
-                  {activeKeys.map((k) => (
-                    <div className="billing-key-row" key={k.id}>
-                      <div>
-                        <strong>{k.label}</strong>{" "}
-                        <code>{k.keyPrefix}…</code>
-                        <small>
-                          {k.tier} · {k.rpmLimit} req/min ·{" "}
-                          {k.monthUsage.toLocaleString("en-US")}/
-                          {k.monthlyQuota.toLocaleString("en-US")} calls this month
-                        </small>
-                      </div>
+                {activeIntent && (
+                  <div className="billing-intent-box">
+                    <div className="billing-intent-meta">
+                      <span>
+                        Amount: <strong>{activeIntent.priceUsdc} USDC</strong>
+                      </span>
+                      <span>
+                        Memo: <code>{activeIntent.memo}</code>
+                      </span>
+                      <span>
+                        Treasury ATA: <code>{activeIntent.treasuryUsdcAta}</code>
+                      </span>
+                    </div>
+                    <div className="billing-confirm-row">
+                      <button
+                        type="button"
+                        className="ember-btn"
+                        disabled={busyAction !== ""}
+                        onClick={() => void payWithConnectedWallet()}
+                      >
+                        {busyAction === "wallet-pay"
+                          ? "Sending USDC…"
+                          : `Send ${activeIntent.priceUsdc} USDC with Wallet →`}
+                      </button>
                       <button
                         type="button"
                         className="secondary"
                         disabled={busyAction !== ""}
-                        onClick={() => void revokeKey(k.id)}
+                        onClick={() => {
+                          setActiveIntent(null);
+                          setManualTxSig("");
+                          setError("");
+                          setNotice("Dismissed pending checkout.");
+                        }}
                       >
-                        Revoke
+                        Dismiss
                       </button>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                    <div className="billing-confirm-row">
+                      <input
+                        type="text"
+                        value={manualTxSig}
+                        onChange={(e) => setManualTxSig(e.target.value)}
+                        placeholder="Or paste confirmed Mainnet tx signature…"
+                        aria-label="Mainnet transaction signature"
+                      />
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={busyAction !== "" || !manualTxSig.trim()}
+                        onClick={() => void confirmSignature(manualTxSig)}
+                      >
+                        {busyAction === "confirm-tx" ? "Verifying…" : "Verify Tx"}
+                      </button>
+                    </div>
+                  </div>
+                )}
 
-            {/* Mainnet USDC checkout */}
-            <div className="billing-subcard">
-              <h3>Mainnet SPL USDC Pass Checkout</h3>
-              <p className="rpc-subtitle">
-                Creates an intent-bound Mainnet USDC transfer (mint{" "}
-                <code>{shortAddr(usdcMint)}</code>) to treasury{" "}
-                <code>{shortAddr(treasury)}</code> and verifies the on-chain
-                transaction via Solana RPC before upgrading your active keys.
-              </p>
-              <div className="wallet-actions">
-                <button
-                  type="button"
-                  className="ember-btn"
-                  disabled={busyAction !== ""}
-                  onClick={() => void startCheckoutIntent("pro")}
-                >
-                  {busyAction === "intent-pro"
-                    ? "Creating…"
-                    : "Create 10 USDC Pro Intent →"}
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={busyAction !== ""}
-                  onClick={() => void startCheckoutIntent("institutional")}
-                >
-                  {busyAction === "intent-institutional"
-                    ? "Creating…"
-                    : "Create 50 USDC Institutional Intent →"}
-                </button>
+                {intents.some((i) => i.status === "confirmed") && (
+                  <div className="billing-receipts">
+                    {intents
+                      .filter((i) => i.status === "confirmed")
+                      .map((i) => (
+                        <div className="billing-key-row" key={i.id}>
+                          <span>
+                            Confirmed {PLAN_LABELS[i.tier]} ({i.priceUsdc} USDC) ·{" "}
+                            <code>{i.memo}</code>
+                          </span>
+                          {i.txSignature && (
+                            <a
+                              href={`https://solscan.io/tx/${encodeURIComponent(i.txSignature)}`}
+                              target="_blank"
+                              rel="noreferrer noopener"
+                              className="text-action"
+                            >
+                              Solscan ↗
+                            </a>
+                          )}
+                        </div>
+                      ))}
+                  </div>
+                )}
               </div>
-
-              {activeIntent && (
-                <div className="billing-intent-box">
-                  <div className="billing-intent-meta">
-                    <span>
-                      Amount: <strong>{activeIntent.priceUsdc} USDC</strong>
-                    </span>
-                    <span>
-                      Memo: <code>{activeIntent.memo}</code>
-                    </span>
-                    <span>
-                      Treasury ATA: <code>{activeIntent.treasuryUsdcAta}</code>
-                    </span>
-                  </div>
-                  <div className="billing-confirm-row">
-                    <button
-                      type="button"
-                      className="ember-btn"
-                      disabled={busyAction !== ""}
-                      onClick={() => void payWithConnectedWallet()}
-                    >
-                      {busyAction === "wallet-pay"
-                        ? "Sending USDC…"
-                        : `Send ${activeIntent.priceUsdc} USDC with Wallet →`}
-                    </button>
-                    <input
-                      type="text"
-                      value={manualTxSig}
-                      onChange={(e) => setManualTxSig(e.target.value)}
-                      placeholder="Or paste confirmed Mainnet tx signature…"
-                      aria-label="Mainnet transaction signature"
-                    />
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={busyAction !== "" || !manualTxSig.trim()}
-                      onClick={() => void confirmSignature(manualTxSig)}
-                    >
-                      {busyAction === "confirm-tx" ? "Verifying…" : "Verify Tx"}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {intents.some((i) => i.status === "confirmed") && (
-                <div className="billing-receipts">
-                  {intents
-                    .filter((i) => i.status === "confirmed")
-                    .map((i) => (
-                      <div className="billing-key-row" key={i.id}>
-                        <span>
-                          Confirmed {i.tier} ({i.priceUsdc} USDC) ·{" "}
-                          <code>{i.memo}</code>
-                        </span>
-                        {i.txSignature && (
-                          <a
-                            href={`https://solscan.io/tx/${encodeURIComponent(i.txSignature)}`}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                            className="text-action"
-                          >
-                            Solscan ↗
-                          </a>
-                        )}
-                      </div>
-                    ))}
-                </div>
-              )}
             </div>
           </div>
         )}

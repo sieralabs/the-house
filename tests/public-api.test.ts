@@ -8,6 +8,7 @@ import {
   publicWeekly,
   qualifiedRepeatWinnerRank,
 } from "@/lib/public-api";
+import { extractSetApiKeyDetail } from "@/components/ApiPlayground";
 
 describe("public snapshot API payloads", () => {
   it("returns watchlist rows with snapshot metadata and no win-rate fabrication", () => {
@@ -127,5 +128,12 @@ describe("public snapshot API payloads", () => {
     expect(tk.coverage?.gaps).toHaveLength(2);
     expect(tk.coverage?.gaps.join(" ")).not.toContain("CoinGecko status 404");
     expect(wk.coverage?.gaps).toEqual(wk.coverageSummary.gaps);
+  });
+
+  it("extracts API key values from both string and { apiKey } playground events", () => {
+    expect(extractSetApiKeyDetail("th_live_abc")).toBe("th_live_abc");
+    expect(extractSetApiKeyDetail({ apiKey: " th_live_xyz " })).toBe("th_live_xyz");
+    expect(extractSetApiKeyDetail({ apiKey: "   " })).toBeNull();
+    expect(extractSetApiKeyDetail(null)).toBeNull();
   });
 });

@@ -3514,9 +3514,110 @@ button.share-button:hover:not(:disabled) {
 }
 
 /* Mainnet USDC Checkout & Metered API Key Console */
+.dashboard-top-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pricing-console-cta {
+  margin-top: 26px;
+  padding: 20px 22px;
+  border-radius: 18px;
+  border: 1px solid var(--line-hair);
+  background: var(--char-900);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pricing-console-cta h2 {
+  margin: 0 0 6px;
+  font-family: var(--disp);
+  font-size: 1.08rem;
+}
+
+.pricing-console-cta p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.5;
+  max-width: 58ch;
+}
+
 .billing-console-section {
-  padding: 36px 0 18px;
-  border-top: 1px solid var(--line-hair);
+  padding: 22px 0 18px;
+}
+
+.billing-portal-grid,
+.billing-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.billing-portal-grid h2 {
+  margin: 0;
+  font-family: var(--disp);
+  font-size: 1.02rem;
+}
+
+.billing-tier-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.billing-tier-pill {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line-hair);
+  background: var(--char-900);
+  color: var(--cream-50);
+  text-align: left;
+  display: grid;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.billing-tier-pill:hover {
+  border-color: var(--line-mid);
+}
+
+.billing-tier-pill.active {
+  border-color: var(--ember-line);
+  background: var(--ember-soft);
+}
+
+.billing-tier-pill-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.billing-tier-pill-head strong {
+  font-family: var(--disp);
+  font-size: 0.88rem;
+}
+
+.billing-tier-pill-head span {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  color: var(--ember-400);
+}
+
+.billing-tier-pill small {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--muted);
 }
 
 .billing-stats-strip {
@@ -3746,6 +3847,10 @@ button.share-button:hover:not(:disabled) {
 }
 
 @media (max-width: 1020px) {
+  .billing-portal-grid,
+  .billing-two-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .pricing-tiers-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -3756,7 +3861,8 @@ button.share-button:hover:not(:disabled) {
   .billing-stats-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .pricing-tiers-grid {
+  .pricing-tiers-grid,
+  .billing-tier-grid {
     grid-template-columns: 1fr;
   }
   .api-pg-console,
