@@ -74,7 +74,7 @@ The main routes are:
 
 The contract parser rejects malformed snapshot fields instead of coercing them. The loader falls back to the fixture when a runtime snapshot cannot be parsed.
 
-## Public read API and TypeScript SDK
+## Public read API, SDK, and MCP
 
 The public API is read-only and serves the already loaded snapshot; it does not call CoinGecko or another provider at request time. Every response carries `generatedAt`, `source`, `analysisWindow`, and `coverage`.
 
@@ -86,6 +86,8 @@ The public API is read-only and serves the already loaded snapshot; it does not 
 `winRatePercent` is always `null` in public API responses because the current snapshot does not support a complete per-wallet outcome denominator. Token evidence is partial and must be rendered honestly; in the 13 December 2026 schema-version-2 snapshot, House-sold coverage is `0/300`, so clients must not infer or fabricate that metric.
 
 The typed TypeScript client lives in [`sdk/`](sdk/) as `@sieralabsthehouse/sdk`. It defaults to `https://the-house.sieralabs.com` and exposes `watchlist()`, `tokens()`, `weekly()`, and `wallet(address)` methods. Build it with `npm run sdk:build`; see [`sdk/README.md`](sdk/README.md) for the live example.
+
+The stdio MCP server lives in [`mcp/`](mcp/) as `@sieralabsthehouse/mcp`. It answers `initialize` and `tools/list` and exposes read-only `watchlist`, `tokens`, `weekly`, and `wallet` tools. Build it with `npm run mcp:build`; see [`mcp/README.md`](mcp/README.md) for client configuration. The published package metadata contains no `workspace:*` dependency. The `/sdk-mcp` page in the app summarizes the same public interfaces and their evidence limits.
 
 ## CoinGecko API usage
 

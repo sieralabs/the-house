@@ -35,5 +35,6 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run sdk:build
+      - run: npm run mcp:build
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
