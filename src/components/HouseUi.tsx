@@ -15,13 +15,9 @@ import {
   positivePnlOutlierThreshold,
   topTraderProfitShare,
 } from "@/lib/analytics";
+import { formatRealizedUsd } from "@/lib/format";
 
 const numberFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
-const currencyFormatter = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
 
 function formatNumber(value: number | null, suffix = "") {
   return value === null || !Number.isFinite(value)
@@ -30,9 +26,7 @@ function formatNumber(value: number | null, suffix = "") {
 }
 
 function formatUsd(value: number | null) {
-  return value === null || !Number.isFinite(value)
-    ? "—"
-    : currencyFormatter.format(value);
+  return formatRealizedUsd(value);
 }
 
 function shortAddress(address: string | null) {
@@ -132,6 +126,10 @@ export function WalletRow({
 
 export function WalletVerdictCard({ snapshot }: { snapshot: WalletVerdictSnapshot }) {
   const isReady = snapshot.status === "ready" && snapshot.address;
+  const isTrackedPeerOnly =
+    Boolean(isReady) && snapshot.verdict === "insufficient-data";
+  const resolvedSourceLabel =
+    snapshot.source === "fixture" ? "Fixture demo" : "CoinGecko snapshot";
   return (
     <article className="verdict-card" aria-labelledby="verdict-title">
       <div className="verdict-topline">
@@ -145,14 +143,26 @@ export function WalletVerdictCard({ snapshot }: { snapshot: WalletVerdictSnapsho
           ? "Qualified exit-liquidity pattern"
           : snapshot.verdict === "not-qualified"
             ? "Not qualified"
-            : snapshot.verdict === "insufficient-data"
-              ? "Insufficient data"
-              : isReady
-                ? "A wallet worth watching"
-                : "Wallet verdict unavailable"}
+            : isTrackedPeerOnly
+              ? "Observed top-trader wallet"
+              : snapshot.verdict === "insufficient-data"
+                ? "Insufficient data"
+                : isReady
+                  ? "A wallet worth watching"
+                  : "Wallet verdict unavailable"}
       </h1>
       <p className="verdict-address">{shortAddress(snapshot.address)}</p>
-      {snapshot.reason && <p className="detail-lede">{snapshot.reason}</p>}
+      {isTrackedPeerOnly ? (
+        <p className="detail-lede">
+          Recorded across {formatNumber(snapshot.tokenCount)} snapshot token
+          {snapshot.tokenCount === 1 ? "" : "s"} with{" "}
+          {formatUsd(snapshot.realizedPnlUsd)} observed realized PnL. Counterparty
+          user-loss comparison data is unavailable in this snapshot
+          (exit-liquidity verdict: insufficient-data).
+        </p>
+      ) : (
+        snapshot.reason && <p className="detail-lede">{snapshot.reason}</p>
+      )}
       {snapshot.dataQualityNote && (
         <StateMessage state="empty" title="Outlier withheld" detail={snapshot.dataQualityNote} />
       )}
@@ -178,7 +188,7 @@ export function WalletVerdictCard({ snapshot }: { snapshot: WalletVerdictSnapsho
           detail="This card stays data-bound. Connect a typed snapshot to render a verdict; no signing or inference happens here."
         />
       )}
-      <p className="card-footnote">The House · snapshot source: {snapshot.source}</p>
+      <p className="card-footnote">The House · {resolvedSourceLabel}</p>
     </article>
   );
 }

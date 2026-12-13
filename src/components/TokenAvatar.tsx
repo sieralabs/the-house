@@ -11,11 +11,12 @@ export function TokenAvatar({
   symbol: string;
   logoUrl?: string | null;
   index?: number;
-  size?: "md" | "lg";
+  size?: "sm" | "md" | "lg";
 }) {
   const [failed, setFailed] = useState(false);
   const toneClass = index % 3 === 1 ? " tone-1" : index % 3 === 2 ? " tone-2" : "";
-  const sizeClass = size === "lg" ? " token-mark-lg" : "";
+  const sizeClass =
+    size === "lg" ? " token-mark-lg" : size === "sm" ? " token-mark-sm" : "";
   const showImage = Boolean(logoUrl && logoUrl.startsWith("https://") && !failed);
 
   return (

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { HouseSnapshot } from "@/lib/contracts";
 import { sanitizeDisplayText } from "@/lib/sanitize";
+import { formatRealizedUsd } from "@/lib/format";
 
 export interface WatchlistRowItem {
   address: string;
@@ -42,12 +43,6 @@ interface WorkspaceProps {
   excludedOutliers: number;
 }
 
-const currencyFmt = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
-
 const numberFmt = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 
 function shortAddr(addr: string) {
@@ -55,7 +50,7 @@ function shortAddr(addr: string) {
 }
 
 function formatUsd(val: number | null) {
-  return val === null || !Number.isFinite(val) ? "—" : currencyFmt.format(val);
+  return formatRealizedUsd(val);
 }
 
 const DONUT_COLORS = [

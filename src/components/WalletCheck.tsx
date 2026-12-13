@@ -10,6 +10,7 @@ import {
   type WalletProviderName,
 } from "@/lib/wallet";
 import { sanitizeDisplayText } from "@/lib/sanitize";
+import { formatRealizedUsd } from "@/lib/format";
 
 declare global {
   interface Window {
@@ -23,9 +24,7 @@ function sourceLabel(source: WalletCheckResponse["snapshot"]["source"]) {
 }
 
 function formatUsd(value: number | null) {
-  return value === null
-    ? "Unavailable"
-    : `${value < 0 ? "−" : ""}$${Math.abs(value).toLocaleString()}`;
+  return formatRealizedUsd(value, "Unavailable");
 }
 
 function shortAddr(address: string) {

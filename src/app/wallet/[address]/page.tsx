@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { SiteNavbar, SiteFooter } from "@/components/SiteChrome";
 import { WalletVerdictCard, StateMessage } from "@/components/HouseUi";
+import { TokenAvatar } from "@/components/TokenAvatar";
 import { getSnapshot } from "@/lib/server/snapshot";
+import { getTokenLogos } from "@/lib/server/token-logos";
 import { walletVerdictFromSnapshot } from "@/lib/ui";
 import { isValidSolanaAddress } from "@/lib/wallet";
 import {
@@ -13,17 +15,12 @@ import {
   positivePnlOutlierThreshold,
 } from "@/lib/analytics";
 import { sanitizeDisplayText } from "@/lib/sanitize";
+import { formatRealizedUsd } from "@/lib/format";
 
-const currencyFormatter = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
+export const dynamic = "force-dynamic";
 
 function formatUsd(value: number | null) {
-  return value === null || !Number.isFinite(value)
-    ? "Unavailable"
-    : currencyFormatter.format(value);
+  return formatRealizedUsd(value, "Unavailable");
 }
 
 export default async function WalletPage({
@@ -33,6 +30,7 @@ export default async function WalletPage({
 }) {
   const { address } = await params;
   const snapshot = getSnapshot();
+  const tokenLogos = getTokenLogos();
   const sourceText =
     snapshot.source === "fixture" ? "Fixture demo" : "CoinGecko snapshot";
   const decodedAddress = decodeURIComponent(address);
@@ -94,20 +92,24 @@ export default async function WalletPage({
               {snapshot.analysisWindow} snapshot.
             </p>
             <div className="evidence-list">
-              {evidenceRows.map((observation) => {
+              {evidenceRows.map((observation, index) => {
                 const token = tokenById.get(observation.tokenId);
                 const sym = sanitizeDisplayText(observation.tokenSymbol);
+                const logoUrl = token?.mint ? (tokenLogos[token.mint] ?? null) : null;
                 return (
                   <div className="evidence-row" key={observation.tokenId}>
-                    <strong>
-                      {token ? (
-                        <Link href={`/token/${encodeURIComponent(token.mint ?? token.id)}`}>
-                          {sym}
-                        </Link>
-                      ) : (
-                        sym
-                      )}
-                    </strong>
+                    <span className="evidence-token-cell">
+                      <TokenAvatar symbol={sym} logoUrl={logoUrl} index={index} size="sm" />
+                      <strong>
+                        {token ? (
+                          <Link href={`/token/${encodeURIComponent(token.mint ?? token.id)}`}>
+                            {sym}
+                          </Link>
+                        ) : (
+                          sym
+                        )}
+                      </strong>
+                    </span>
                     <span>
                       Observed realized PnL {formatUsd(observation.repeatWinnerPnlUsd)}
                     </span>

@@ -1038,6 +1038,23 @@ button.share-button:hover:not(:disabled) {
   font-size: 1.25rem;
 }
 
+.token-mark.token-mark-sm {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-size: 0.72rem;
+}
+
+.token-mark.token-mark-sm.has-logo img {
+  border-radius: 6px;
+}
+
+.evidence-token-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .token-detail-head {
   display: flex;
   align-items: center;
