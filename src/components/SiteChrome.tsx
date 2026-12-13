@@ -100,6 +100,9 @@ export function SiteFooter({
           {analysisWindow}
         </span>
         <div className="footer-links">
+          <Link href="/docs">Documentation</Link>
+          <a href="/api/docs">Swagger API</a>
+          <a href="/api/docs/json">OpenAPI JSON</a>
           <Link href="/weekly">Weekly snapshot</Link>
           <Link href="/methodology">Methodology &amp; limits</Link>
           <Link href="/sdk-mcp">API / SDK / MCP</Link>

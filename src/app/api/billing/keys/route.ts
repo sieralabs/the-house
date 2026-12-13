@@ -75,17 +75,20 @@ export async function DELETE(request: Request) {
   const walletOrErr = requireSessionWallet(request);
   if (walletOrErr instanceof NextResponse) return walletOrErr;
 
-  let body: unknown;
-  try {
-    body = await readJsonBody(request, 512);
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  const queryId = new URL(request.url).searchParams.get("id");
+  let keyId: unknown = queryId;
+  if (!queryId) {
+    let body: unknown;
+    try {
+      body = await readJsonBody(request, 512);
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+    }
+    keyId =
+      body && typeof body === "object" && !Array.isArray(body)
+        ? (body as { id?: unknown }).id
+        : null;
   }
-
-  const keyId =
-    body && typeof body === "object" && !Array.isArray(body)
-      ? (body as { id?: unknown }).id
-      : null;
 
   const res = getBillingKeystore().revokeApiKey(
     walletOrErr,

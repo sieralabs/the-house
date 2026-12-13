@@ -37,7 +37,10 @@ export default function SdkMcpPage() {
         <p className="methodology-lede">
           The public interfaces read the already published snapshot. They do not
           call CoinGecko at request time, do not sign wallet transactions, and do
-          not fill unsupported fields.
+          not fill unsupported fields. Interactive docs:{" "}
+          <Link href="/docs">GitBook Handbook (/docs)</Link> ·{" "}
+          <a href="/api/docs">Swagger UI (/api/docs)</a> ·{" "}
+          <a href="/api/docs/json">OpenAPI JSON (/api/docs/json)</a>.
         </p>
 
         <section className="methodology-grid">

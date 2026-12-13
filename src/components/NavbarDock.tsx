@@ -108,6 +108,7 @@ export function NavbarDock({
   const weeklyActive = routePath === "/weekly";
   const methodologyActive = routePath === "/methodology";
   const sdkMcpActive = routePath === "/sdk-mcp";
+  const docsActive = routePath === "/docs";
   const pricingActive = isHome
     ? homeSection === "pricing"
     : routePath === "/pricing";
@@ -185,6 +186,12 @@ export function NavbarDock({
               href="/sdk-mcp"
             >
               SDK / MCP
+            </Link>
+            <Link
+              className={docsActive ? "active" : undefined}
+              href="/docs"
+            >
+              Docs
             </Link>
             <a
               className={pricingActive ? "active" : undefined}
