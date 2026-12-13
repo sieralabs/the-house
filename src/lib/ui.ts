@@ -6,6 +6,9 @@ export interface WalletVerdictSnapshot {
   address: string | null;
   status: ViewState;
   rank?: number | null;
+  watchlistRank?: number | null;
+  totalQualified?: number | null;
+  totalWallets?: number | null;
   realizedPnlUsd: number | null;
   winRatePercent: number | null;
   tokenCount: number | null;

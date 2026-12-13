@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { snapshot } from "@/data/snapshot";
-import { parseTokenQuery, publicTokens, publicWallet, publicWatchlist, publicWeekly } from "@/lib/public-api";
+import {
+  parseTokenQuery,
+  publicTokens,
+  publicWallet,
+  publicWatchlist,
+  publicWeekly,
+  qualifiedRepeatWinnerRank,
+} from "@/lib/public-api";
 
 describe("public snapshot API payloads", () => {
   it("returns watchlist rows with snapshot metadata and no win-rate fabrication", () => {
@@ -48,6 +55,19 @@ describe("public snapshot API payloads", () => {
   it("returns wallet evidence with metadata and null public win rate", () => {
     const response = publicWallet(snapshot, snapshot.wallets[0].address);
     expect(response.generatedAt).toBe(snapshot.generatedAt);
+    expect(qualifiedRepeatWinnerRank(snapshot, snapshot.wallets[0].address)).toEqual({
+      watchlistRank: 1,
+      totalQualified: 1,
+      totalWallets: 1,
+      snapshotRank: 1,
+    });
+    expect(qualifiedRepeatWinnerRank(snapshot, "11111111111111111111111111111112")).toEqual({
+      watchlistRank: null,
+      totalQualified: 1,
+      totalWallets: 1,
+      snapshotRank: null,
+    });
+  });
     expect(response.qualifiedRepeatWinner).toBe(true);
     expect(response.wallet?.winRatePercent).toBeNull();
     expect(response.evidence?.observations).toHaveLength(3);

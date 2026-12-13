@@ -218,7 +218,11 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
 
   const coverageSub = props.coverageComplete
     ? "Target universe verified"
-    : "Check weekly gaps report";
+    : props.coverageNumerator !== null &&
+        props.coverageDenominator !== null &&
+        props.coverageNumerator >= props.coverageDenominator
+      ? "Tokens validated · Partial enrichment gaps"
+      : "Partial token universe · Check gaps";
 
   return (
     <section
@@ -678,7 +682,12 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
             </div>
           </div>
 
-          <p className="ws-kpi-note">{coverageSub} · No missing data fabricated.</p>
+          <p className="ws-kpi-note">
+            {coverageSub} ·{" "}
+            <Link href="/weekly" className="ws-note-link">
+              Weekly gaps →
+            </Link>
+          </p>
         </div>
       </div>
     </section>

@@ -123,7 +123,7 @@ export default function WeeklyReportPage() {
           </article>
 
           <article>
-            <h2>Repeat-winner screen</h2>
+            <h2>Repeat-winner screen (N ≥ 2)</h2>
             {winners.length ? (
               <div className="weekly-winner-list">
                 {winners.map((wallet, idx) => {

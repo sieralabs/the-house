@@ -120,6 +120,40 @@ function walletRow(snapshot: HouseSnapshot, wallet: HouseSnapshot["wallets"][num
   };
 }
 
+export interface QualifiedWatchlistRankInfo {
+  watchlistRank: number | null;
+  totalQualified: number;
+  totalWallets: number;
+  snapshotRank: number | null;
+}
+
+/**
+ * Computes a wallet's 1-based rank within the N >= 3 repeat-winner
+ * watchlist alongside its raw snapshot rank across all screened wallets.
+ */
+export function qualifiedRepeatWinnerRank(
+  snapshot: HouseSnapshot,
+  address: string,
+): QualifiedWatchlistRankInfo {
+  const threshold = positivePnlOutlierThreshold(snapshot.wallets);
+  const qualified = snapshot.wallets.filter(
+    (wallet) =>
+      positiveCount(snapshot, wallet) >= 3 &&
+      wallet.realizedPnlUsd !== null &&
+      Number.isFinite(wallet.realizedPnlUsd) &&
+      wallet.realizedPnlUsd > 0 &&
+      !isWalletPnlStatisticalOutlier(wallet, threshold),
+  );
+  const watchlistIndex = qualified.findIndex((wallet) => wallet.address === address);
+  const rawWallet = snapshot.wallets.find((wallet) => wallet.address === address);
+  return {
+    watchlistRank: watchlistIndex >= 0 ? watchlistIndex + 1 : null,
+    totalQualified: qualified.length,
+    totalWallets: snapshot.wallets.length,
+    snapshotRank: rawWallet?.rank ?? null,
+  };
+}
+
 export function publicWatchlist(snapshot: HouseSnapshot, limit = 5): PublicWatchlistResponse {
   const threshold = positivePnlOutlierThreshold(snapshot.wallets);
   const positiveWinners = snapshot.wallets.filter((wallet) => positiveCount(snapshot, wallet) >= 3 && wallet.realizedPnlUsd !== null && Number.isFinite(wallet.realizedPnlUsd) && wallet.realizedPnlUsd > 0);

@@ -17,6 +17,7 @@ import {
 } from "@/lib/analytics";
 import { sanitizeDisplayText } from "@/lib/sanitize";
 import { formatRealizedUsd } from "@/lib/format";
+import { qualifiedRepeatWinnerRank } from "@/lib/public-api";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +63,9 @@ export default async function WalletPage({
     wallet && unsupportedOutlier
       ? { ...wallet, realizedPnlUsd: null, winRatePercent: null }
       : wallet;
+  const rankInfo = isValidSolanaAddress(decodedAddress)
+    ? qualifiedRepeatWinnerRank(snapshot, decodedAddress)
+    : null;
   const evidenceRows = evidence?.observations ?? [];
   const tokenById = new Map(snapshot.tokens.map((token) => [token.id, token]));
 
@@ -76,6 +80,9 @@ export default async function WalletPage({
         <WalletVerdictCard
           snapshot={{
             ...walletVerdictFromSnapshot(walletForCard, snapshot.source),
+            watchlistRank: unsupportedOutlier ? null : rankInfo?.watchlistRank ?? null,
+            totalQualified: rankInfo?.totalQualified ?? null,
+            totalWallets: rankInfo?.totalWallets ?? snapshot.wallets.length,
             verdict: verdict.verdict,
             reason: verdict.reason,
             dataQualityNote: unsupportedOutlier
