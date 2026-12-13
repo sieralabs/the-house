@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import {
+  createAssociatedTokenAccountIdempotentInstruction,
   createTransferCheckedInstruction,
   getAssociatedTokenAddressSync,
+  TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
 
 interface BillingStats {
@@ -492,6 +494,13 @@ export function BillingConsole({
         recentBlockhash: bhJson.blockhash,
       });
       tx.add(
+        createAssociatedTokenAccountIdempotentInstruction(
+          ownerPk,
+          treasuryAta,
+          treasuryPk,
+          mintPk,
+          TOKEN_PROGRAM_ID,
+        ),
         createTransferCheckedInstruction(
           senderAta,
           mintPk,
@@ -499,6 +508,8 @@ export function BillingConsole({
           ownerPk,
           BigInt(activeIntent.amountAtomic),
           6,
+          [],
+          TOKEN_PROGRAM_ID,
         ),
         new TransactionInstruction({
           keys: [{ pubkey: ownerPk, isSigner: true, isWritable: false }],
