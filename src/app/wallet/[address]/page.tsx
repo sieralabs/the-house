@@ -1,13 +1,30 @@
+import Link from "next/link";
+import { SiteNavbar, SiteFooter } from "@/components/SiteChrome";
 import { WalletVerdictCard, StateMessage } from "@/components/HouseUi";
 import { getSnapshot } from "@/lib/server/snapshot";
 import { walletVerdictFromSnapshot } from "@/lib/ui";
 import { isValidSolanaAddress } from "@/lib/wallet";
-import { comparisonEvidenceForWallet, evaluateWalletEvidence } from "@/lib/server/wallet-verdict";
-import { isWalletPnlStatisticalOutlier, positivePnlOutlierThreshold } from "@/lib/analytics";
-import Link from "next/link";
+import {
+  comparisonEvidenceForWallet,
+  evaluateWalletEvidence,
+} from "@/lib/server/wallet-verdict";
+import {
+  isWalletPnlStatisticalOutlier,
+  positivePnlOutlierThreshold,
+} from "@/lib/analytics";
+import { sanitizeDisplayText } from "@/lib/sanitize";
 
-const currencyFormatter = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-function formatUsd(value: number | null) { return value === null || !Number.isFinite(value) ? "Unavailable" : currencyFormatter.format(value); }
+const currencyFormatter = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
+
+function formatUsd(value: number | null) {
+  return value === null || !Number.isFinite(value)
+    ? "Unavailable"
+    : currencyFormatter.format(value);
+}
 
 export default async function WalletPage({
   params,
@@ -16,35 +33,105 @@ export default async function WalletPage({
 }) {
   const { address } = await params;
   const snapshot = getSnapshot();
+  const sourceText =
+    snapshot.source === "fixture" ? "Fixture demo" : "CoinGecko snapshot";
   const decodedAddress = decodeURIComponent(address);
-  const wallet = isValidSolanaAddress(decodedAddress) ? snapshot.wallets.find((item) => item.address === decodedAddress) : undefined;
+  const wallet = isValidSolanaAddress(decodedAddress)
+    ? snapshot.wallets.find((item) => item.address === decodedAddress)
+    : undefined;
+
   const outlierThreshold = positivePnlOutlierThreshold(snapshot.wallets);
-  const unsupportedOutlier = wallet ? isWalletPnlStatisticalOutlier(wallet, outlierThreshold) : false;
-  const evidence = !unsupportedOutlier && isValidSolanaAddress(decodedAddress) ? comparisonEvidenceForWallet(snapshot, decodedAddress) : null;
+  const unsupportedOutlier = wallet
+    ? isWalletPnlStatisticalOutlier(wallet, outlierThreshold)
+    : false;
+
+  const evidence =
+    !unsupportedOutlier && isValidSolanaAddress(decodedAddress)
+      ? comparisonEvidenceForWallet(snapshot, decodedAddress)
+      : null;
+
   const evaluated = evaluateWalletEvidence(evidence, snapshot.analysisWindow);
-  const verdict = unsupportedOutlier ? { ...evaluated, reason: "This wallet is a statistical outlier in the beta provider data, so its evidence is withheld pending independent verification." } : evaluated;
-  const walletForCard = wallet && unsupportedOutlier ? { ...wallet, realizedPnlUsd: null, winRatePercent: null } : wallet;
+  const verdict = unsupportedOutlier
+    ? {
+        ...evaluated,
+        reason:
+          "This wallet is a statistical outlier in the beta provider data, so its evidence is withheld pending independent verification.",
+      }
+    : evaluated;
+
+  const walletForCard =
+    wallet && unsupportedOutlier
+      ? { ...wallet, realizedPnlUsd: null, winRatePercent: null }
+      : wallet;
   const evidenceRows = evidence?.observations ?? [];
   const tokenById = new Map(snapshot.tokens.map((token) => [token.id, token]));
 
   return (
-    <main className="verdict-page">
-      <Link className="back-link" href="/">← Back to dashboard</Link>
-      <WalletVerdictCard snapshot={{ ...walletVerdictFromSnapshot(walletForCard, snapshot.source), verdict: verdict.verdict, reason: verdict.reason, dataQualityNote: unsupportedOutlier ? "This wallet is a statistical outlier in the beta provider data, so its aggregate PnL is withheld pending independent verification." : null }} />
-      {!unsupportedOutlier && evidenceRows.length > 0 && <section className="wallet-evidence" aria-labelledby="wallet-evidence-title">
-        <p className="eyebrow">Snapshot evidence</p>
-        <h2 id="wallet-evidence-title">Token observations</h2>
-        <p className="detail-lede">Validated per-token rows recorded for this wallet in the {snapshot.analysisWindow} snapshot.</p>
-        <div className="evidence-list">{evidenceRows.map((observation) => {
-          const token = tokenById.get(observation.tokenId);
-          return <div className="evidence-row" key={observation.tokenId}>
-            <strong>{token ? <Link href={`/token/${encodeURIComponent(token.mint ?? token.id)}`}>{observation.tokenSymbol}</Link> : observation.tokenSymbol}</strong>
-            <span>Observed realized PnL {formatUsd(observation.repeatWinnerPnlUsd)}</span>
-          </div>;
-        })}</div>
-        <p className="detail-attribution">Source: {snapshot.source} · Method: {evidence?.pnlMethod ?? "unavailable"} · Quote currency: {evidence?.quoteCurrency ?? "USD"}.</p>
-      </section>}
-      {!unsupportedOutlier && evidenceRows.length === 0 && <StateMessage state="empty" title="No evidence rows" detail={`This snapshot has no validated wallet-token observations for ${decodedAddress}.`} />}
-    </main>
+    <>
+      <SiteNavbar sourceText={sourceText} />
+      <main className="verdict-page">
+        <Link className="back-link" href="/">
+          ← Back to dashboard
+        </Link>
+
+        <WalletVerdictCard
+          snapshot={{
+            ...walletVerdictFromSnapshot(walletForCard, snapshot.source),
+            verdict: verdict.verdict,
+            reason: verdict.reason,
+            dataQualityNote: unsupportedOutlier
+              ? "This wallet is a statistical outlier in the beta provider data, so its aggregate PnL is withheld pending independent verification."
+              : null,
+          }}
+        />
+
+        {!unsupportedOutlier && evidenceRows.length > 0 && (
+          <section className="wallet-evidence" aria-labelledby="wallet-evidence-title">
+            <p className="eyebrow">Snapshot evidence</p>
+            <h2 id="wallet-evidence-title">Token observations</h2>
+            <p className="detail-lede">
+              Validated per-token rows recorded for this wallet in the{" "}
+              {snapshot.analysisWindow} snapshot.
+            </p>
+            <div className="evidence-list">
+              {evidenceRows.map((observation) => {
+                const token = tokenById.get(observation.tokenId);
+                const sym = sanitizeDisplayText(observation.tokenSymbol);
+                return (
+                  <div className="evidence-row" key={observation.tokenId}>
+                    <strong>
+                      {token ? (
+                        <Link href={`/token/${encodeURIComponent(token.mint ?? token.id)}`}>
+                          {sym}
+                        </Link>
+                      ) : (
+                        sym
+                      )}
+                    </strong>
+                    <span>
+                      Observed realized PnL {formatUsd(observation.repeatWinnerPnlUsd)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="detail-attribution">
+              Source: {snapshot.source} · Method: {evidence?.pnlMethod ?? "unavailable"} ·
+              Quote currency: {evidence?.quoteCurrency ?? "USD"}.
+            </p>
+          </section>
+        )}
+
+        {!unsupportedOutlier && evidenceRows.length === 0 && (
+          <StateMessage
+            state="empty"
+            title="No evidence rows"
+            detail={`This snapshot has no validated wallet-token observations for ${decodedAddress}.`}
+          />
+        )}
+
+        <SiteFooter sourceText={sourceText} analysisWindow={snapshot.analysisWindow} />
+      </main>
+    </>
   );
 }

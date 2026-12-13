@@ -1,39 +1,595 @@
 import Link from "next/link";
 import type { HouseSnapshot, WalletSnapshot } from "@/lib/contracts";
 import type { ViewState, WalletVerdictSnapshot } from "@/lib/ui";
-import { WalletCheck } from "@/components/WalletCheck";
+import { SiteNavbar, SiteFooter } from "@/components/SiteChrome";
+import { HeroSection } from "@/components/HeroSection";
+import { InvestigationWorkspace } from "@/components/InvestigationWorkspace";
 import { TokenDirectory } from "@/components/TokenDirectory";
-import { concentrationDistribution, isWalletPnlStatisticalOutlier, labelCoverage, overlapEdges, positivePnlOutlierThreshold, topTraderProfitShare } from "@/lib/analytics";
+import { ConcentrationBreakdown } from "@/components/ConcentrationBreakdown";
+import { WalletCheck } from "@/components/WalletCheck";
+import {
+  concentrationDistribution,
+  isWalletPnlStatisticalOutlier,
+  labelCoverage,
+  overlapEdges,
+  positivePnlOutlierThreshold,
+  topTraderProfitShare,
+} from "@/lib/analytics";
 
 const numberFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
-const currencyFormatter = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-function formatNumber(value: number | null, suffix = "") { return value === null || !Number.isFinite(value) ? "—" : `${numberFormatter.format(value)}${suffix}`; }
-function formatUsd(value: number | null) { return value === null || !Number.isFinite(value) ? "—" : currencyFormatter.format(value); }
-function shortAddress(address: string | null) { return address ? `${address.slice(0, 4)}…${address.slice(-4)}` : "Wallet not selected"; }
-function sourceLabel(source: HouseSnapshot["source"]) { return source === "fixture" ? "Fixture demo" : "CoinGecko snapshot"; }
-function snapshotDate(value: string | null) { if (!value) return "Not connected"; const date = new Date(value); return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }); }
+const currencyFormatter = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
 
-export function StateMessage({ state, title, detail }: { state: ViewState; title: string; detail: string }) { return <div className={`state-message state-${state}`} role={state === "error" ? "alert" : undefined}><span className="state-dot" aria-hidden="true" /><div><strong>{title}</strong><p>{detail}</p></div></div>; }
-export function MetricCard({ label, value, note }: { label: string; value: string; note: string }) { return <article className="metric-card"><p className="label">{label}</p><p className="metric-value">{value}</p><p className="metric-note">{note}</p></article>; }
+function formatNumber(value: number | null, suffix = "") {
+  return value === null || !Number.isFinite(value)
+    ? "—"
+    : `${numberFormatter.format(value)}${suffix}`;
+}
 
-export function WalletRow({ wallet, displayRank, positiveTokenCount, source }: { wallet: WalletSnapshot; displayRank?: number; positiveTokenCount?: number; source?: HouseSnapshot["source"] }) { const winRate = source === "fixture" ? wallet.winRatePercent : null; return <Link className="wallet-row" href={`/wallet/${encodeURIComponent(wallet.address)}`}><span className="rank">{String(displayRank ?? wallet.rank).padStart(2, "0")}</span><span className="wallet-address"><strong>{shortAddress(wallet.address)}</strong><small>{positiveTokenCount ?? wallet.positiveTokenCount ?? wallet.tokenCount} positive token{(positiveTokenCount ?? wallet.positiveTokenCount ?? wallet.tokenCount) === 1 ? "" : "s"}</small></span><span className="wallet-winrate">{formatNumber(winRate, "%")}<small>{winRate === null ? "win rate unavailable" : "fixture win rate"}</small></span><span className="wallet-pnl">{formatUsd(wallet.realizedPnlUsd)}<small>observed aggregate PnL</small></span></Link>; }
-export function WalletVerdictCard({ snapshot }: { snapshot: WalletVerdictSnapshot }) { const isReady = snapshot.status === "ready" && snapshot.address; return <article className="verdict-card" aria-labelledby="verdict-title"><div className="verdict-topline"><p className="eyebrow">Wallet verdict</p>{snapshot.verdict !== "insufficient-data" && !snapshot.dataQualityNote && <span className="share-chip">Shareable card</span>}</div><h1 id="verdict-title">{snapshot.verdict === "qualified-exit-liquidity" ? "Qualified exit-liquidity pattern" : snapshot.verdict === "not-qualified" ? "Not qualified" : snapshot.verdict === "insufficient-data" ? "Insufficient data" : isReady ? "A wallet worth watching" : "Wallet verdict unavailable"}</h1><p className="verdict-address">{shortAddress(snapshot.address)}</p>{snapshot.reason && <p className="detail-lede">{snapshot.reason}</p>}{snapshot.dataQualityNote && <StateMessage state="empty" title="Outlier withheld" detail={snapshot.dataQualityNote} />}{isReady ? <div className="verdict-grid"><div><span>Realized PnL</span><strong>{formatUsd(snapshot.realizedPnlUsd)}</strong></div><div><span>Win rate</span><strong>{formatNumber(snapshot.winRatePercent, "%")}</strong></div><div><span>Tokens tracked</span><strong>{formatNumber(snapshot.tokenCount)}</strong></div></div> : <StateMessage state="empty" title="No wallet snapshot" detail="This card stays data-bound. Connect a typed snapshot to render a verdict; no signing or inference happens here." />}<p className="card-footnote">The House · snapshot source: {snapshot.source}</p></article>; }
-function Step({ number, title, detail }: { number: string; title: string; detail: string }) { return <article className="step-card"><span className="step-number">{number}</span><h3>{title}</h3><p>{detail}</p></article>; }
-function AnalyticsPanels({ snapshot }: { snapshot: HouseSnapshot }) {
-  const edges = overlapEdges(snapshot); const distribution = concentrationDistribution(snapshot); const coverage = labelCoverage(snapshot);
-  return <section className="analytics-grid" aria-label="Cross-token analytics"><article className="panel analytics-panel"><div className="section-heading"><div><p className="eyebrow">Cross-token recurrence</p><h2>Overlap network</h2></div><span className="section-meta">Wallet ↔ wallet</span></div><p className="section-lede">Edges connect qualified repeat winners sharing at least one observed token. Edge labels are the overlap count.</p>{edges.length ? <div className="network" role="img" aria-label={`Overlap network with ${edges.length} shared wallet connections`}>{edges.slice(0, 12).map((edge) => <div className="network-edge" key={`${edge.left}-${edge.right}`}><span>{shortAddress(edge.left)}</span><b>{edge.overlap}</b><span>{shortAddress(edge.right)}</span></div>)}</div> : <StateMessage state="empty" title="No overlap network yet" detail="At least two qualified wallet evidence rows sharing a token are required." />}</article><article className="panel analytics-panel"><div className="section-heading"><div><p className="eyebrow">Distribution</p><h2>Concentration</h2></div><span className="section-meta">Qualified rows</span></div>{distribution.length ? <div className="distribution-list">{distribution.map(({ token, count }) => <div className="distribution-row" key={token.id}><span>{token.symbol}</span><div className="bar"><i style={{ width: `${Math.min(100, count / Math.max(distribution[0].count, 1) * 100)}%` }} /></div><strong>{count}</strong></div>)}</div> : <StateMessage state="empty" title="No concentration data" detail="Qualified repeat-winner observations are needed to show distribution." />}<div className="label-breakdown"><strong>Label coverage</strong><span>{coverage.total ? `${coverage.labelled} labelled · ${coverage.unlabelled} unlabelled` : "Insufficient data"}</span></div></article></section>;
+function formatUsd(value: number | null) {
+  return value === null || !Number.isFinite(value)
+    ? "—"
+    : currencyFormatter.format(value);
+}
+
+function shortAddress(address: string | null) {
+  return address ? `${address.slice(0, 4)}…${address.slice(-4)}` : "Wallet not selected";
+}
+
+function sourceLabel(source: HouseSnapshot["source"]) {
+  return source === "fixture" ? "Fixture demo" : "CoinGecko snapshot";
+}
+
+function snapshotDate(value: string | null) {
+  if (!value) return "Not connected";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString("en-US", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+}
+
+export function StateMessage({
+  state,
+  title,
+  detail,
+}: {
+  state: ViewState;
+  title: string;
+  detail: string;
+}) {
+  return (
+    <div
+      className={`state-message state-${state}`}
+      role={state === "error" ? "alert" : undefined}
+    >
+      <span className="state-dot" aria-hidden="true" />
+      <div>
+        <strong>{title}</strong>
+        <p>{detail}</p>
+      </div>
+    </div>
+  );
+}
+
+export function MetricCard({
+  label,
+  value,
+  note,
+}: {
+  label: string;
+  value: string;
+  note: string;
+}) {
+  return (
+    <article className="metric-card">
+      <p className="label">{label}</p>
+      <p className="metric-value">{value}</p>
+      <p className="metric-note">{note}</p>
+    </article>
+  );
+}
+
+export function WalletRow({
+  wallet,
+  displayRank,
+  positiveTokenCount,
+  source,
+}: {
+  wallet: WalletSnapshot;
+  displayRank?: number;
+  positiveTokenCount?: number;
+  source?: HouseSnapshot["source"];
+}) {
+  const winRate = source === "fixture" ? wallet.winRatePercent : null;
+  const count = positiveTokenCount ?? wallet.positiveTokenCount ?? wallet.tokenCount;
+  return (
+    <Link className="wallet-row" href={`/wallet/${encodeURIComponent(wallet.address)}`}>
+      <span className="rank">{String(displayRank ?? wallet.rank).padStart(2, "0")}</span>
+      <span className="wallet-address">
+        <strong>{shortAddress(wallet.address)}</strong>
+        <small>
+          {count} positive token{count === 1 ? "" : "s"}
+        </small>
+      </span>
+      <span className="wallet-winrate">
+        {formatNumber(winRate, "%")}
+        <small>{winRate === null ? "win rate unavailable" : "fixture win rate"}</small>
+      </span>
+      <span className="wallet-pnl">
+        {formatUsd(wallet.realizedPnlUsd)}
+        <small>observed aggregate PnL</small>
+      </span>
+    </Link>
+  );
+}
+
+export function WalletVerdictCard({ snapshot }: { snapshot: WalletVerdictSnapshot }) {
+  const isReady = snapshot.status === "ready" && snapshot.address;
+  return (
+    <article className="verdict-card" aria-labelledby="verdict-title">
+      <div className="verdict-topline">
+        <p className="eyebrow">Wallet verdict</p>
+        {snapshot.verdict !== "insufficient-data" && !snapshot.dataQualityNote && (
+          <span className="share-chip">Shareable card</span>
+        )}
+      </div>
+      <h1 id="verdict-title">
+        {snapshot.verdict === "qualified-exit-liquidity"
+          ? "Qualified exit-liquidity pattern"
+          : snapshot.verdict === "not-qualified"
+            ? "Not qualified"
+            : snapshot.verdict === "insufficient-data"
+              ? "Insufficient data"
+              : isReady
+                ? "A wallet worth watching"
+                : "Wallet verdict unavailable"}
+      </h1>
+      <p className="verdict-address">{shortAddress(snapshot.address)}</p>
+      {snapshot.reason && <p className="detail-lede">{snapshot.reason}</p>}
+      {snapshot.dataQualityNote && (
+        <StateMessage state="empty" title="Outlier withheld" detail={snapshot.dataQualityNote} />
+      )}
+      {isReady ? (
+        <div className="verdict-grid">
+          <div>
+            <span>Realized PnL</span>
+            <strong>{formatUsd(snapshot.realizedPnlUsd)}</strong>
+          </div>
+          <div>
+            <span>Win rate</span>
+            <strong>{formatNumber(snapshot.winRatePercent, "%")}</strong>
+          </div>
+          <div>
+            <span>Tokens tracked</span>
+            <strong>{formatNumber(snapshot.tokenCount)}</strong>
+          </div>
+        </div>
+      ) : (
+        <StateMessage
+          state="empty"
+          title="No wallet snapshot"
+          detail="This card stays data-bound. Connect a typed snapshot to render a verdict; no signing or inference happens here."
+        />
+      )}
+      <p className="card-footnote">The House · snapshot source: {snapshot.source}</p>
+    </article>
+  );
+}
+
+function Step({
+  number,
+  title,
+  detail,
+}: {
+  number: string;
+  title: string;
+  detail: string;
+}) {
+  return (
+    <article className="step-card">
+      <span className="step-number">{number}</span>
+      <h3>{title}</h3>
+      <p>{detail}</p>
+    </article>
+  );
 }
 
 export function Dashboard({ snapshot }: { snapshot: HouseSnapshot }) {
-  const hasData = snapshot.wallets.length > 0 || snapshot.tokens.length > 0; const outlierThreshold = positivePnlOutlierThreshold(snapshot.wallets); const evidencePositiveCounts = new Map(snapshot.walletEvidence.map((entry) => [entry.address, new Set(entry.observations.filter((observation) => observation.repeatWinnerPnlUsd !== null && observation.repeatWinnerPnlUsd > 0).map((observation) => observation.tokenId)).size])); const positiveTokenCount = (wallet: WalletSnapshot) => wallet.positiveTokenCount ?? evidencePositiveCounts.get(wallet.address) ?? 0; const qualifiedWallets = snapshot.wallets.filter((wallet) => positiveTokenCount(wallet) >= 3 && wallet.realizedPnlUsd !== null && Number.isFinite(wallet.realizedPnlUsd) && wallet.realizedPnlUsd > 0); const excludedOutliers = qualifiedWallets.filter((wallet) => isWalletPnlStatisticalOutlier(wallet, outlierThreshold)).length; const topWallets = qualifiedWallets.filter((wallet) => !isWalletPnlStatisticalOutlier(wallet, outlierThreshold)).slice(0, 5); const evidenceByToken = new Map<string, number>(); for (const wallet of snapshot.walletEvidence) for (const observation of wallet.observations) evidenceByToken.set(observation.tokenId, (evidenceByToken.get(observation.tokenId) ?? 0) + 1); const source = sourceLabel(snapshot.source); const share = topTraderProfitShare(snapshot); const usableOhlcv = (token: (typeof snapshot.tokens)[number]) => { const points = token.ohlcv ?? []; return points.length === 1 || points.some((point) => point.close > 0); }; const ohlcvCoverage = snapshot.tokens.filter(usableOhlcv).length; const topHolderCoverage = snapshot.tokens.filter((token) => (token.topHolders?.length ?? 0) > 0).length; const houseSoldCoverage = snapshot.tokens.filter((token) => token.houseSoldPercent !== null && token.houseSoldPercent !== undefined).length; const directoryTokens = snapshot.tokens.map((token) => { const rawChange = token.priceChange24hPercent; const priceChangeOutlier = rawChange !== null && Number.isFinite(rawChange) && Math.abs(rawChange) > 1000; return { id: token.id, symbol: token.symbol, name: token.name, mint: token.mint, priceUsd: token.priceUsd, priceChange24hPercent: rawChange === null || !Number.isFinite(rawChange) ? null : Math.max(-1000, Math.min(1000, rawChange)), priceChangeOutlier, houseSoldPercent: token.houseSoldPercent, ohlcvPointCount: token.ohlcv?.length ?? 0, evidenceCount: evidenceByToken.get(token.id) ?? 0 }; });
-  return <main className="page-shell"><header className="topbar"><Link className="brand" href="/" aria-label="The House home"><span className="brand-mark" aria-hidden="true">H</span> The House</Link><nav aria-label="Primary navigation"><a className="active" href="#overview">Overview</a><a href="#analytics">Analytics</a><a href="#wallet-check">Check wallet</a><Link href="/weekly">Weekly report</Link><Link href="/methodology">Methodology</Link><Link href="/pricing">Pricing</Link></nav><span className="data-badge"><span className="live-dot" aria-hidden="true" /> {source}</span></header>
-    <section className="dashboard-hero" id="overview"><div className="hero-copy-block"><p className="eyebrow">Solana wallet intelligence</p><h1>Find the wallets<br /><em>that keep winning.</em></h1><p className="hero-copy">The House finds repeat winners across tokens, shows the evidence behind the pattern, and compares your recorded PnL with theirs.</p><div className="hero-actions"><a className="primary-action" href="#leaderboard">See repeat winners <span>↓</span></a><a className="text-action" href="#wallet-check">Check my wallet <span>→</span></a></div></div><aside className="hero-data-card"><div className="data-card-top"><span>Snapshot</span><span className="status-pill">{snapshot.source === "fixture" ? "Not live" : "Loaded"}</span></div><strong>{snapshot.analysisWindow}</strong><dl><div><dt>Source</dt><dd>{source}</dd></div><div><dt>Updated</dt><dd>{snapshotDate(snapshot.generatedAt)}</dd></div><div><dt>Network</dt><dd>Solana</dd></div></dl></aside></section>
-    <section className="promise-strip" aria-label="Product promise"><strong>One sentence:</strong><span>Find repeat winners across Solana tokens, then test if your wallet became their exit liquidity.</span></section>
-    <section className="how-it-works" id="how-it-works" aria-labelledby="how-title"><div className="section-heading"><div><p className="eyebrow">A three-minute investigation</p><h2 id="how-title">From pattern to personal answer.</h2></div><span className="section-meta">Paste: no signature · Connect: message only</span></div><div className="steps-grid"><Step number="01" title="Find the pattern" detail="Start with the snapshot leaderboard. Repeat winners are ranked from wallets and tokens present in this period." /><Step number="02" title="Open the evidence" detail="Compare token observations, recorded PnL, overlap, and the analysis window. Missing fields stay missing." /><Step number="03" title="Check your wallet" detail="Paste a canonical Solana address. The read-only route compares recorded losses with repeat-winner PnL only when evidence exists." /></div></section>
-    {!hasData && <StateMessage state="empty" title="Snapshot is ready for data" detail="The checked-in fixture has no wallet or token observations yet. The shell will not invent analytics while the pipeline is disconnected." />}
-    <section className="metric-grid" aria-label="Snapshot coverage"><MetricCard label="Wallets screened" value={formatNumber(snapshot.wallets.length)} note="Validated addresses in this snapshot" /><MetricCard label="Tokens compared" value={formatNumber(snapshot.tokens.length)} note="Token records available for this period" /><MetricCard label="Top-trader profit share" value={share.value === null ? "Insufficient data" : share.label} note={share.detail} /><MetricCard label="Universe coverage" value={snapshot.coverage ? `${snapshot.coverage.validatedTokenCount}/${snapshot.coverage.targetUniverse}` : "Unavailable"} note={snapshot.coverage?.complete ? "Target reached with no declared gaps" : "Partial coverage; inspect the report"} /></section>
-    <div className="content-grid" id="leaderboard"><section className="panel winners-panel" aria-labelledby="winners-title"><div className="section-heading"><div><p className="eyebrow">Step 01 · Find the pattern</p><h2 id="winners-title">Repeat-winner watchlist</h2></div><span className="section-meta">Top {topWallets.length}</span></div><p className="section-lede">A compact view of wallets that appear across the analyzed token set. The dashboard qualification threshold is N=3 distinct tokens. This is snapshot coverage, not a claim about the whole market.</p>{excludedOutliers > 0 && <p className="data-quality-note">{excludedOutliers} statistical outlier{excludedOutliers === 1 ? "" : "s"} excluded because the beta provider field requires independent verification.</p>}{topWallets.length ? <div className="wallet-list">{topWallets.map((wallet, index) => <WalletRow key={wallet.address} wallet={wallet} displayRank={index + 1} positiveTokenCount={positiveTokenCount(wallet)} source={snapshot.source} />)}</div> : <StateMessage state="empty" title="No wallets yet" detail="Wallets appear here when the snapshot provides at least three positive, validated token entries. Outliers and unsupported rows stay out of the ranking." />}</section><section className="panel tokens-panel" aria-labelledby="tokens-title"><div className="section-heading"><div><p className="eyebrow">Step 02 · Open the evidence</p><h2 id="tokens-title">Token context</h2></div><span className="section-meta">Market data</span></div><p className="section-lede">Open a token for market and holder evidence. Missing market fields remain explicit.</p><p className="coverage-note">OHLCV paths: {ohlcvCoverage}/{snapshot.tokens.length} · top-holder snapshots: {topHolderCoverage}/{snapshot.tokens.length} · House-sold coverage: {houseSoldCoverage}/{snapshot.tokens.length}. Empty coverage is shown as unavailable, never filled.</p>{snapshot.tokens.length ? <TokenDirectory tokens={directoryTokens} /> : <StateMessage state="empty" title="No token context yet" detail="Token cards will appear when the snapshot provides token observations." />}</section></div>
-    <div id="analytics"><AnalyticsPanels snapshot={snapshot} /></div><section className="wallet-check-shell" id="wallet-check"><WalletCheck /></section>
-    <section className="evidence-band"><div><p className="eyebrow">Endpoint attribution</p><h2>Evidence stays inside the snapshot.</h2></div><div className="evidence-points"><div><strong>Snapshot endpoint</strong><p>Wallet, token, overlap, concentration, and realized-PnL metrics come from the server snapshot route and its declared analysis window.</p></div><div><strong>CoinGecko endpoint</strong><p>When live, CoinGecko supplies token price, 24h change, market cap, and labels. It does not prove wallet profit.</p></div><div><strong>Wallet endpoint</strong><p>The read-only check uses the wallet evidence endpoint. No private key, transaction, signature, or inference is requested.</p></div></div></section>
-    <section className="submission-section" id="business"><div className="submission-intro"><p className="eyebrow">Why this product exists</p><h2>Research before the next exit.</h2><p>The House is for traders, researchers, and communities who need a repeatable way to inspect wallet patterns without buying a signal or trusting a screenshot.</p></div><div className="submission-grid"><article className="submission-card"><p className="eyebrow">Who pays</p><p>Research teams, token communities, and risk analysts pay for recurring evidence reports, coverage history, and exportable investigation views.</p></article><article className="submission-card"><p className="eyebrow">Pro watchlist</p><p><strong>$49 / month</strong> for one research workspace with deeper coverage, 90-day snapshot history, exports, and saved wallet comparisons.</p></article><article className="submission-card"><p className="eyebrow">Why they pay</p><p>It reduces manual wallet comparison and makes missing evidence visible before a decision is made. The product does not sell trades or copy-trading alerts.</p></article><article className="submission-card"><p className="eyebrow">Distribution</p><p>Public share cards, embeds, community research pages, and recurring weekly reports give each investigation a distribution path outside the hackathon.</p></article><article className="submission-card"><p className="eyebrow">Next step</p><p>Persist versioned snapshots, add paid team workspaces, and expand provider coverage only when each source can be audited.</p></article></div></section><section className="limits-section"><div><p className="eyebrow">Read the result correctly</p><h2>Useful because it has boundaries.</h2></div><ul><li>The snapshot is not the whole market.</li><li>Profit-share is not total market profit.</li><li>Realized PnL depends on coverage and the stated method.</li><li>A verdict applies only to the analyzed period and tokens.</li><li><Link href="/methodology">Read the full methodology, sensitivity, and limitations →</Link></li></ul></section><footer className="footer"><span>The House · Solana wallet intelligence</span><a href="https://github.com/sieralabs/the-house" rel="noreferrer" target="_blank">GitHub repository</a><Link href="/sdk-mcp">API/SDK/MCP</Link><span>{source} · {snapshot.analysisWindow}</span></footer></main>;
+  const hasData = snapshot.wallets.length > 0 || snapshot.tokens.length > 0;
+  const outlierThreshold = positivePnlOutlierThreshold(snapshot.wallets);
+
+  const evidencePositiveCounts = new Map(
+    snapshot.walletEvidence.map((entry) => [
+      entry.address,
+      new Set(
+        entry.observations
+          .filter(
+            (observation) =>
+              observation.repeatWinnerPnlUsd !== null && observation.repeatWinnerPnlUsd > 0,
+          )
+          .map((observation) => observation.tokenId),
+      ).size,
+    ]),
+  );
+
+  const positiveTokenCount = (wallet: WalletSnapshot) =>
+    wallet.positiveTokenCount ?? evidencePositiveCounts.get(wallet.address) ?? 0;
+
+  const qualifiedWallets = snapshot.wallets.filter(
+    (wallet) =>
+      positiveTokenCount(wallet) >= 3 &&
+      wallet.realizedPnlUsd !== null &&
+      Number.isFinite(wallet.realizedPnlUsd) &&
+      wallet.realizedPnlUsd > 0,
+  );
+  const excludedOutliers = qualifiedWallets.filter((wallet) =>
+    isWalletPnlStatisticalOutlier(wallet, outlierThreshold),
+  ).length;
+  const topWallets = qualifiedWallets
+    .filter((wallet) => !isWalletPnlStatisticalOutlier(wallet, outlierThreshold))
+    .slice(0, 12);
+
+  const watchlistItems = topWallets.map((wallet, idx) => ({
+    address: wallet.address,
+    rank: idx + 1,
+    positiveTokenCount: positiveTokenCount(wallet),
+    realizedPnlUsd: wallet.realizedPnlUsd,
+    winRatePercent: wallet.winRatePercent,
+  }));
+
+  const evidenceByToken = new Map<string, number>();
+  for (const wallet of snapshot.walletEvidence) {
+    for (const observation of wallet.observations) {
+      evidenceByToken.set(
+        observation.tokenId,
+        (evidenceByToken.get(observation.tokenId) ?? 0) + 1,
+      );
+    }
+  }
+
+  const source = sourceLabel(snapshot.source);
+  const updated = snapshotDate(snapshot.generatedAt);
+  const share = topTraderProfitShare(snapshot);
+  const edges = overlapEdges(snapshot);
+  const distribution = concentrationDistribution(snapshot);
+  const coverage = labelCoverage(snapshot);
+
+  const usableOhlcv = (token: (typeof snapshot.tokens)[number]) => {
+    const points = token.ohlcv ?? [];
+    return points.length === 1 || points.some((point) => point.close > 0);
+  };
+  const ohlcvCoverage = snapshot.tokens.filter(usableOhlcv).length;
+  const topHolderCoverage = snapshot.tokens.filter(
+    (token) => (token.topHolders?.length ?? 0) > 0,
+  ).length;
+  const houseSoldCoverage = snapshot.tokens.filter(
+    (token) => token.houseSoldPercent !== null && token.houseSoldPercent !== undefined,
+  ).length;
+
+  const directoryTokens = snapshot.tokens.map((token) => {
+    const rawChange = token.priceChange24hPercent;
+    const priceChangeOutlier =
+      rawChange !== null && Number.isFinite(rawChange) && Math.abs(rawChange) > 1000;
+    return {
+      id: token.id,
+      symbol: token.symbol,
+      name: token.name,
+      mint: token.mint,
+      priceUsd: token.priceUsd,
+      priceChange24hPercent:
+        rawChange === null || !Number.isFinite(rawChange)
+          ? null
+          : Math.max(-1000, Math.min(1000, rawChange)),
+      priceChangeOutlier,
+      houseSoldPercent: token.houseSoldPercent,
+      ohlcvPointCount: token.ohlcv?.length ?? 0,
+      evidenceCount: evidenceByToken.get(token.id) ?? 0,
+    };
+  });
+
+  const distributionBars = distribution.map(({ token, count }) => ({
+    id: token.id,
+    symbol: token.symbol,
+    mint: token.mint ?? null,
+    count,
+  }));
+
+  return (
+    <>
+      <SiteNavbar sourceText={source} isHome activePath="/" />
+      <main className="page-shell">
+        <HeroSection
+          sourceLabel={source}
+          analysisWindow={snapshot.analysisWindow}
+          walletsScreened={snapshot.wallets.length}
+          sampleAddress={
+            topWallets[0]?.address ??
+            (snapshot.source === "fixture" ? "11111111111111111111111111111111" : null)
+          }
+        />
+
+        {!hasData && (
+          <StateMessage
+            state="empty"
+            title="Snapshot is ready for data"
+            detail="The checked-in fixture has no wallet or token observations yet. The workspace will not invent analytics while the pipeline is disconnected."
+          />
+        )}
+
+        <InvestigationWorkspace
+          source={snapshot.source}
+          sourceLabel={source}
+          analysisWindow={snapshot.analysisWindow}
+          updatedLabel={updated}
+          watchlist={watchlistItems}
+          edges={edges}
+          distribution={distribution.map(({ token, count }) => ({
+            id: token.id,
+            symbol: token.symbol,
+            count,
+          }))}
+          walletsScreened={snapshot.wallets.length}
+          tokensCompared={snapshot.tokens.length}
+          topTraderShareLabel={share.value === null ? "Insufficient data" : share.label}
+          coverageNumerator={snapshot.coverage?.validatedTokenCount ?? null}
+          coverageDenominator={snapshot.coverage?.targetUniverse ?? null}
+          coverageComplete={Boolean(snapshot.coverage?.complete)}
+          excludedOutliers={excludedOutliers}
+        />
+
+        {/* 3-Step Investigation Guide */}
+        <section className="section-block" id="how-it-works" aria-labelledby="how-title">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">A three-minute investigation</p>
+              <h2 id="how-title">From pattern to personal answer.</h2>
+            </div>
+            <span className="section-meta">Paste: no signature · Connect: message only</span>
+          </div>
+          <div className="steps-grid">
+            <Step
+              number="01"
+              title="Find the pattern"
+              detail="Start with the repeat-winner watchlist inside the workspace. Wallets are ranked across distinct validated tokens in the stated snapshot."
+            />
+            <Step
+              number="02"
+              title="Open the evidence"
+              detail="Inspect overlap edges, token observations, realized PnL, and coverage bounds. Missing fields stay explicitly marked as unavailable."
+            />
+            <Step
+              number="03"
+              title="Check your wallet"
+              detail="Paste any canonical Solana address below. The read-only check compares recorded losses against repeat-winner PnL only when evidence exists."
+            />
+          </div>
+        </section>
+
+        {/* Read-Only Wallet Evidence Trace */}
+        <section className="wallet-check-shell" id="wallet-check">
+          <WalletCheck
+            sampleAddresses={
+              topWallets.length > 0
+                ? topWallets.slice(0, 3).map((w) => w.address)
+                : ["11111111111111111111111111111111"]
+            }
+          />
+        </section>
+
+        {/* Cross-Token Overlap Table & Balanced Concentration Breakdown */}
+        <section className="section-block" aria-labelledby="matrix-title">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">Deep-dive analytics</p>
+              <h2 id="matrix-title">Cross-token recurrence &amp; concentration.</h2>
+            </div>
+            <span className="section-meta">Bounded to current snapshot</span>
+          </div>
+
+          <div className="analytics-grid">
+            <article className="analytics-panel">
+              <div className="section-heading">
+                <div>
+                  <p className="eyebrow">Cross-token recurrence</p>
+                  <h3>Top wallet-to-wallet overlaps</h3>
+                </div>
+                <span className="section-meta">Shared mints</span>
+              </div>
+              <p className="section-lede">
+                Each edge connects two qualified repeat winners sharing validated
+                token observations in this window.
+              </p>
+              {edges.length > 0 ? (
+                <div className="network-edge-list">
+                  {edges.slice(0, 12).map((edge) => (
+                    <div className="network-edge" key={`${edge.left}-${edge.right}`}>
+                      <Link href={`/wallet/${encodeURIComponent(edge.left)}`}>
+                        {shortAddress(edge.left)}
+                      </Link>
+                      <b>{edge.overlap}</b>
+                      <Link href={`/wallet/${encodeURIComponent(edge.right)}`}>
+                        {shortAddress(edge.right)}
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <StateMessage
+                  state="empty"
+                  title="No overlap network yet"
+                  detail="At least two qualified wallet evidence rows sharing a token are required."
+                />
+              )}
+            </article>
+
+            <article className="analytics-panel">
+              <div className="section-heading">
+                <div>
+                  <p className="eyebrow">Distribution</p>
+                  <h3>Qualified token concentration</h3>
+                </div>
+                <span className="section-meta">Top {Math.min(12, distributionBars.length)} shown</span>
+              </div>
+              <p className="section-lede">
+                Frequency of qualified repeat-winner rows by token mint, with
+                duplicate symbols disambiguated by mint prefix.
+              </p>
+              {distributionBars.length > 0 ? (
+                <ConcentrationBreakdown
+                  rows={distributionBars}
+                  labelledCount={coverage.labelled}
+                  unlabelledCount={coverage.unlabelled}
+                />
+              ) : (
+                <StateMessage
+                  state="empty"
+                  title="No concentration data"
+                  detail="Qualified repeat-winner observations are needed to show distribution."
+                />
+              )}
+            </article>
+          </div>
+        </section>
+
+        {/* Clean Token Context Grid */}
+        <section className="section-block" id="tokens" aria-labelledby="tokens-title">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">Step 02 · Open the evidence</p>
+              <h2 id="tokens-title">Token context directory.</h2>
+            </div>
+            <span className="section-meta">Market &amp; holder coverage</span>
+          </div>
+
+          <div className="coverage-bar">
+            <span className="coverage-chip">
+              OHLCV paths: {ohlcvCoverage}/{snapshot.tokens.length}
+            </span>
+            <span className="coverage-chip">
+              Top-holder snapshots: {topHolderCoverage}/{snapshot.tokens.length}
+            </span>
+            <span className="coverage-chip">
+              House-sold coverage: {houseSoldCoverage}/{snapshot.tokens.length}
+            </span>
+          </div>
+
+          {snapshot.tokens.length > 0 ? (
+            <TokenDirectory tokens={directoryTokens} />
+          ) : (
+            <StateMessage
+              state="empty"
+              title="No token context yet"
+              detail="Token cards will appear when the snapshot provides token observations."
+            />
+          )}
+        </section>
+
+        {/* Provenance & Endpoint Attribution */}
+        <section className="evidence-band">
+          <div>
+            <p className="eyebrow">Endpoint attribution</p>
+            <h2>Evidence stays inside the snapshot.</h2>
+          </div>
+          <div className="evidence-points">
+            <div>
+              <strong>Snapshot endpoint</strong>
+              <p>
+                Wallet, token, overlap, concentration, and realized-PnL metrics
+                come directly from the published server snapshot and its declared
+                analysis window.
+              </p>
+            </div>
+            <div>
+              <strong>CoinGecko Onchain endpoint</strong>
+              <p>
+                CoinGecko supplies Solana pool context, token prices, 24h changes,
+                OHLCV paths, and top-trader rows. It never invents wallet profit.
+              </p>
+            </div>
+            <div>
+              <strong>Read-only wallet endpoint</strong>
+              <p>
+                <code>POST /api/wallet/check</code> inspects snapshot evidence for
+                any canonical Solana address — no private key, transaction, or
+                signature required.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Why This Product Exists */}
+        <section className="submission-section" id="business">
+          <div className="submission-intro">
+            <p className="eyebrow">Why this product exists</p>
+            <h2>Research before the next exit.</h2>
+            <p>
+              The House is built for traders, researchers, and token communities
+              who want auditable wallet recurrence evidence without buying signals
+              or trusting unverified screenshots.
+            </p>
+          </div>
+          <div className="submission-grid">
+            <article className="submission-card">
+              <p className="eyebrow">Who uses it</p>
+              <p>
+                Research desks, Solana token communities, and risk analysts
+                checking recurring profit concentration across shared launches.
+              </p>
+            </article>
+            <article className="submission-card">
+              <p className="eyebrow">Pro watchlist</p>
+              <p>
+                <strong>$49 / month</strong> proposed research workspace tier with
+                deeper coverage, 90-day snapshot history, exports, and saved
+                wallet comparisons.
+              </p>
+            </article>
+            <article className="submission-card">
+              <p className="eyebrow">Public interfaces</p>
+              <p>
+                Versioned read API, TypeScript SDK (<code>@sieralabsthehouse/sdk</code>),
+                and stdio MCP server (<code>@sieralabsthehouse/mcp</code>) all read
+                the exact same snapshot.
+              </p>
+            </article>
+            <article className="submission-card">
+              <p className="eyebrow">Distribution &amp; reports</p>
+              <p>
+                Public share cards, wallet embeds, community research pages, and
+                weekly coverage reports keep every claim reproducible.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        {/* Explicit Analytical Boundaries */}
+        <section className="limits-section">
+          <div>
+            <p className="eyebrow">Read the result correctly</p>
+            <h2>Useful because it has boundaries.</h2>
+          </div>
+          <ul>
+            <li>The snapshot is bounded — it is not the entire Solana market.</li>
+            <li>Top-trader profit share is not total token market profit.</li>
+            <li>Realized PnL depends on snapshot coverage and the stated method.</li>
+            <li>Every verdict applies only to the analyzed period and token set.</li>
+            <li>
+              <Link href="/methodology">
+                Read the full methodology, sensitivity, and limitations →
+              </Link>
+            </li>
+          </ul>
+        </section>
+
+        <SiteFooter sourceText={source} analysisWindow={snapshot.analysisWindow} />
+      </main>
+    </>
+  );
 }
