@@ -37,3 +37,6 @@
 2026-12-14 03:56 WIB — [code] — wallet verdict paragraph widened inside card and token evidence section narrowed to remove empty middle — code done, e2e pending.
 2026-12-14 04:02 WIB — [e2e] — production build served locally against live schema-v2 snapshot — verdict paragraph 880px and evidence section 880px (was 700px and 1232px), 123 tests pass, repo playwright e2e 4/4 pass — e2e pass.
 2026-12-14 04:03 WIB — [pr] — opened ready PR #36 for wallet verdict and evidence width tightening — PR open, not merged.
+2026-12-14 04:07 WIB — [ci] — PR #36 CI build pass on head e23a479 — CI green.
+2026-12-14 04:07 WIB — [coderabbit-clean] — PR #36 CodeRabbit review on head e23a479 reported no actionable comments and zero unresolved threads — CodeRabbit clean.
+2026-12-14 04:07 WIB — [done] — wallet verdict and evidence width tightening PR #36 ready for owner merge decision, not merged or deployed — done.
