@@ -109,8 +109,8 @@ function pickClearEdgeBadgePos(
       }
     }
     for (const prev of placedBadges) {
-      if (Math.abs(pt.x - prev.x) < 30 && Math.abs(pt.y - prev.y) < 22) {
-        penalty += 15;
+      if (Math.abs(pt.x - prev.x) < 38 && Math.abs(pt.y - prev.y) < 30) {
+        penalty += 25;
       }
     }
     return penalty;
