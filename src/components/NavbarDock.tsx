@@ -39,13 +39,20 @@ export function NavbarDock({
         setHomeSection("workspace");
         return;
       }
+      if (
+        window.scrollY + window.innerHeight >=
+        document.documentElement.scrollHeight - 120
+      ) {
+        setHomeSection("pricing");
+        return;
+      }
       const candidates: Array<{ key: HomeSectionKey; id: string }> = [
         { key: "pricing", id: "pricing" },
         { key: "tokens", id: "tokens" },
         { key: "check", id: "wallet-check" },
         { key: "workspace", id: "workspace" },
       ];
-      const probeY = window.scrollY + Math.round(window.innerHeight * 0.38);
+      const probeY = window.scrollY + Math.round(window.innerHeight * 0.58);
       for (const candidate of candidates) {
         const el = document.getElementById(candidate.id);
         if (!el) continue;
