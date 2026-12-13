@@ -57,12 +57,14 @@ describe("public snapshot API payloads", () => {
     expect(response.generatedAt).toBe(snapshot.generatedAt);
     expect(qualifiedRepeatWinnerRank(snapshot, snapshot.wallets[0].address)).toEqual({
       watchlistRank: 1,
+      pnlRank: 1,
       totalQualified: 1,
       totalWallets: 1,
       snapshotRank: 1,
     });
     expect(qualifiedRepeatWinnerRank(snapshot, "11111111111111111111111111111112")).toEqual({
       watchlistRank: null,
+      pnlRank: null,
       totalQualified: 1,
       totalWallets: 1,
       snapshotRank: null,
@@ -70,5 +72,25 @@ describe("public snapshot API payloads", () => {
     expect(response.qualifiedRepeatWinner).toBe(true);
     expect(response.wallet?.winRatePercent).toBeNull();
     expect(response.evidence?.observations).toHaveLength(3);
+  });
+
+  it("ranks watchlist wallets by multi-token recurrence before single-period PnL by default", () => {
+    const multi = {
+      ...snapshot,
+      wallets: [
+        { address: "11111111111111111111111111111112", rank: 1, realizedPnlUsd: 4000, winRatePercent: null, tokenCount: 3, positiveTokenCount: 3 },
+        { address: "11111111111111111111111111111113", rank: 2, realizedPnlUsd: 500, winRatePercent: null, tokenCount: 24, positiveTokenCount: 24 },
+      ],
+    };
+    const byRec = publicWatchlist(multi, 5, "recurrence");
+    expect(byRec.wallets.map((w) => w.address)).toEqual([
+      "11111111111111111111111111111113",
+      "11111111111111111111111111111112",
+    ]);
+    const byPnl = publicWatchlist(multi, 5, "pnl");
+    expect(byPnl.wallets.map((w) => w.address)).toEqual([
+      "11111111111111111111111111111112",
+      "11111111111111111111111111111113",
+    ]);
   });
 });

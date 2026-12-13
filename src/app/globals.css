@@ -568,6 +568,48 @@ button.share-button:hover:not(:disabled) {
   margin-bottom: 10px;
 }
 
+.ws-sort-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.ws-sort-tabs button {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line-hair);
+  background: var(--char-950);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.ws-sort-tabs button.active,
+.ws-sort-tabs button:hover {
+  border-color: var(--ember-line);
+  background: var(--ember-soft);
+  color: var(--cream-50);
+}
+
+.rpc-sample-note {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 150, 64, 0.08);
+  border: 1px solid rgba(255, 150, 64, 0.34);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--cream-200);
+}
+
+.rpc-sample-note strong {
+  color: var(--ember-300);
+}
+
 .ws-filter-input:focus {
   outline: none;
   border-color: var(--ember-500);
