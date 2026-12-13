@@ -604,12 +604,28 @@ button.share-button:hover:not(:disabled) {
   border-radius: 12px;
   background: rgba(18, 14, 11, 0.72);
   border: 1px solid var(--line-hair);
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.24s ease, background-color 0.24s ease, box-shadow 0.24s ease;
 }
 
-.ws-wallet-card:hover {
+.ws-wallet-card:hover,
+.ws-wallet-card.spotlight {
   border-color: var(--ember-line);
-  background: rgba(255, 150, 64, 0.07);
+  background: rgba(255, 150, 64, 0.09);
+  box-shadow: inset 3px 0 0 var(--ember-500), 0 0 0 1px rgba(255, 150, 64, 0.14);
+}
+
+.ws-scan-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--ember-soft);
+  border: 1px solid rgba(255, 150, 64, 0.45);
+  color: var(--ember-300);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.25;
 }
 
 .ws-wallet-left {
@@ -639,7 +655,10 @@ button.share-button:hover:not(:disabled) {
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--cream-50);
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
 }
 
 .ws-wallet-sub {
@@ -699,6 +718,27 @@ button.share-button:hover:not(:disabled) {
 .edge-flow-sage {
   stroke-dasharray: 4 4;
   animation: edgeFlow 24s linear infinite reverse;
+}
+
+.ws-pulse-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: radarPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.ws-pulse-ring.delayed {
+  animation-delay: 1.1s;
+}
+
+@keyframes radarPulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.95);
+    opacity: 0;
+  }
 }
 
 .ws-graph-footer {
@@ -2846,6 +2886,7 @@ button.share-button:hover:not(:disabled) {
   .live-dot,
   .edge-flow-ember,
   .edge-flow-sage,
+  .ws-pulse-ring,
   .rpc-spinner {
     animation: none;
   }
