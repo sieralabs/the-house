@@ -26,6 +26,7 @@ describe("weekly coverage notes", () => {
       "solana_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: holders chart endpoint unavailable",
       "solana_cccccccccccccccccccccccccccccccc: OHLCV response contained 2 invalid candle(s); partial history retained",
       "solana_dddddddddddddddddddddddddddddddd: OHLCV response contained 5 invalid candle(s); partial history retained",
+      "foo: no top-trader rows_xyz: invalid token id rejected from universe",
     ])).toEqual([
       "Provider top-trader evidence is unavailable for 2 token entries; affected wallets were not inferred.",
       "No validated trader evidence was recorded for 1 token entry.",
@@ -33,6 +34,7 @@ describe("weekly coverage notes", () => {
       "Wallet trade-history evidence is unavailable from the provider for 2 wallet entries.",
       "Coverage detail affected 2 token entries: Holders chart endpoint unavailable.",
       "Coverage detail affected 2 token entries: OHLCV response contained invalid candle(s); partial history retained.",
+      "Provider token identifiers were invalid for 1 market entry; those markets were omitted from coverage.",
     ]);
   });
 });

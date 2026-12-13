@@ -64,10 +64,10 @@ function genericCoverageGapSummary(gap: string): { key: string; line: (count: nu
 
 function coverageGapSummary(gap: string): { key: string; line: (count: number) => string } | null {
   const detail = gap.toLowerCase();
+  if (detail.endsWith(`: ${invalidTokenIdDetail}`)) return { key: "invalid-token-id", line: (count) => `Provider token identifiers were invalid for ${entriesLabel(count, "market entry")}; those markets were omitted from coverage.` };
   if (/top-trader fetch failed/.test(detail)) return { key: "top-trader-unavailable", line: (count) => `Provider top-trader evidence is unavailable for ${entriesLabel(count, "token entry")}; affected wallets were not inferred.` };
   if (/no top-trader rows/.test(detail)) return { key: "no-validated-trader-rows", line: (count) => `No validated trader evidence was recorded for ${entriesLabel(count, "token entry")}.` };
   if (/automated, infrastructure, or unsupported/.test(detail)) return { key: "unsupported-trader-rows", line: (count) => `Automated, infrastructure, or unsupported top-trader rows were excluded across ${entriesLabel(count, "token entry")}.` };
-  if (detail.endsWith(`: ${invalidTokenIdDetail}`)) return { key: "invalid-token-id", line: (count) => `Provider token identifiers were invalid for ${entriesLabel(count, "market entry")}; those markets were omitted from coverage.` };
   if (/wallet trades endpoint unavailable/.test(detail)) return { key: "wallet-trades-endpoint-unavailable", line: (count) => `Wallet trade-history evidence is unavailable from the provider for ${entriesLabel(count, "wallet entry")}.` };
   if (/top-holder snapshot unavailable/.test(detail)) return { key: "top-holder-unavailable", line: (count) => `Top-holder evidence is unavailable from the provider for ${entriesLabel(count, "token entry")}.` };
   if (/ohlcv endpoint unavailable/.test(detail)) return { key: "ohlcv-unavailable", line: (count) => `OHLCV market history is unavailable from the provider for ${entriesLabel(count, "token entry")}.` };
