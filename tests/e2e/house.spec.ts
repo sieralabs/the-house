@@ -11,6 +11,11 @@ test("new user can understand the product and reach the evidence flow", async ({
   const proofBox = await page.locator(".hero-proof-card").boundingBox();
   expect(proofBox).not.toBeNull();
   expect((proofBox?.y ?? 9999) + (proofBox?.height ?? 0)).toBeLessThanOrEqual(760);
+  // Ensure animated hero phrase transitions do not cause any layout shift below h1
+  await page.waitForTimeout(2800);
+  const proofBoxAfter = await page.locator(".hero-proof-card").boundingBox();
+  expect(proofBoxAfter?.y).toBe(proofBox?.y);
+  expect(proofBoxAfter?.height).toBe(proofBox?.height);
   await expect(page.getByRole("link", { name: "Weekly report" })).toHaveAttribute("href", "/weekly");
   await expect(page.getByRole("link", { name: "Methodology", exact: true })).toHaveAttribute("href", "/methodology");
   await page.getByRole("link", { name: /Check my wallet/i }).first().click();

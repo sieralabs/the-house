@@ -81,9 +81,18 @@ export function HeroSection({
       <p className="eyebrow">Solana wallet intelligence</p>
 
       <h1>
-        Find the wallets{" "}
+        <span className="hero-static-line">Find the wallets</span>{" "}
         <span className="hero-cycle-wrap">
-          <span key={phraseIndex} className="hero-cycle-word">
+          {HERO_PHRASES.map((phrase) => (
+            <span
+              key={phrase}
+              aria-hidden="true"
+              className="hero-cycle-word hero-cycle-sizer"
+            >
+              {phrase}
+            </span>
+          ))}
+          <span key={phraseIndex} className="hero-cycle-word hero-cycle-active">
             {HERO_PHRASES[phraseIndex]}
           </span>
         </span>
