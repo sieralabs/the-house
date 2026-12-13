@@ -4,6 +4,7 @@ const BLOCKED_DISPLAY_WORDS = [
   /kike/gi,
   /chink/gi,
   /spic/gi,
+  /jewdolph/gi,
 ];
 
 /**

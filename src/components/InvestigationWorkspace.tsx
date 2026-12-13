@@ -105,8 +105,8 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
         const angle = ((idx - 1) / 4) * Math.PI * 2 - Math.PI / 4;
         return {
           ...node,
-          x: Math.round(cx + Math.cos(angle) * 86),
-          y: Math.round(cy + Math.sin(angle) * 72),
+          x: Math.round(cx + Math.cos(angle) * 102),
+          y: Math.round(cy + Math.sin(angle) * 82),
           isHub: idx <= 2,
         };
       }
@@ -114,8 +114,8 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
       const angle = ((idx - 5) / outerCount) * Math.PI * 2 + 0.35;
       return {
         ...node,
-        x: Math.round(cx + Math.cos(angle) * 168),
-        y: Math.round(cy + Math.sin(angle) * 124),
+        x: Math.round(cx + Math.cos(angle) * 188),
+        y: Math.round(cy + Math.sin(angle) * 126),
         isHub: false,
       };
     });
@@ -302,6 +302,10 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
                     const mx = (a.x + b.x) / 2;
                     const my = (a.y + b.y) / 2;
                     const highWeight = edge.overlap >= 10;
+                    const showBadge =
+                      hoveredNode === edge.left ||
+                      hoveredNode === edge.right ||
+                      (!hoveredNode && idx < 4);
                     return (
                       <g
                         key={`${edge.left}-${edge.right}`}
@@ -318,27 +322,31 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
                             idx % 2 === 0 ? "edge-flow-ember" : "edge-flow-sage"
                           }
                         />
-                        <rect
-                          x={mx - 12}
-                          y={my - 9}
-                          width="24"
-                          height="18"
-                          rx="6"
-                          fill="#120e0b"
-                          stroke={highWeight ? "#ff9640" : "#8fbf8f"}
-                          strokeOpacity="0.65"
-                        />
-                        <text
-                          x={mx}
-                          y={my + 3.5}
-                          textAnchor="middle"
-                          fill="#f7f1e8"
-                          fontSize="9.5"
-                          fontFamily="monospace"
-                          fontWeight="700"
-                        >
-                          {edge.overlap}
-                        </text>
+                        {showBadge && (
+                          <>
+                            <rect
+                              x={mx - 12}
+                              y={my - 9}
+                              width="24"
+                              height="18"
+                              rx="6"
+                              fill="#120e0b"
+                              stroke={highWeight ? "#ff9640" : "#8fbf8f"}
+                              strokeOpacity="0.65"
+                            />
+                            <text
+                              x={mx}
+                              y={my + 3.5}
+                              textAnchor="middle"
+                              fill="#f7f1e8"
+                              fontSize="9.5"
+                              fontFamily="monospace"
+                              fontWeight="700"
+                            >
+                              {edge.overlap}
+                            </text>
+                          </>
+                        )}
                       </g>
                     );
                   })}
@@ -377,6 +385,10 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
                             fill="#d8ccba"
                             fontSize="9.5"
                             fontFamily="monospace"
+                            paintOrder="stroke"
+                            stroke="#120e0b"
+                            strokeWidth="4"
+                            strokeLinejoin="round"
                           >
                             {shortAddr(node.address)}
                           </text>

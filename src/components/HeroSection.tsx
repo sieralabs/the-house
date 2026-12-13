@@ -84,7 +84,7 @@ export function HeroSection({
           type="text"
           value={heroInput}
           onChange={(event) => setHeroInput(event.target.value)}
-          placeholder="Paste Solana address (or leave blank to load top winner)…"
+          placeholder="Paste Solana address or leave blank…"
           aria-label="Quick trace Solana address"
           autoComplete="off"
         />

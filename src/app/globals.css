@@ -155,8 +155,8 @@ h1, h2, h3, p {
 .primary-nav {
   display: flex;
   align-items: center;
-  gap: 18px;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  gap: 8px 18px;
 }
 
 .primary-nav a {
@@ -1115,7 +1115,7 @@ button.share-button:hover:not(:disabled) {
 
 .distribution-row {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr) 34px;
+  grid-template-columns: 146px minmax(0, 1fr) 34px;
   align-items: center;
   gap: 12px;
   font-size: 0.76rem;
@@ -1922,7 +1922,9 @@ button.share-button:hover:not(:disabled) {
   .primary-nav {
     order: 3;
     width: 100%;
-    padding-bottom: 4px;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    padding-bottom: 2px;
   }
   .steps-grid,
   .analytics-grid,
