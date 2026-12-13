@@ -2248,7 +2248,7 @@ button.share-button:hover:not(:disabled) {
 
 @media (max-width: 600px) {
   .page-shell {
-    padding: 0 14px 40px;
+    padding: 0 14px 96px;
   }
   .topbar-right .nav-cta-btn {
     display: none;
