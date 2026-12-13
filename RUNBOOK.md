@@ -36,3 +36,4 @@
 2026-12-13 15:24 WIB — [review] — MCP protocol follow-up PR #33 completed full CodeRabbit review with no actionable comments — no unresolved real-bug threads.
 2026-12-14 03:56 WIB — [code] — docs snapshot timestamp and sdk-mcp hostname kept unbroken with shared nowrap helper — code done, e2e pending.
 2026-12-14 04:02 WIB — [e2e] — production build served locally against live schema-v2 snapshot — docs timestamp single unbroken line, sdk-mcp hostname single inline line, 123 tests pass — e2e pass.
+2026-12-14 04:03 WIB — [pr] — opened ready PR #35 for docs timestamp and sdk-mcp hostname unbroken wrapping — PR open, not merged.
