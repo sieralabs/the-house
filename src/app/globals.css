@@ -66,7 +66,6 @@
 }
 
 html {
-  scroll-behavior: smooth;
   scroll-padding-top: calc(var(--nav-h) + 20px);
   scroll-padding-bottom: 108px;
   background: var(--paper);
@@ -428,6 +427,7 @@ h1, h2, h3, p {
 }
 
 .ghost-btn,
+a.secondary,
 button.secondary,
 button.share-button {
   display: inline-flex;
@@ -447,6 +447,7 @@ button.share-button {
 }
 
 .ghost-btn:hover,
+a.secondary:hover,
 button.secondary:hover:not(:disabled),
 button.share-button:hover:not(:disabled) {
   border-color: var(--ember-400);
@@ -1129,7 +1130,7 @@ button.share-button:hover:not(:disabled) {
   display: grid;
   gap: 8px;
   margin-top: 14px;
-  flex: 1;
+  align-content: start;
 }
 
 .ws-kpi-row {
@@ -1137,7 +1138,7 @@ button.share-button:hover:not(:disabled) {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 9px 11px;
+  padding: 10px 12px;
   border-radius: 10px;
   background: rgba(18, 14, 11, 0.65);
   border: 1px solid var(--line-hair);
@@ -1154,8 +1155,23 @@ button.share-button:hover:not(:disabled) {
   color: var(--cream-50);
 }
 
+.ws-right-footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-hair);
+  display: grid;
+  gap: 8px;
+}
+
+.ws-right-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  font-size: 0.72rem;
+}
+
 .ws-kpi-note {
-  margin-top: 10px;
+  margin: 0;
   font-size: 0.69rem;
   color: var(--cream-700);
   line-height: 1.45;
@@ -1868,7 +1884,7 @@ button.share-button:hover:not(:disabled) {
 .wallet-form {
   display: grid;
   gap: 10px;
-  max-width: 780px;
+  width: 100%;
 }
 
 .wallet-form label {
@@ -2123,7 +2139,7 @@ button.share-button:hover:not(:disabled) {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 24px;
   padding-bottom: 24px;
 }
@@ -2155,13 +2171,14 @@ button.share-button:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 10px;
+  gap: 12px;
 }
 
 .footer-cg-lockup {
   display: inline-flex;
-  padding: 6px 12px;
-  border-radius: 12px;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
   background: var(--char-900);
   border: 1px solid var(--line-hair);
 }
@@ -2195,10 +2212,6 @@ button.share-button:hover:not(:disabled) {
   max-width: 1120px;
   margin: 0 auto;
   padding: 36px 24px 72px;
-}
-
-.verdict-page {
-  max-width: 780px;
 }
 
 .back-link {
@@ -2257,6 +2270,7 @@ button.share-button:hover:not(:disabled) {
 .methodology-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 24px;
   margin-top: 40px;
 }
@@ -2316,6 +2330,36 @@ button.share-button:hover:not(:disabled) {
   font-size: 0.8em;
   color: var(--ember-300);
   overflow-wrap: anywhere;
+}
+
+.methodology-grid code.sdk-url-nowrap {
+  display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow-x: auto;
+  overflow-wrap: normal;
+  vertical-align: bottom;
+}
+
+.sdk-code-box {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line-hair);
+  background: var(--char-950);
+  color: var(--cream-200);
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  line-height: 1.55;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.report-value-inline {
+  color: var(--ember-400);
+  font-family: var(--disp);
+  font-size: 1.1rem;
+  font-weight: 700;
 }
 
 .report-value {
@@ -2539,15 +2583,15 @@ button.share-button:hover:not(:disabled) {
   background: var(--char-900);
   border: 1px solid var(--control-line);
   border-radius: 20px;
-  padding: clamp(22px, 5vw, 44px);
+  padding: clamp(20px, 3vw, 28px);
 }
 
 .verdict-card h1,
 .embed-card h1 {
   font-family: var(--disp);
-  font-size: clamp(2rem, 5vw, 3.4rem);
-  margin: 24px 0 12px;
-  line-height: 1.04;
+  font-size: clamp(2rem, 4.4vw, 3.1rem);
+  margin: 14px 0 10px;
+  line-height: 1.05;
 }
 
 .verdict-address {
@@ -3002,9 +3046,10 @@ button.share-button:hover:not(:disabled) {
 }
 
 .api-snippet-code {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  white-space: pre;
+  overflow-x: auto;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .api-pg-response {
@@ -3205,6 +3250,13 @@ button.share-button:hover:not(:disabled) {
 
 .pricing-cta {
   width: 100%;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
   text-align: center;
   justify-content: center;
 }

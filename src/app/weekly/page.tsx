@@ -24,10 +24,11 @@ export default function WeeklyReportPage() {
   const positiveTokenCount = (address: string, stored?: number) =>
     stored ?? positiveTokenOutcomeCount(snapshot, address);
 
-  const winners = qualifiedRepeatWinnerList(snapshot, "recurrence").qualified.slice(
-    0,
-    10,
+  const { qualified: repeatWinners, excludedOutliers } = qualifiedRepeatWinnerList(
+    snapshot,
+    "recurrence",
   );
+  const winners = repeatWinners.slice(0, 10);
 
   const gaps = summarizeCoverageGaps(snapshot.coverage?.gaps ?? []);
 
@@ -49,8 +50,11 @@ export default function WeeklyReportPage() {
         <section className="methodology-grid">
           <article>
             <h2>Current window</h2>
-            <p className="report-value">{snapshot.analysisWindow}</p>
             <dl>
+              <div>
+                <dt>Analysis window</dt>
+                <dd className="report-value-inline">{snapshot.analysisWindow}</dd>
+              </div>
               <div>
                 <dt>Source</dt>
                 <dd>{sourceText}</dd>
@@ -74,6 +78,14 @@ export default function WeeklyReportPage() {
               <div>
                 <dt>Wallets screened</dt>
                 <dd>{snapshot.wallets.length.toLocaleString("en-US")}</dd>
+              </div>
+              <div>
+                <dt>Qualified repeat winners (N ≥ 3)</dt>
+                <dd>
+                  {repeatWinners.length.toLocaleString("en-US")} wallets (
+                  {excludedOutliers.toLocaleString("en-US")} &gt;$1M outliers
+                  withheld)
+                </dd>
               </div>
             </dl>
           </article>
