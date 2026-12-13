@@ -65,6 +65,7 @@ function pickClearEdgeBadgePos(
   a: PositionedGraphNode,
   b: PositionedGraphNode,
   nodes: readonly PositionedGraphNode[],
+  placedBadges: ReadonlyArray<{ x: number; y: number }>,
 ): { x: number; y: number } {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
@@ -72,32 +73,44 @@ function pickClearEdgeBadgePos(
   const nx = -dy / len;
   const ny = dx / len;
 
-  const candidates: Array<{ x: number; y: number }> = [
-    { x: a.x + dx * 0.5, y: a.y + dy * 0.5 },
-    { x: a.x + dx * 0.36, y: a.y + dy * 0.36 },
-    { x: a.x + dx * 0.64, y: a.y + dy * 0.64 },
-    { x: a.x + dx * 0.5 + nx * 16, y: a.y + dy * 0.5 + ny * 16 },
-    { x: a.x + dx * 0.5 - nx * 16, y: a.y + dy * 0.5 - ny * 16 },
-    { x: a.x + dx * 0.28, y: a.y + dy * 0.28 },
-    { x: a.x + dx * 0.72, y: a.y + dy * 0.72 },
-  ];
+  const candidates: Array<{ x: number; y: number }> = [];
+  for (const t of [0.5, 0.42, 0.58, 0.34, 0.66]) {
+    candidates.push({ x: a.x + dx * t, y: a.y + dy * t });
+  }
+  for (const offset of [20, -20, 28, -28, 36, -36]) {
+    for (const t of [0.5, 0.38, 0.62]) {
+      candidates.push({
+        x: a.x + dx * t + nx * offset,
+        y: a.y + dy * t + ny * offset,
+      });
+    }
+  }
 
   const overlapScore = (pt: { x: number; y: number }) => {
     let penalty = 0;
-    if (pt.x < 18 || pt.x > 402 || pt.y < 14 || pt.y > 296) penalty += 100;
+    if (pt.x < 18 || pt.x > 402 || pt.y < 14 || pt.y > 296) penalty += 200;
     for (const node of nodes) {
+      const r = node.isHub ? 17 : 12;
       const labelY = node.y + (node.isHub ? 30 : 25);
-      // Circle exclusion zone
-      if (Math.abs(pt.x - node.x) < 28 && Math.abs(pt.y - node.y) < 24) {
-        penalty += 10;
-      }
-      // Text label exclusion zone (badge rect is 28x20, node text ~66x14)
+      // Circle exclusion zone (badge rect 28x20)
       if (
-        Math.abs(pt.x - node.x) < 48 &&
-        pt.y >= labelY - 21 &&
-        pt.y <= labelY + 13
+        Math.abs(pt.x - node.x) < r + 15 &&
+        Math.abs(pt.y - node.y) < r + 11
       ) {
-        penalty += 10;
+        penalty += 20;
+      }
+      // Text label exclusion zone (~68x14)
+      if (
+        Math.abs(pt.x - node.x) < 50 &&
+        pt.y >= labelY - 22 &&
+        pt.y <= labelY + 14
+      ) {
+        penalty += 20;
+      }
+    }
+    for (const prev of placedBadges) {
+      if (Math.abs(pt.x - prev.x) < 30 && Math.abs(pt.y - prev.y) < 22) {
+        penalty += 15;
       }
     }
     return penalty;
@@ -105,6 +118,7 @@ function pickClearEdgeBadgePos(
 
   let best = candidates[0];
   let bestScore = overlapScore(best);
+  if (bestScore === 0) return best;
   for (const pt of candidates.slice(1)) {
     const score = overlapScore(pt);
     if (score === 0) return pt;
@@ -451,80 +465,86 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
                     <circle cx="58" cy="248" r="14" fill="none" stroke="#8fbf8f" strokeWidth="1.2" strokeOpacity="0.35" />
                   </g>
 
-                  {graphData.edges.map((edge, idx) => {
-                    const a = graphData.byAddr.get(edge.left);
-                    const b = graphData.byAddr.get(edge.right);
-                    if (!a || !b) return null;
-                    const active =
-                      !activeGraphAddr ||
-                      activeGraphAddr === edge.left ||
-                      activeGraphAddr === edge.right;
-                    const badgePos = pickClearEdgeBadgePos(a, b, graphData.nodes);
-                    const mx = badgePos.x;
-                    const my = badgePos.y;
-                    const highWeight = edge.overlap >= 10;
-                    const isIncidentToFocus =
-                      activeGraphAddr === edge.left ||
-                      activeGraphAddr === edge.right;
-                    const showBadge =
-                      isIncidentToFocus || (!activeGraphAddr && idx < 3);
-                    const strokeColor = highWeight ? "#ff9640" : "#8fbf8f";
-                    const packetOrigin = activeGraphAddr === edge.right ? b : a;
-                    const packetDest = activeGraphAddr === edge.right ? a : b;
-                    return (
-                      <g
-                        key={`${edge.left}-${edge.right}`}
-                        opacity={active ? 0.96 : 0.24}
-                        style={{ transition: "opacity 0.28s ease" }}
-                      >
-                        <line
-                          x1={a.x}
-                          y1={a.y}
-                          x2={b.x}
-                          y2={b.y}
-                          stroke={strokeColor}
-                          strokeWidth={isIncidentToFocus ? 2.1 : highWeight ? 1.8 : 1.25}
-                          className={
-                            idx % 2 === 0 ? "edge-flow-ember" : "edge-flow-sage"
-                          }
-                        />
-                        {!reducedMotion && isIncidentToFocus && (
-                          <circle r="2.7" fill={strokeColor}>
-                            <animateMotion
-                              dur={`${2.0 + (idx % 3) * 0.45}s`}
-                              repeatCount="indefinite"
-                              path={`M ${packetOrigin.x} ${packetOrigin.y} L ${packetDest.x} ${packetDest.y}`}
-                            />
-                          </circle>
-                        )}
-                        {showBadge && (
-                          <>
-                            <rect
-                              x={mx - 14}
-                              y={my - 10}
-                              width="28"
-                              height="20"
-                              rx="6"
-                              fill="#120e0b"
-                              stroke={strokeColor}
-                              strokeOpacity="0.72"
-                            />
-                            <text
-                              x={mx}
-                              y={my + 4}
-                              textAnchor="middle"
-                              fill="#f7f1e8"
-                              fontSize="11"
-                              fontFamily="monospace"
-                              fontWeight="700"
-                            >
-                              {edge.overlap}
-                            </text>
-                          </>
-                        )}
-                      </g>
-                    );
-                  })}
+                  {(() => {
+                    const placedBadges: Array<{ x: number; y: number }> = [];
+                    return graphData.edges.map((edge, idx) => {
+                      const a = graphData.byAddr.get(edge.left);
+                      const b = graphData.byAddr.get(edge.right);
+                      if (!a || !b) return null;
+                      const active =
+                        !activeGraphAddr ||
+                        activeGraphAddr === edge.left ||
+                        activeGraphAddr === edge.right;
+                      const isIncidentToFocus =
+                        activeGraphAddr === edge.left ||
+                        activeGraphAddr === edge.right;
+                      const showBadge =
+                        isIncidentToFocus || (!activeGraphAddr && idx < 3);
+                      const badgePos = showBadge
+                        ? pickClearEdgeBadgePos(a, b, graphData.nodes, placedBadges)
+                        : null;
+                      if (badgePos) placedBadges.push(badgePos);
+                      const mx = badgePos?.x ?? (a.x + b.x) / 2;
+                      const my = badgePos?.y ?? (a.y + b.y) / 2;
+                      const highWeight = edge.overlap >= 10;
+                      const strokeColor = highWeight ? "#ff9640" : "#8fbf8f";
+                      const packetOrigin = activeGraphAddr === edge.right ? b : a;
+                      const packetDest = activeGraphAddr === edge.right ? a : b;
+                      return (
+                        <g
+                          key={`${edge.left}-${edge.right}`}
+                          opacity={active ? 0.96 : 0.24}
+                          style={{ transition: "opacity 0.28s ease" }}
+                        >
+                          <line
+                            x1={a.x}
+                            y1={a.y}
+                            x2={b.x}
+                            y2={b.y}
+                            stroke={strokeColor}
+                            strokeWidth={isIncidentToFocus ? 2.1 : highWeight ? 1.8 : 1.25}
+                            className={
+                              idx % 2 === 0 ? "edge-flow-ember" : "edge-flow-sage"
+                            }
+                          />
+                          {!reducedMotion && isIncidentToFocus && (
+                            <circle r="2.7" fill={strokeColor}>
+                              <animateMotion
+                                dur={`${2.0 + (idx % 3) * 0.45}s`}
+                                repeatCount="indefinite"
+                                path={`M ${packetOrigin.x} ${packetOrigin.y} L ${packetDest.x} ${packetDest.y}`}
+                              />
+                            </circle>
+                          )}
+                          {showBadge && (
+                            <>
+                              <rect
+                                x={mx - 14}
+                                y={my - 10}
+                                width="28"
+                                height="20"
+                                rx="6"
+                                fill="#120e0b"
+                                stroke={strokeColor}
+                                strokeOpacity="0.72"
+                              />
+                              <text
+                                x={mx}
+                                y={my + 4}
+                                textAnchor="middle"
+                                fill="#f7f1e8"
+                                fontSize="11"
+                                fontFamily="monospace"
+                                fontWeight="700"
+                              >
+                                {edge.overlap}
+                              </text>
+                            </>
+                          )}
+                        </g>
+                      );
+                    });
+                  })()}
 
                   {graphData.nodes.map((node) => {
                     const isFocused = activeGraphAddr === node.address;
