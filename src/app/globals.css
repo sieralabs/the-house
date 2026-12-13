@@ -2136,9 +2136,8 @@ button.share-button:hover:not(:disabled) {
 }
 
 .footer-top {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(260px, 420px) minmax(0, 1fr);
   align-items: center;
   gap: 24px;
   padding-bottom: 24px;
@@ -2797,6 +2796,7 @@ button.share-button:hover:not(:disabled) {
   .pricing-grid {
     grid-template-columns: 1fr;
   }
+  .footer-top,
   .submission-grid {
     grid-template-columns: 1fr;
   }
