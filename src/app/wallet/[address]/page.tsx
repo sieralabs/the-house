@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SiteNavbar, SiteFooter } from "@/components/SiteChrome";
 import { WalletVerdictCard, StateMessage } from "@/components/HouseUi";
 import { TokenAvatar } from "@/components/TokenAvatar";
+import { WalletRpcPanel } from "@/components/WalletRpcPanel";
 import { getSnapshot } from "@/lib/server/snapshot";
 import { getTokenLogos } from "@/lib/server/token-logos";
 import { walletVerdictFromSnapshot } from "@/lib/ui";
@@ -82,6 +83,10 @@ export default async function WalletPage({
               : null,
           }}
         />
+
+        {isValidSolanaAddress(decodedAddress) && (
+          <WalletRpcPanel address={decodedAddress} />
+        )}
 
         {!unsupportedOutlier && evidenceRows.length > 0 && (
           <section className="wallet-evidence" aria-labelledby="wallet-evidence-title">

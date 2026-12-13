@@ -5,6 +5,7 @@ export type ViewState = "ready" | "loading" | "empty" | "error";
 export interface WalletVerdictSnapshot {
   address: string | null;
   status: ViewState;
+  rank?: number | null;
   realizedPnlUsd: number | null;
   winRatePercent: number | null;
   tokenCount: number | null;
@@ -17,6 +18,7 @@ export interface WalletVerdictSnapshot {
 export const walletVerdictFixture: WalletVerdictSnapshot = {
   address: null,
   status: "empty",
+  rank: null,
   realizedPnlUsd: null,
   winRatePercent: null,
   tokenCount: null,
@@ -39,6 +41,7 @@ export function walletVerdictFromSnapshot(
   return {
     address: wallet.address,
     status: "ready",
+    rank: wallet.rank,
     realizedPnlUsd: wallet.realizedPnlUsd,
     winRatePercent: source === "fixture" ? wallet.winRatePercent : null,
     tokenCount: wallet.tokenCount,

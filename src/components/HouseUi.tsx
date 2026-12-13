@@ -173,8 +173,17 @@ export function WalletVerdictCard({ snapshot }: { snapshot: WalletVerdictSnapsho
             <strong>{formatUsd(snapshot.realizedPnlUsd)}</strong>
           </div>
           <div>
-            <span>Win rate</span>
-            <strong>{formatNumber(snapshot.winRatePercent, "%")}</strong>
+            {snapshot.winRatePercent !== null || !snapshot.rank ? (
+              <>
+                <span>Win rate</span>
+                <strong>{formatNumber(snapshot.winRatePercent, "%")}</strong>
+              </>
+            ) : (
+              <>
+                <span>Snapshot rank</span>
+                <strong>#{numberFormatter.format(snapshot.rank)}</strong>
+              </>
+            )}
           </div>
           <div>
             <span>Tokens tracked</span>
