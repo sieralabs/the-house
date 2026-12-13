@@ -74,6 +74,19 @@ The main routes are:
 
 The contract parser rejects malformed snapshot fields instead of coercing them. The loader falls back to the fixture when a runtime snapshot cannot be parsed.
 
+## Public read API and TypeScript SDK
+
+The public API is read-only and serves the already loaded snapshot; it does not call CoinGecko or another provider at request time. Every response carries `generatedAt`, `source`, `analysisWindow`, and `coverage`.
+
+- `GET /api/watchlist` returns the qualified repeat-winner rows shown on the homepage.
+- `GET /api/tokens` supports `search`, `page`, and `pageSize` and reports token evidence coverage counts.
+- `GET /api/weekly` returns the weekly evidence report data and summarized coverage gaps.
+- `GET /api/wallet/<address>` returns wallet ranking state, verdict, and validated per-token evidence rows.
+
+`winRatePercent` is always `null` in public API responses because the current snapshot does not support a complete per-wallet outcome denominator. Token evidence is partial and must be rendered honestly; in the 13 December 2026 schema-version-2 snapshot, House-sold coverage is `0/300`, so clients must not infer or fabricate that metric.
+
+The typed TypeScript client lives in [`sdk/`](sdk/) as `@sieralabsthehouse/sdk`. It defaults to `https://the-house.sieralabs.com` and exposes `watchlist()`, `tokens()`, `weekly()`, and `wallet(address)` methods. Build it with `npm run sdk:build`; see [`sdk/README.md`](sdk/README.md) for the live example.
+
 ## CoinGecko API usage
 
 CoinGecko Onchain is the live ingestion source for an operator-run snapshot refresh. The server client allowlists these HTTPS endpoints:
