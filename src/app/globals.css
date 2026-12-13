@@ -650,7 +650,8 @@ button.share-button:hover:not(:disabled) {
 
 .sponsors-strip.compact {
   justify-content: flex-end;
-  margin-top: 10px;
+  gap: 7px;
+  margin-top: 0;
 }
 
 .sponsors-label {

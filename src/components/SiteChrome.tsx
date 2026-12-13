@@ -91,19 +91,6 @@ export function SiteFooter({
 
         <div className="footer-badges-col">
           <HackathonBannerStrip compact />
-          <a
-            href="https://www.coingecko.com/en/api"
-            target="_blank"
-            rel="noreferrer noopener"
-            className="footer-cg-lockup"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/brand/coingecko-dark.png"
-              alt="Data provided by CoinGecko"
-              height={24}
-            />
-          </a>
         </div>
       </div>
 
