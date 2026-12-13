@@ -77,7 +77,7 @@ export const toolDefinitions = [
     description: "Get read-only wallet verdict and validated per-token evidence rows for a Solana address.",
     inputSchema: {
       type: "object",
-      properties: { address: { type: "string", description: "Canonical Solana wallet address." } },
+      properties: { address: { type: "string", minLength: 1, pattern: "\\S", description: "Canonical non-empty Solana wallet address." } },
       required: ["address"],
       additionalProperties: false,
     },
@@ -126,11 +126,13 @@ function objectParams(value: unknown): Record<string, unknown> {
   return isPlainObject(value) ? value : {};
 }
 
+class McpInvalidParamsError extends Error {}
+
 function optionalInteger(params: Record<string, unknown>, key: string, minimum: number, maximum?: number): number | undefined {
   const value = params[key];
   if (value === undefined) return undefined;
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < minimum || (maximum !== undefined && value > maximum)) {
-    throw new Error(`${key} must be an integer${maximum === undefined ? ` of at least ${minimum}` : ` between ${minimum} and ${maximum}`}.`);
+    throw new McpInvalidParamsError(`${key} must be an integer${maximum === undefined ? ` of at least ${minimum}` : ` between ${minimum} and ${maximum}`}.`);
   }
   return value;
 }
@@ -143,7 +145,7 @@ function toolErrorResult(error: unknown) {
   return { content: [{ type: "text", text: error instanceof Error ? error.message : "Tool execution failed." }], isError: true };
 }
 
-class UnknownToolError extends Error {}
+class UnknownToolError extends McpInvalidParamsError {}
 
 function validateArgumentKeys(name: string, args: Record<string, unknown>): void {
   const allowed: Record<string, readonly string[]> = {
@@ -153,19 +155,19 @@ function validateArgumentKeys(name: string, args: Record<string, unknown>): void
     wallet: ["address"],
   };
   for (const key of Object.keys(args)) {
-    if (!allowed[name].includes(key)) throw new Error(`Unknown argument for ${name}: ${key}.`);
+    if (!allowed[name].includes(key)) throw new McpInvalidParamsError(`Unknown argument for ${name}: ${key}.`);
   }
 }
 
 async function callTool(client: HouseMcpClient, params: unknown) {
   const input = objectParams(params);
   const name = input.name;
-  if (typeof name !== "string") throw new Error("tools/call params.name must be a string.");
+  if (typeof name !== "string") throw new McpInvalidParamsError("tools/call params.name must be a string.");
   if (!toolDefinitions.some((tool) => tool.name === name)) throw new UnknownToolError(`Unknown tool: ${name}`);
 
   let args: Record<string, unknown> = {};
   if (input.arguments !== undefined) {
-    if (!isPlainObject(input.arguments)) throw new Error("tools/call params.arguments must be an object when supplied.");
+    if (!isPlainObject(input.arguments)) throw new McpInvalidParamsError("tools/call params.arguments must be an object when supplied.");
     args = input.arguments;
   }
   validateArgumentKeys(name, args);
@@ -174,20 +176,22 @@ async function callTool(client: HouseMcpClient, params: unknown) {
   if (name === "weekly") return client.weekly();
   if (name === "tokens") {
     const search = args.search;
-    if (search !== undefined && typeof search !== "string") throw new Error("search must be a string.");
+    if (search !== undefined && typeof search !== "string") throw new McpInvalidParamsError("search must be a string.");
     return client.tokens({
       ...(search === undefined ? {} : { search }),
       page: optionalInteger(args, "page", 1),
       pageSize: optionalInteger(args, "pageSize", 1, 100),
     });
   }
-  if (typeof args.address !== "string" || args.address.trim().length === 0) throw new Error("address must be a non-empty string.");
+  if (typeof args.address !== "string" || args.address.trim().length === 0) throw new McpInvalidParamsError("address must be a non-empty string.");
   return client.wallet(args.address);
 }
 
 export async function handleMcpMessage(message: unknown, client: HouseMcpClient): Promise<JsonRpcResponse | null> {
   if (!isPlainObject(message)) return jsonError(null, -32600, "Invalid JSON-RPC request.");
   const request = message as JsonRpcRequest;
+  const validId = request.id === undefined || request.id === null || typeof request.id === "string" || (typeof request.id === "number" && Number.isFinite(request.id));
+  if (!validId) return jsonError(null, -32600, "Invalid JSON-RPC request.");
   const id = request.id ?? null;
   if (request.jsonrpc !== "2.0" || typeof request.method !== "string") return jsonError(id, -32600, "Invalid JSON-RPC request.");
   const hasId = request.id !== undefined && request.id !== null;
@@ -217,7 +221,7 @@ export async function handleMcpMessage(message: unknown, client: HouseMcpClient)
     try {
       return jsonResult(id, toolTextResult(await callTool(client, request.params)));
     } catch (error) {
-      if (error instanceof UnknownToolError) return jsonError(id, -32602, error.message);
+      if (error instanceof McpInvalidParamsError) return jsonError(id, -32602, error.message);
       return jsonResult(id, toolErrorResult(error));
     }
   }

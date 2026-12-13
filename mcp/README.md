@@ -13,13 +13,13 @@ The server answers MCP `initialize` and `tools/list` messages and exposes four r
 
 ```sh
 npm run build
-npm start
+node dist/index.js
 ```
 
 The server uses `https://the-house.sieralabs.com` by default. For a local deployment:
 
 ```sh
-HOUSE_BASE_URL=http://localhost:3000 npm start
+HOUSE_BASE_URL=http://localhost:3000 node dist/index.js
 ```
 
 ## MCP client configuration example
@@ -38,7 +38,7 @@ HOUSE_BASE_URL=http://localhost:3000 npm start
 
 ## Protocol notes
 
-The server uses newline-delimited JSON-RPC over stdio, as required by MCP stdio transport. Tool results are returned as JSON text content. API errors are returned as tool errors rather than fabricated data.
+The server uses newline-delimited JSON-RPC over stdio, as required by MCP stdio transport. Invalid tool-call parameters return JSON-RPC `-32602`; API execution failures are returned as tool errors rather than fabricated data. Launch the server through direct `node` execution so stdout remains reserved for JSON-RPC messages.
 
 ## Data boundaries
 

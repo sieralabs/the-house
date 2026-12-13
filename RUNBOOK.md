@@ -30,3 +30,7 @@
 2026-12-13 14:29 WIB — [pr] — opened the ready public API, TypeScript SDK, and MCP/documentation pull requests as a three-layer stack — PRs open, not merged, not deployed, and not published.
 2026-12-13 14:29 WIB — [ci] — local production-build endpoint E2E passed on the final integrated head for homepage, weekly, four API routes, invalid inputs, SDK example, MCP stdio, and npm-bin execution — all requested E2E evidence recorded in the PRs.
 2026-12-13 14:29 WIB — [review] — completed the CodeRabbit fix loop for API data integrity, SDK response/fetch handling, and MCP protocol execution — zero unresolved review threads on the stack.
+2026-12-13 15:15 WIB — [review] — fixed post-merge MCP protocol follow-ups for clean stdout launch docs, request ID validation, and invalid-parameter -32602 handling — 103 tests, lint, typecheck, MCP build, production build, and live-default stdio E2E pass.
+2026-12-13 15:24 WIB — [pr] — opened ready MCP protocol follow-up PR #33 — awaiting owner merge; no deploy or npm publish.
+2026-12-13 15:24 WIB — [ci] — MCP protocol follow-up PR #33 build and Devin Review green — validation remained at 103 tests, lint, typecheck, MCP build, production build, and live-default stdio E2E.
+2026-12-13 15:24 WIB — [review] — MCP protocol follow-up PR #33 completed full CodeRabbit review with no actionable comments — no unresolved real-bug threads.
