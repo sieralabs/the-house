@@ -404,6 +404,18 @@ export function Dashboard({
             topWallets[0]?.address ??
             (snapshot.source === "fixture" ? "11111111111111111111111111111111" : null)
           }
+          proofWallet={
+            topWallets[0]
+              ? {
+                  address: topWallets[0].address,
+                  positiveTokenCount: positiveTokenCount(topWallets[0]),
+                  realizedPnlUsd: topWallets[0].realizedPnlUsd,
+                }
+              : null
+          }
+          qualifiedCount={byRecurrence.length}
+          excludedOutliers={excludedOutliers}
+          tokensCompared={snapshot.tokens.length}
         />
 
         {!hasData && (
@@ -604,8 +616,9 @@ export function Dashboard({
             <div>
               <strong>CoinGecko Onchain endpoint</strong>
               <p>
-                CoinGecko supplies Solana pool context, token prices, 24h changes,
-                OHLCV paths, and top-trader rows. It never invents wallet profit.
+                CoinGecko supplies Solana pool context, prices, OHLCV paths, and
+                top-trader profit rows. Counterparty losses are not paired on snapshot
+                rows, so win rate stays unavailable until live Helius RPC verification.
               </p>
             </div>
             <div>

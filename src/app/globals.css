@@ -229,8 +229,8 @@ h1, h2, h3, p {
 .chainlens-hero {
   position: relative;
   text-align: center;
-  padding: 46px 0 34px;
-  max-width: 920px;
+  padding: 22px 0 18px;
+  max-width: 960px;
   margin: 0 auto;
 }
 
@@ -238,17 +238,17 @@ h1, h2, h3, p {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  padding: 6px 14px;
+  padding: 5px 13px;
   border-radius: 999px;
   background: rgba(255, 150, 64, 0.1);
   border: 1px solid rgba(255, 150, 64, 0.34);
   color: var(--ember-400);
   font-family: var(--mono);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  margin-bottom: 16px;
+  margin-bottom: 10px;
 }
 
 .eyebrow {
@@ -258,16 +258,16 @@ h1, h2, h3, p {
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  margin: 0 0 10px;
+  margin: 0 0 8px;
 }
 
 .chainlens-hero h1 {
   font-family: var(--disp);
-  font-size: clamp(2.6rem, 6.2vw, 4.6rem);
+  font-size: clamp(2.35rem, 5.2vw, 3.85rem);
   font-weight: 800;
   letter-spacing: -0.04em;
-  line-height: 1.02;
-  margin: 0 auto 16px;
+  line-height: 1.03;
+  margin: 0 auto 10px;
   color: var(--cream-50);
 }
 
@@ -287,10 +287,10 @@ h1, h2, h3, p {
 
 .hero-subtitle {
   max-width: 660px;
-  margin: 0 auto 24px;
+  margin: 0 auto 14px;
   color: var(--cream-300);
-  font-size: 1.02rem;
-  line-height: 1.6;
+  font-size: 0.96rem;
+  line-height: 1.5;
 }
 
 .hero-trace-bar {
@@ -402,6 +402,114 @@ button.share-button:hover:not(:disabled) {
   color: var(--ember-300);
 }
 
+/* Above-the-Fold Verified Evidence Receipt Card */
+.hero-proof-card {
+  margin: 16px auto 0;
+  padding: 14px 16px;
+  text-align: left;
+  border-radius: 16px;
+  border: 1px solid var(--ember-line);
+  background: linear-gradient(180deg, rgba(255, 150, 64, 0.07) 0%, var(--char-900) 48%);
+  box-shadow: var(--shadow-soft);
+  display: grid;
+  gap: 10px;
+}
+
+.hero-proof-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+
+.hero-proof-badge {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--ember-300);
+  text-transform: uppercase;
+}
+
+.hero-proof-link {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--cream-50);
+  border-bottom: 1px solid var(--ember-line);
+  padding-bottom: 1px;
+}
+
+.hero-proof-link:hover {
+  color: var(--ember-300);
+}
+
+.hero-proof-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.hero-proof-cell {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line-hair);
+  background: var(--char-950);
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.hero-proof-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.hero-proof-value {
+  font-family: var(--disp);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--cream-50);
+  overflow-wrap: anywhere;
+}
+
+.hero-proof-value a:hover {
+  color: var(--ember-300);
+}
+
+.hero-proof-sub {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--cream-300);
+  line-height: 1.35;
+}
+
+.hero-proof-empty {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-hair);
+  background: var(--char-950);
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.hero-proof-disclosure {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-hair);
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.hero-proof-disclosure strong {
+  color: var(--cream-300);
+}
+
 /* Official Hackathon Ecosystem Badges */
 .sponsors-strip {
   display: flex;
@@ -409,7 +517,7 @@ button.share-button:hover:not(:disabled) {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  margin-top: 22px;
+  margin-top: 14px;
 }
 
 .sponsors-strip.compact {
@@ -2554,7 +2662,13 @@ button.share-button:hover:not(:disabled) {
     text-overflow: ellipsis;
   }
   .chainlens-hero {
-    padding: 30px 0 24px;
+    padding: 20px 0 18px;
+  }
+  .hero-proof-grid {
+    grid-template-columns: 1fr;
+  }
+  .hero-proof-card {
+    padding: 12px;
   }
   .hero-trace-bar {
     flex-direction: column;

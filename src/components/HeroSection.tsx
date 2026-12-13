@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { HackathonBannerStrip } from "@/components/SiteChrome";
+import { formatRealizedUsd } from "@/lib/format";
 
 const HERO_PHRASES = [
   "that keep winning.",
@@ -9,12 +11,26 @@ const HERO_PHRASES = [
   "you traded against.",
 ] as const;
 
+export interface HeroProofWallet {
+  address: string;
+  positiveTokenCount: number;
+  realizedPnlUsd: number | null;
+}
+
+function shortProofAddr(address: string): string {
+  return `${address.slice(0, 4)}…${address.slice(-4)}`;
+}
+
 export function HeroSection({
   sourceLabel,
   analysisWindow,
   updatedLabel,
   walletsScreened,
   sampleAddress,
+  proofWallet,
+  qualifiedCount,
+  excludedOutliers = 0,
+  tokensCompared,
   onPrefillWallet,
 }: {
   sourceLabel: string;
@@ -22,6 +38,10 @@ export function HeroSection({
   updatedLabel?: string;
   walletsScreened: number;
   sampleAddress: string | null;
+  proofWallet?: HeroProofWallet | null;
+  qualifiedCount?: number;
+  excludedOutliers?: number;
+  tokensCompared?: number;
   onPrefillWallet?: (address: string) => void;
 }) {
   const [phraseIndex, setPhraseIndex] = useState(0);
@@ -104,6 +124,73 @@ export function HeroSection({
         <a className="text-action" href="#wallet-check">
           Check my wallet →
         </a>
+      </div>
+
+      <div className="hero-proof-card" aria-label="Above-the-fold snapshot proof card">
+        <div className="hero-proof-head">
+          <span className="hero-proof-badge">
+            VERIFIED SNAPSHOT PROOF · #01 BY RECURRENCE (N ≥ 3)
+          </span>
+          {proofWallet ? (
+            <Link
+              href={`/wallet/${encodeURIComponent(proofWallet.address)}`}
+              className="hero-proof-link"
+            >
+              Inspect {shortProofAddr(proofWallet.address)} ledger ↗
+            </Link>
+          ) : (
+            <Link href="/weekly" className="hero-proof-link">
+              Weekly evidence report ↗
+            </Link>
+          )}
+        </div>
+
+        {proofWallet ? (
+          <div className="hero-proof-grid">
+            <div className="hero-proof-cell">
+              <span className="hero-proof-label">#01 Repeat Winner</span>
+              <strong className="hero-proof-value">
+                <Link href={`/wallet/${encodeURIComponent(proofWallet.address)}`}>
+                  {shortProofAddr(proofWallet.address)}
+                </Link>
+              </strong>
+              <span className="hero-proof-sub">
+                {proofWallet.positiveTokenCount} positive tokens
+                {tokensCompared ? ` across ${tokensCompared.toLocaleString("en-US")} pools` : ""}
+              </span>
+            </div>
+            <div className="hero-proof-cell">
+              <span className="hero-proof-label">Observed Aggregate PnL</span>
+              <strong className="hero-proof-value">
+                {formatRealizedUsd(proofWallet.realizedPnlUsd)}
+              </strong>
+              <span className="hero-proof-sub">
+                Win rate: Unavailable on snapshot (click wallet for Helius RPC)
+              </span>
+            </div>
+            <div className="hero-proof-cell">
+              <span className="hero-proof-label">Verified Cohort (N ≥ 3)</span>
+              <strong className="hero-proof-value">
+                {(qualifiedCount ?? 0).toLocaleString("en-US")} repeat winners
+              </strong>
+              <span className="hero-proof-sub">
+                of {walletsScreened.toLocaleString("en-US")} screened ·{" "}
+                {excludedOutliers.toLocaleString("en-US")} &gt;$1M outliers withheld
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="hero-proof-empty">
+            No N ≥ 3 repeat-winner receipt recorded in this snapshot yet.
+          </div>
+        )}
+
+        <p className="hero-proof-disclosure">
+          <strong>Profit-row disclosure:</strong> CoinGecko aggregate top-trader rows
+          report positive-pool realized profit without counterparty loss pairing. Missing
+          losing trades stay marked &ldquo;Unavailable&rdquo; on snapshot — never guessed
+          or backfilled.
+        </p>
       </div>
 
       <HackathonBannerStrip />
