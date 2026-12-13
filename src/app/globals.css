@@ -2514,19 +2514,6 @@ button.share-button:hover:not(:disabled) {
   margin: 0 auto 36px;
 }
 
-.pricing-zero-callout {
-  margin: 10px 0 4px;
-  font-family: var(--disp);
-  font-size: clamp(3.6rem, 8vw, 5.5rem);
-  font-weight: 800;
-  line-height: 0.92;
-  letter-spacing: -0.05em;
-  background: linear-gradient(135deg, var(--cream-50) 0%, var(--ember-400) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
 .pricing-hero-head h2 {
   font-family: var(--disp);
   font-size: clamp(1.5rem, 2.8vw, 2.15rem);
