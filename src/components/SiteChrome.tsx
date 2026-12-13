@@ -90,6 +90,7 @@ export function SiteFooter({
         </div>
 
         <div className="footer-badges-col">
+          <HackathonBannerStrip compact />
           <a
             href="https://www.coingecko.com/en/api"
             target="_blank"
@@ -100,10 +101,9 @@ export function SiteFooter({
             <img
               src="/brand/coingecko-dark.png"
               alt="Data provided by CoinGecko"
-              height={28}
+              height={24}
             />
           </a>
-          <HackathonBannerStrip compact />
         </div>
       </div>
 

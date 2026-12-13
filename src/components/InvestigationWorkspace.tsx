@@ -770,12 +770,22 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
             </div>
           </div>
 
-          <p className="ws-kpi-note">
-            {coverageSub} ·{" "}
-            <Link href="/weekly" className="ws-note-link">
-              Weekly gaps →
-            </Link>
-          </p>
+          <div className="ws-right-footer">
+            <p className="ws-kpi-note">
+              {coverageSub} ·{" "}
+              <Link href="/weekly" className="ws-note-link">
+                Weekly gaps →
+              </Link>
+            </p>
+            <div className="ws-right-links">
+              <Link href="/methodology" className="ws-note-link">
+                Methodology &amp; bounds →
+              </Link>
+              <Link href="/sdk-mcp" className="ws-note-link">
+                JSON API / SDK / MCP →
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
     </section>

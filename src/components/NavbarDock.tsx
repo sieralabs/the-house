@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-type HomeSectionKey = "workspace" | "tokens" | "check" | "pricing";
+type HomeSectionKey = "workspace" | "check" | "tokens" | "pricing";
 
 const HASH_TO_SECTION: Record<string, HomeSectionKey> = {
+  "#overview": "workspace",
   "#workspace": "workspace",
   "#leaderboard": "workspace",
   "#analytics": "workspace",
-  "#tokens": "tokens",
   "#wallet-check": "check",
+  "#tokens": "tokens",
   "#pricing": "pricing",
 };
 
@@ -23,8 +25,21 @@ export function NavbarDock({
   isHome?: boolean;
   activePath?: string;
 }) {
+  const pathname = usePathname();
   const prefix = isHome ? "" : "/";
   const [homeSection, setHomeSection] = useState<HomeSectionKey>("workspace");
+
+  // Always reset viewport scroll cleanly to top (y=0) on cross-route navigation
+  useEffect(() => {
+    if (typeof window === "undefined" || window.location.hash) return;
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    const raf = window.requestAnimationFrame(() => {
+      if (!window.location.hash) {
+        window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [pathname]);
 
   useEffect(() => {
     if (!isHome) return;
@@ -41,26 +56,19 @@ export function NavbarDock({
       }
       if (
         window.scrollY + window.innerHeight >=
-        document.documentElement.scrollHeight - 120
+        document.documentElement.scrollHeight - 48
       ) {
         setHomeSection("pricing");
         return;
       }
-      const pricingEl = document.getElementById("pricing");
-      if (pricingEl) {
-        const pricingRect = pricingEl.getBoundingClientRect();
-        if (pricingRect.top <= window.innerHeight * 0.85 && pricingRect.bottom >= 80) {
-          setHomeSection("pricing");
-          return;
-        }
-      }
+      // Match exact vertical DOM order on `/` top-to-bottom so mobile dock never bounces
       const candidates: Array<{ key: HomeSectionKey; id: string }> = [
         { key: "pricing", id: "pricing" },
         { key: "tokens", id: "tokens" },
         { key: "check", id: "wallet-check" },
         { key: "workspace", id: "workspace" },
       ];
-      const probeY = window.scrollY + Math.round(window.innerHeight * 0.58);
+      const probeY = window.scrollY + Math.round(window.innerHeight * 0.36);
       for (const candidate of candidates) {
         const el = document.getElementById(candidate.id);
         if (!el) continue;
@@ -90,15 +98,22 @@ export function NavbarDock({
   const workspaceActive = isHome
     ? homeSection === "workspace"
     : activePath === "/";
-  const tokensActive = isHome && homeSection === "tokens";
   const checkActive = isHome && homeSection === "check";
+  const tokensActive = isHome && homeSection === "tokens";
   const weeklyActive = activePath === "/weekly";
   const methodologyActive = activePath === "/methodology";
+  const sdkMcpActive = activePath === "/sdk-mcp";
   const pricingActive = isHome
     ? homeSection === "pricing"
     : activePath === "/pricing";
 
   const workspaceHref = isHome ? "#workspace" : "/";
+
+  function scrollToSection(id: string, key: HomeSectionKey) {
+    setHomeSection(key);
+    if (typeof document === "undefined") return;
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+  }
 
   return (
     <>
@@ -123,14 +138,28 @@ export function NavbarDock({
             <a
               className={workspaceActive ? "active" : undefined}
               href={workspaceHref}
-              onClick={isHome ? () => setHomeSection("workspace") : undefined}
+              onClick={
+                isHome
+                  ? (e) => {
+                      e.preventDefault();
+                      scrollToSection("workspace", "workspace");
+                    }
+                  : undefined
+              }
             >
               Workspace
             </a>
             <a
               className={tokensActive ? "active" : undefined}
               href={`${prefix}#tokens`}
-              onClick={isHome ? () => setHomeSection("tokens") : undefined}
+              onClick={
+                isHome
+                  ? (e) => {
+                      e.preventDefault();
+                      scrollToSection("tokens", "tokens");
+                    }
+                  : undefined
+              }
             >
               Tokens
             </a>
@@ -146,10 +175,23 @@ export function NavbarDock({
             >
               Methodology
             </Link>
+            <Link
+              className={sdkMcpActive ? "active" : undefined}
+              href="/sdk-mcp"
+            >
+              SDK / MCP
+            </Link>
             <a
               className={pricingActive ? "active" : undefined}
               href={isHome ? "#pricing" : "/pricing"}
-              onClick={isHome ? () => setHomeSection("pricing") : undefined}
+              onClick={
+                isHome
+                  ? (e) => {
+                      e.preventDefault();
+                      scrollToSection("pricing", "pricing");
+                    }
+                  : undefined
+              }
             >
               Pricing
             </a>
@@ -163,7 +205,14 @@ export function NavbarDock({
             <a
               className="nav-cta-btn"
               href={`${prefix}#wallet-check`}
-              onClick={isHome ? () => setHomeSection("check") : undefined}
+              onClick={
+                isHome
+                  ? (e) => {
+                      e.preventDefault();
+                      scrollToSection("wallet-check", "check");
+                    }
+                  : undefined
+              }
             >
               Trace Wallet
             </a>
@@ -176,7 +225,14 @@ export function NavbarDock({
           className={`mobile-bottom-item${workspaceActive ? " active" : ""}`}
           href={workspaceHref}
           aria-current={workspaceActive ? "page" : undefined}
-          onClick={isHome ? () => setHomeSection("workspace") : undefined}
+          onClick={
+            isHome
+              ? (e) => {
+                  e.preventDefault();
+                  scrollToSection("workspace", "workspace");
+                }
+              : undefined
+          }
         >
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="3" y="3" width="7" height="7" rx="1.5" />
@@ -187,22 +243,17 @@ export function NavbarDock({
           <span>Workspace</span>
         </a>
         <a
-          className={`mobile-bottom-item${tokensActive ? " active" : ""}`}
-          href={`${prefix}#tokens`}
-          aria-current={tokensActive ? "location" : undefined}
-          onClick={isHome ? () => setHomeSection("tokens") : undefined}
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="8.5" />
-            <path d="M12 7.5v9M8.5 12h7" />
-          </svg>
-          <span>Tokens</span>
-        </a>
-        <a
           className={`mobile-bottom-item${checkActive ? " active" : ""}`}
           href={`${prefix}#wallet-check`}
           aria-current={checkActive ? "location" : undefined}
-          onClick={isHome ? () => setHomeSection("check") : undefined}
+          onClick={
+            isHome
+              ? (e) => {
+                  e.preventDefault();
+                  scrollToSection("wallet-check", "check");
+                }
+              : undefined
+          }
         >
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
@@ -210,21 +261,48 @@ export function NavbarDock({
           </svg>
           <span>Check</span>
         </a>
+        <a
+          className={`mobile-bottom-item${tokensActive ? " active" : ""}`}
+          href={`${prefix}#tokens`}
+          aria-current={tokensActive ? "location" : undefined}
+          onClick={
+            isHome
+              ? (e) => {
+                  e.preventDefault();
+                  scrollToSection("tokens", "tokens");
+                }
+              : undefined
+          }
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="M12 7.5v9M8.5 12h7" />
+          </svg>
+          <span>Tokens</span>
+        </a>
         <Link
           className={`mobile-bottom-item${weeklyActive ? " active" : ""}`}
           href="/weekly"
           aria-current={weeklyActive ? "page" : undefined}
+          title="Weekly evidence report (/weekly)"
         >
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 19V5M9 19v-6M14 19v-9M19 19v-4" />
           </svg>
-          <span>Weekly</span>
+          <span>Report ↗</span>
         </Link>
         <a
           className={`mobile-bottom-item${pricingActive ? " active" : ""}`}
           href={isHome ? "#pricing" : "/pricing"}
           aria-current={pricingActive ? (isHome ? "location" : "page") : undefined}
-          onClick={isHome ? () => setHomeSection("pricing") : undefined}
+          onClick={
+            isHome
+              ? (e) => {
+                  e.preventDefault();
+                  scrollToSection("pricing", "pricing");
+                }
+              : undefined
+          }
         >
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />

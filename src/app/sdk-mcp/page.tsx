@@ -71,14 +71,13 @@ export default function SdkMcpPage() {
             <h2>TypeScript SDK</h2>
             <p>
               Package: <code>@sieralabsthehouse/sdk</code>. The client defaults to{" "}
-              <code>https://the-house.sieralabs.com</code> and exposes typed{" "}
-              <code>watchlist()</code>, <code>tokens()</code>, <code>weekly()</code>,
-              and <code>wallet(address)</code> methods.
+              <code className="sdk-url-nowrap">https://the-house.sieralabs.com</code>{" "}
+              and exposes typed <code>watchlist()</code>, <code>tokens()</code>,{" "}
+              <code>weekly()</code>, and <code>wallet(address)</code> methods.
             </p>
-            <p>
-              <code>npm run sdk:build</code> builds the package in this repository.
-              See the SDK README for the runnable live example.
-            </p>
+            <pre className="sdk-code-box">
+              {`npm install @sieralabsthehouse/sdk\n\nimport { createHouseClient } from "@sieralabsthehouse/sdk";\nconst house = createHouseClient();\nconst { wallets } = await house.watchlist();`}
+            </pre>
           </article>
 
           <article>
@@ -89,10 +88,9 @@ export default function SdkMcpPage() {
               same four read-only tools: <code>watchlist</code>, <code>tokens</code>,{" "}
               <code>weekly</code>, and <code>wallet</code>.
             </p>
-            <p>
-              <code>npm run mcp:build</code> builds the server. Set{" "}
-              <code>HOUSE_BASE_URL</code> only when testing a non-default deployment.
-            </p>
+            <pre className="sdk-code-box">
+              {`npx @sieralabsthehouse/mcp\n# or inside repo:\nnpm run mcp:build && node mcp/dist/index.js`}
+            </pre>
           </article>
 
           <article>

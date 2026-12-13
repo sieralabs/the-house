@@ -42,3 +42,27 @@ test("wallet checker gives a clear invalid-address state without signing", async
   await expect(page.locator("#wallet-error")).toContainText(/canonical Solana address/i);
   await expect(page.getByText(/No transaction is signed/i)).toBeVisible();
 });
+
+test("navigating from scrolled homepage to token, wallet, and sdk-mcp resets scroll to top cleanly", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => window.scrollTo(0, 1800));
+  const firstToken = page.locator("a.token-card").first();
+  await firstToken.scrollIntoViewIfNeeded();
+  await firstToken.click();
+  await page.waitForURL(/\/token\//);
+  await expect(page.locator(".detail-page h1")).toBeVisible();
+  const tokenScrollY = await page.evaluate(() => window.scrollY);
+  expect(tokenScrollY).toBeLessThanOrEqual(4);
+
+  await page.goto("/");
+  const firstWallet = page.locator("a.ws-wallet-card").first();
+  await firstWallet.scrollIntoViewIfNeeded();
+  await firstWallet.click();
+  await page.waitForURL(/\/wallet\//);
+  await expect(page.locator(".verdict-card h1")).toBeVisible();
+  const walletScrollY = await page.evaluate(() => window.scrollY);
+  expect(walletScrollY).toBeLessThanOrEqual(4);
+
+  await page.goto("/sdk-mcp");
+  await expect(page.locator(".primary-nav a.active")).toHaveAttribute("href", "/sdk-mcp");
+});
