@@ -36,6 +36,30 @@ function entriesLabel(count: number, noun: string) {
   return `${count} ${noun.endsWith("y") ? `${noun.slice(0, -1)}ies` : `${noun}s`}`;
 }
 
+function sentence(text: string) {
+  const trimmed = text.trim().replace(/\s+/g, " ");
+  if (!trimmed) return "Coverage detail unavailable.";
+  const sentenceText = `${trimmed.charAt(0).toUpperCase()}${trimmed.slice(1)}`;
+  return /[.!?]$/.test(sentenceText) ? sentenceText : `${sentenceText}.`;
+}
+
+function groupedDetail(detail: string, exact: boolean) {
+  const withoutNumbers = exact ? detail : detail.replace(/\b\d+(?:\.\d+)?\b/g, "").replace(/\s+([;,.])/g, "$1");
+  return sentence(withoutNumbers.replaceAll("_", " "));
+}
+
+function genericCoverageGapSummary(gap: string): { key: string; line: (count: number) => string } | null {
+  const separator = gap.indexOf(": ");
+  if (separator === -1) return null;
+  const entry = gap.slice(0, separator);
+  if (!/^(solana_[1-9A-HJ-NP-Za-km-z]+|[1-9A-HJ-NP-Za-km-z]{32,64})$/.test(entry)) return null;
+  const detail = gap.slice(separator + 2).trim();
+  if (!detail) return null;
+  const normalizedDetail = detail.toLowerCase().replace(/\b\d+(?:\.\d+)?\b/g, "#").replace(/\s+/g, " ");
+  const noun = /^wallet\s/i.test(detail) ? "wallet entry" : "token entry";
+  return { key: `generic:${normalizedDetail}`, line: (count) => `Coverage detail affected ${entriesLabel(count, noun)}: ${groupedDetail(detail, count === 1)}` };
+}
+
 function coverageGapSummary(gap: string): { key: string; line: (count: number) => string } | null {
   const detail = gap.toLowerCase();
   if (/top-trader fetch failed/.test(detail)) return { key: "top-trader-unavailable", line: (count) => `Provider top-trader evidence is unavailable for ${entriesLabel(count, "token entry")}; affected wallets were not inferred.` };
@@ -47,7 +71,7 @@ function coverageGapSummary(gap: string): { key: string; line: (count: number) =
   if (/ohlcv endpoint unavailable/.test(detail)) return { key: "ohlcv-unavailable", line: (count) => `OHLCV market history is unavailable from the provider for ${entriesLabel(count, "token entry")}.` };
   if (detail.endsWith(": invalid_pool_id")) return { key: "invalid-pool-id", line: (count) => `Provider pool identifiers were invalid for ${entriesLabel(count, "market entry")}; those markets were omitted from coverage.` };
   if (detail.endsWith(": pool_history_unavailable")) return { key: "pool-history-unavailable", line: (count) => `Provider pool history is unavailable for ${entriesLabel(count, "market entry")}.` };
-  return null;
+  return genericCoverageGapSummary(gap);
 }
 
 export function summarizeCoverageGaps(gaps: string[]): string[] {
