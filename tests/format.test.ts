@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatExactUsd,
   formatRealizedUsd,
   formatUtcTimestamp,
   shortSolanaAddress,
@@ -19,6 +20,8 @@ describe("formatRealizedUsd", () => {
     expect(formatRealizedUsd(4339.2)).toBe("$4,339");
     expect(formatRealizedUsd(0)).toBe("$0.00");
     expect(formatRealizedUsd(null, "Unavailable")).toBe("Unavailable");
+    expect(formatExactUsd(427.94)).toBe("$427.94");
+    expect(formatExactUsd(-12.3)).toBe("−$12.30");
   });
 });
 
