@@ -37,3 +37,6 @@
 2026-12-14 03:56 WIB — [code] — docs snapshot timestamp and sdk-mcp hostname kept unbroken with shared nowrap helper — code done, e2e pending.
 2026-12-14 04:02 WIB — [e2e] — production build served locally against live schema-v2 snapshot — docs timestamp single unbroken line, sdk-mcp hostname single inline line, 123 tests pass — e2e pass.
 2026-12-14 04:03 WIB — [pr] — opened ready PR #35 for docs timestamp and sdk-mcp hostname unbroken wrapping — PR open, not merged.
+2026-12-14 04:07 WIB — [ci] — PR #35 CI build pass on head fb72f37 — CI green.
+2026-12-14 04:07 WIB — [coderabbit-clean] — PR #35 CodeRabbit review on head fb72f37 reported no actionable comments and zero unresolved threads — CodeRabbit clean.
+2026-12-14 04:07 WIB — [done] — docs timestamp and sdk-mcp hostname wrapping PR #35 ready for owner merge decision, not merged or deployed — done.
