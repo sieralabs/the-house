@@ -90,8 +90,8 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
       (e) => nodeSet.has(e.left) && nodeSet.has(e.right),
     );
 
-    const cx = 250;
-    const cy = 165;
+    const cx = 210;
+    const cy = 152;
     const positioned = sortedNodes.map((node, idx) => {
       if (idx === 0) {
         return { ...node, x: cx, y: cy, isHub: true };
@@ -100,17 +100,17 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
         const angle = ((idx - 1) / 4) * Math.PI * 2 - Math.PI / 4;
         return {
           ...node,
-          x: Math.round(cx + Math.cos(angle) * 102),
-          y: Math.round(cy + Math.sin(angle) * 82),
+          x: Math.round(cx + Math.cos(angle) * 86),
+          y: Math.round(cy + Math.sin(angle) * 68),
           isHub: idx <= 2,
         };
       }
       const outerCount = Math.max(1, sortedNodes.length - 5);
-      const angle = ((idx - 5) / outerCount) * Math.PI * 2 + 0.35;
+      const angle = ((idx - 5) / outerCount) * Math.PI * 2 + 0.38;
       return {
         ...node,
-        x: Math.round(cx + Math.cos(angle) * 188),
-        y: Math.round(cy + Math.sin(angle) * 126),
+        x: Math.max(52, Math.min(368, Math.round(cx + Math.cos(angle) * 154))),
+        y: Math.max(28, Math.min(268, Math.round(cy + Math.sin(angle) * 112))),
         isHub: false,
       };
     });
@@ -275,7 +275,7 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
               <>
                 <svg
                   className="ws-graph-svg"
-                  viewBox="0 0 500 330"
+                  viewBox="0 0 420 310"
                   role="img"
                   aria-label={`Interactive wallet overlap graph showing ${graphData.edges.length} shared token relationships`}
                 >
@@ -303,7 +303,7 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
                     const showBadge =
                       hoveredNode === edge.left ||
                       hoveredNode === edge.right ||
-                      (!hoveredNode && idx < 4);
+                      (!hoveredNode && idx < 3);
                     return (
                       <g
                         key={`${edge.left}-${edge.right}`}
@@ -323,21 +323,21 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
                         {showBadge && (
                           <>
                             <rect
-                              x={mx - 12}
-                              y={my - 9}
-                              width="24"
-                              height="18"
+                              x={mx - 14}
+                              y={my - 10}
+                              width="28"
+                              height="20"
                               rx="6"
                               fill="#120e0b"
                               stroke={highWeight ? "#ff9640" : "#8fbf8f"}
-                              strokeOpacity="0.65"
+                              strokeOpacity="0.72"
                             />
                             <text
                               x={mx}
-                              y={my + 3.5}
+                              y={my + 4}
                               textAnchor="middle"
                               fill="#f7f1e8"
-                              fontSize="9.5"
+                              fontSize="11"
                               fontFamily="monospace"
                               fontWeight="700"
                             >
@@ -378,14 +378,15 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
                           />
                           <text
                             x={node.x}
-                            y={node.y + (node.isHub ? 28 : 23)}
+                            y={node.y + (node.isHub ? 30 : 25)}
                             textAnchor="middle"
-                            fill="#d8ccba"
-                            fontSize="9.5"
+                            fill="#f7f1e8"
+                            fontSize="11.5"
                             fontFamily="monospace"
+                            fontWeight="600"
                             paintOrder="stroke"
                             stroke="#120e0b"
-                            strokeWidth="4"
+                            strokeWidth="5"
                             strokeLinejoin="round"
                           >
                             {shortAddr(node.address)}
