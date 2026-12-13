@@ -137,7 +137,11 @@ export function WalletRpcPanel({ address }: { address: string }) {
             <article className="rpc-kpi">
               <span>Live SOL balance</span>
               <strong>{report.solBalance.toFixed(3)} SOL</strong>
-              <small>{report.activeTokenCount.toLocaleString("en-US")} active token mints held</small>
+              <small>
+                {report.activeTokenCount !== null
+                  ? `${report.activeTokenCount.toLocaleString("en-US")} active token mints held`
+                  : "Active token count unavailable"}
+              </small>
             </article>
 
             <article className="rpc-kpi">
@@ -198,11 +202,27 @@ export function WalletRpcPanel({ address }: { address: string }) {
                       </span>
 
                       <div className="rpc-pos-outcome">
-                        <span className={pos.won ? "positive" : "negative"}>
+                        <span
+                          className={
+                            pos.won === true
+                              ? "positive"
+                              : pos.won === false
+                                ? "negative"
+                                : undefined
+                          }
+                        >
                           {flowText}
                         </span>
-                        <span className={`rpc-badge ${pos.won ? "win" : "loss"}`}>
-                          {pos.won ? "WIN" : "LOSS"}
+                        <span
+                          className={`rpc-badge ${
+                            pos.won === true
+                              ? "win"
+                              : pos.won === false
+                                ? "loss"
+                                : "mixed"
+                          }`}
+                        >
+                          {pos.won === true ? "WIN" : pos.won === false ? "LOSS" : "MIXED"}
                         </span>
                       </div>
                     </div>

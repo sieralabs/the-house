@@ -6,12 +6,13 @@ describe("sanitizeDisplayText", () => {
     expect(sanitizeDisplayText("BONK")).toBe("BONK");
     expect(sanitizeDisplayText("Wrapped SOL")).toBe("Wrapped SOL");
     expect(sanitizeDisplayText("  FARTCOIN  ")).toBe("FARTCOIN");
+    expect(sanitizeDisplayText("Spice")).toBe("Spice");
   });
 
   it("masks offensive slur tokens at display time and handles empty strings", () => {
     expect(sanitizeDisplayText("")).toBe("Unlabelled");
     expect(sanitizeDisplayText(null)).toBe("Unlabelled");
-    const masked = sanitizeDisplayText("nigger");
-    expect(masked).toBe("[filtered]");
+    expect(sanitizeDisplayText("nigger")).toBe("[filtered]");
+    expect(sanitizeDisplayText("spic")).toBe("[filtered]");
   });
 });

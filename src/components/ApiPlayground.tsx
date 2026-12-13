@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 interface ApiResultState {
   status: number;
@@ -14,9 +14,15 @@ async function fetchSnapshotEndpoint(path: string): Promise<ApiResultState> {
   const startedAt = Date.now();
   const response = await fetch(path, { cache: "no-store" });
   const latencyMs = Math.max(1, Date.now() - startedAt);
-  const contentType = response.headers.get("content-type") ?? "application/json";
-  const json = await response.json().catch(() => null);
-  const formatted = json ? JSON.stringify(json, null, 2) : await response.text();
+  const contentType = response.headers.get("content-type") ?? "text/plain";
+  const rawText = await response.text();
+  let formatted = rawText;
+  try {
+    const parsed: unknown = JSON.parse(rawText);
+    formatted = JSON.stringify(parsed, null, 2);
+  } catch {
+    formatted = rawText;
+  }
   return {
     status: response.status,
     ok: response.ok,
@@ -27,6 +33,29 @@ async function fetchSnapshotEndpoint(path: string): Promise<ApiResultState> {
         ? `${formatted.slice(0, 3600)}\n… (truncated preview — full response ${formatted.length.toLocaleString("en-US")} chars)`
         : formatted,
   };
+}
+
+function buildSdkSnippet(endpointPath: string): string {
+  const [pathname, query = ""] = endpointPath.split("?");
+  if (pathname === "/api/watchlist") {
+    return `import { createHouseClient } from "@sieralabsthehouse/sdk";\nconst house = createHouseClient();\nconst data = await house.watchlist();`;
+  }
+  if (pathname === "/api/tokens") {
+    const params = new URLSearchParams(query);
+    const pageSize = Number(params.get("pageSize") ?? "");
+    const arg = Number.isInteger(pageSize) && pageSize > 0 ? `{ pageSize: ${pageSize} }` : "";
+    return `import { createHouseClient } from "@sieralabsthehouse/sdk";\nconst house = createHouseClient();\nconst data = await house.tokens(${arg});`;
+  }
+  if (pathname === "/api/weekly") {
+    return `import { createHouseClient } from "@sieralabsthehouse/sdk";\nconst house = createHouseClient();\nconst data = await house.weekly();`;
+  }
+  if (pathname.startsWith("/api/wallet/")) {
+    const addr = pathname.slice("/api/wallet/".length) || "WALLET_ADDRESS";
+    if (addr && !["check", "rpc", "share", "sign-in"].includes(addr)) {
+      return `import { createHouseClient } from "@sieralabsthehouse/sdk";\nconst house = createHouseClient();\nconst data = await house.wallet(${JSON.stringify(decodeURIComponent(addr))});`;
+    }
+  }
+  return `// ${pathname} has no dedicated SDK wrapper; call fetch() directly:\nconst res = await fetch("https://the-house.sieralabs.com${endpointPath}");\nconst data = await res.json();`;
 }
 
 export function ApiPlayground({ sampleWallet }: { sampleWallet: string }) {
@@ -44,10 +73,13 @@ export function ApiPlayground({ sampleWallet }: { sampleWallet: string }) {
   const [copiedCurl, setCopiedCurl] = useState(false);
   const [error, setError] = useState("");
   const [output, setOutput] = useState<ApiResultState | null>(null);
+  const requestSeqRef = useRef(0);
 
   async function runRequest(targetPath?: string) {
+    const requestId = ++requestSeqRef.current;
     const raw = (targetPath ?? endpoint).trim();
     if (!raw.startsWith("/api/")) {
+      setRunning(false);
       setError("Endpoint path must begin with /api/ for same-origin inspection.");
       return;
     }
@@ -55,16 +87,21 @@ export function ApiPlayground({ sampleWallet }: { sampleWallet: string }) {
     setError("");
     setRunning(true);
     try {
-      setOutput(await fetchSnapshotEndpoint(raw));
+      const next = await fetchSnapshotEndpoint(raw);
+      if (requestId !== requestSeqRef.current) return;
+      setOutput(next);
     } catch {
+      if (requestId !== requestSeqRef.current) return;
       setError("Request failed while querying the live API route.");
     } finally {
-      setRunning(false);
+      if (requestId === requestSeqRef.current) {
+        setRunning(false);
+      }
     }
   }
 
   const curlCommand = `curl -sS "https://the-house.sieralabs.com${endpoint}"`;
-  const sdkSnippet = `import { createHouseClient } from "@sieralabsthehouse/sdk";\nconst house = createHouseClient();\nconst data = await house.watchlist();`;
+  const sdkSnippet = buildSdkSnippet(endpoint);
   const mcpSnippet = `npm run mcp:build && node mcp/dist/index.js\n# Calls tools: watchlist, tokens, weekly, wallet`;
 
   const activeSnippet =

@@ -16,6 +16,8 @@ const MAX_TX_PAGES = 2;
 const TX_PAGE_LIMIT = 100;
 const MIN_SOL_FLOW = 0.0005;
 const MIN_STABLE_FLOW = 0.05;
+const TX_FEE_TOLERANCE_SOL = 0.02;
+const INVENTORY_CLOSE_TOLERANCE = 0.05;
 
 export class HeliusConfigError extends Error {}
 
@@ -50,7 +52,7 @@ export interface RpcClosedPosition {
   sells: number;
   netSol: number;
   netStableUsd: number;
-  won: boolean;
+  won: boolean | null;
 }
 
 export interface WalletRpcReport {
@@ -60,7 +62,7 @@ export interface WalletRpcReport {
   cached: boolean;
   checkedAt: string;
   solBalance: number;
-  activeTokenCount: number;
+  activeTokenCount: number | null;
   txScanned: number;
   windowHours: number;
   latestSignature: string | null;
@@ -76,6 +78,8 @@ export interface WalletRpcReport {
 interface MintFlowAccumulator {
   buys: number;
   sells: number;
+  boughtQty: number;
+  soldQty: number;
   netSol: number;
   netStableUsd: number;
   hadQuoteFlow: boolean;
@@ -92,9 +96,31 @@ function parseTokenAmount(change: HeliusTokenBalanceChange): number {
   return parsed / 10 ** decimals;
 }
 
+function resolveSolUsdPrice(snapshot?: HouseSnapshot): number | null {
+  const wsol = snapshot?.tokens.find(
+    (t) => t.mint === WSOL_MINT || t.id === "solana",
+  );
+  return wsol?.priceUsd && Number.isFinite(wsol.priceUsd) && wsol.priceUsd > 0
+    ? wsol.priceUsd
+    : null;
+}
+
+function classifyPositionOutcome(
+  netSol: number,
+  netStableUsd: number,
+  solUsdPrice: number | null,
+): boolean | null {
+  const hasStable = Math.abs(netStableUsd) >= MIN_STABLE_FLOW;
+  const hasSignificantSol = Math.abs(netSol) >= TX_FEE_TOLERANCE_SOL;
+  if (!hasStable) return netSol > 0;
+  if (!hasSignificantSol) return netStableUsd > 0;
+  if (solUsdPrice !== null) return netSol * solUsdPrice + netStableUsd > 0;
+  return null;
+}
+
 /**
- * Pure aggregator extracting completed single-mint swap round-trips while filtering
- * out failed txs and zero-value airdrop/spam transfers.
+ * Pure aggregator extracting completed single-mint swap round-trips in chronological
+ * order, tracking bought/sold quantities and filtering zero-quote airdrops.
  */
 export function aggregateClosedSwapPositions(
   address: string,
@@ -117,6 +143,7 @@ export function aggregateClosedSwapPositions(
       .filter((t): t is typeof t & { mint: string } => Boolean(t.mint))
       .map((t) => [t.mint, t]),
   );
+  const solUsdPrice = resolveSolUsdPrice(snapshot);
 
   const mintFlows = new Map<string, MintFlowAccumulator>();
   const timestamps: number[] = [];
@@ -129,6 +156,13 @@ export function aggregateClosedSwapPositions(
     if (typeof tx.timestamp === "number" && Number.isFinite(tx.timestamp)) {
       timestamps.push(tx.timestamp);
     }
+  }
+
+  const chronological = [...txs].sort(
+    (a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0),
+  );
+
+  for (const tx of chronological) {
     if (tx.transactionError) continue;
 
     let solLamportsDelta = 0;
@@ -164,6 +198,8 @@ export function aggregateClosedSwapPositions(
     const existing = mintFlows.get(mint) ?? {
       buys: 0,
       sells: 0,
+      boughtQty: 0,
+      soldQty: 0,
       netSol: 0,
       netStableUsd: 0,
       hadQuoteFlow: false,
@@ -171,8 +207,13 @@ export function aggregateClosedSwapPositions(
     existing.netSol += solDelta;
     existing.netStableUsd += stableUsdDelta;
     existing.hadQuoteFlow = true;
-    if (tokenAmount > 0) existing.buys += 1;
-    else existing.sells += 1;
+    if (tokenAmount > 0) {
+      existing.buys += 1;
+      existing.boughtQty += tokenAmount;
+    } else {
+      existing.sells += 1;
+      existing.soldQty += Math.abs(tokenAmount);
+    }
     mintFlows.set(mint, existing);
   }
 
@@ -180,13 +221,17 @@ export function aggregateClosedSwapPositions(
   const closed: RpcClosedPosition[] = [];
 
   for (const [mint, acc] of mintFlows.entries()) {
-    if (acc.buys > 0 && acc.sells > 0 && acc.hadQuoteFlow) {
+    const fullyClosed =
+      acc.buys > 0 &&
+      acc.sells > 0 &&
+      acc.boughtQty > 0 &&
+      acc.hadQuoteFlow &&
+      Math.abs(acc.boughtQty - acc.soldQty) <= acc.boughtQty * INVENTORY_CLOSE_TOLERANCE;
+
+    if (fullyClosed) {
       const tokenMeta = snapshotByMint.get(mint);
       const symbol = tokenMeta?.symbol || `${mint.slice(0, 4)}…${mint.slice(-4)}`;
-      const won =
-        Math.abs(acc.netSol) >= MIN_SOL_FLOW
-          ? acc.netSol > 0
-          : acc.netStableUsd > 0;
+      const won = classifyPositionOutcome(acc.netSol, acc.netStableUsd, solUsdPrice);
       closed.push({
         mint,
         symbol,
@@ -210,8 +255,9 @@ export function aggregateClosedSwapPositions(
       (Math.abs(a.netSol) * 150 + Math.abs(a.netStableUsd)),
   );
 
-  const winningRoundTrips = closed.filter((p) => p.won).length;
-  const closedRoundTrips = closed.length;
+  const classified = closed.filter((p) => p.won !== null);
+  const winningRoundTrips = classified.filter((p) => p.won === true).length;
+  const closedRoundTrips = classified.length;
   const sampledWinRatePercent =
     closedRoundTrips > 0
       ? Number(((winningRoundTrips / closedRoundTrips) * 100).toFixed(1))
@@ -267,10 +313,9 @@ async function heliusJsonRpc<T>(
   return json.result;
 }
 
-async function fetchActiveTokenCount(apiKey: string, address: string): Promise<number> {
+async function fetchActiveTokenCount(apiKey: string, address: string): Promise<number | null> {
   const programs = [SPL_TOKEN_PROGRAM, TOKEN_2022_PROGRAM];
-  const activeMints = new Set<string>();
-  const results = await Promise.all(
+  const results = await Promise.allSettled(
     programs.map((programId) =>
       heliusJsonRpc<{
         value?: Array<{
@@ -289,12 +334,18 @@ async function fetchActiveTokenCount(apiKey: string, address: string): Promise<n
         address,
         { programId },
         { encoding: "jsonParsed" },
-      ]).catch(() => ({ value: [] })),
+      ]),
     ),
   );
 
+  if (results.some((r) => r.status === "rejected")) {
+    return null;
+  }
+
+  const activeMints = new Set<string>();
   for (const res of results) {
-    for (const item of res.value ?? []) {
+    if (res.status !== "fulfilled") continue;
+    for (const item of res.value.value ?? []) {
       const info = item.account?.data?.parsed?.info;
       const amount = info?.tokenAmount?.uiAmount ?? 0;
       if (info?.mint && typeof amount === "number" && amount > 0) {
@@ -331,7 +382,7 @@ export async function inspectWalletViaHeliusRpc(
     url.searchParams.set("api-key", apiKey);
     url.searchParams.set("limit", String(TX_PAGE_LIMIT));
     if (beforeSignature) {
-      url.searchParams.set("before", beforeSignature);
+      url.searchParams.set("before-signature", beforeSignature);
     }
     const response = await fetch(url, {
       cache: "no-store",

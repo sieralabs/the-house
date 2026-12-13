@@ -1243,6 +1243,12 @@ button.share-button:hover:not(:disabled) {
   color: var(--clay-500);
 }
 
+.rpc-badge.mixed {
+  background: var(--char-850);
+  border: 1px solid var(--line-mid);
+  color: var(--cream-300);
+}
+
 @media (max-width: 840px) {
   .rpc-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2379,6 +2385,11 @@ button.share-button:hover:not(:disabled) {
   font-weight: 700;
 }
 
+.api-pg-bar:focus-within {
+  border-color: var(--ember-500);
+  box-shadow: 0 0 0 2px rgba(255, 150, 64, 0.25);
+}
+
 .api-pg-bar input {
   width: 100%;
   min-width: 0;
@@ -2387,6 +2398,9 @@ button.share-button:hover:not(:disabled) {
   color: var(--cream-50);
   font-family: var(--mono);
   font-size: 0.82rem;
+}
+
+.api-pg-bar input:focus-visible {
   outline: none;
 }
 
@@ -2687,5 +2701,15 @@ button.share-button:hover:not(:disabled) {
   }
   .api-pg-bar .ember-btn {
     width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-cycle-word,
+  .live-dot,
+  .edge-flow-ember,
+  .edge-flow-sage,
+  .rpc-spinner {
+    animation: none;
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { WalletCheckResponse } from "@/lib/contracts";
 import {
   connectReadOnlyWallet,
@@ -44,14 +44,17 @@ export function WalletCheck({
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [connecting, setConnecting] = useState<WalletProviderName | null>(null);
+  const requestSeqRef = useRef(0);
 
   const checkWallet = useCallback(async (nextAddress?: string) => {
+    const requestId = ++requestSeqRef.current;
     setError("");
     setShareError("");
     setResult(null);
     setCopied(false);
     const candidate = (nextAddress ?? address).trim();
     if (!isValidSolanaAddress(candidate)) {
+      setLoading(false);
       setError("Enter a canonical Solana address (base58, 32 bytes). No transaction is signed.");
       return;
     }
@@ -64,6 +67,7 @@ export function WalletCheck({
         body: JSON.stringify({ address: candidate }),
       });
       const payload = (await response.json()) as WalletCheckResponse | { error?: string };
+      if (requestId !== requestSeqRef.current) return;
       if (!response.ok || !("ok" in payload)) {
         setError("error" in payload ? payload.error ?? "Wallet check failed." : "Wallet check failed.");
         return;
@@ -72,9 +76,12 @@ export function WalletCheck({
       setCheckedAddress(candidate);
       setResult(payload);
     } catch {
+      if (requestId !== requestSeqRef.current) return;
       setError("The wallet evidence route is unavailable. Try again.");
     } finally {
-      setLoading(false);
+      if (requestId === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [address]);
 

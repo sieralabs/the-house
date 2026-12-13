@@ -1,10 +1,10 @@
 const BLOCKED_DISPLAY_WORDS = [
   /nigg(?:a|er|uh|az)s?/gi,
   /fagg?(?:ot|it)s?/gi,
-  /kike/gi,
-  /chink/gi,
-  /spic/gi,
-  /jewdolph/gi,
+  /\bkikes?\b/gi,
+  /\bchinks?\b/gi,
+  /\bspics?\b/gi,
+  /\bjewdolphs?\b/gi,
 ];
 
 /**

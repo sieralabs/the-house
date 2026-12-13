@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isValidSolanaAddress } from "@/lib/wallet";
+import { readJsonBody, RequestBodyTooLargeError } from "@/lib/server/request-body";
 import {
   HeliusConfigError,
   inspectWalletViaHeliusRpc,
@@ -8,15 +9,13 @@ import {
 const MAX_BODY_BYTES = 512;
 
 export async function POST(request: Request) {
-  const contentLength = Number(request.headers.get("content-length") ?? 0);
-  if (contentLength > MAX_BODY_BYTES) {
-    return NextResponse.json({ error: "Request body is too large." }, { status: 413 });
-  }
-
   let body: unknown;
   try {
-    body = await request.json();
-  } catch {
+    body = await readJsonBody(request, MAX_BODY_BYTES);
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) {
+      return NextResponse.json({ error: error.message }, { status: 413 });
+    }
     return NextResponse.json({ error: "Request body must be valid JSON." }, { status: 400 });
   }
 
