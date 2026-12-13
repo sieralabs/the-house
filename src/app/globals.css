@@ -68,6 +68,7 @@
 html {
   scroll-behavior: smooth;
   scroll-padding-top: calc(var(--nav-h) + 20px);
+  scroll-padding-bottom: 108px;
   background: var(--paper);
 }
 
@@ -684,7 +685,9 @@ button.share-button:hover:not(:disabled) {
 
 .ws-graph-svg {
   width: 100%;
-  height: 330px;
+  height: auto;
+  aspect-ratio: 420 / 310;
+  min-height: 245px;
   display: block;
 }
 
@@ -2343,7 +2346,7 @@ button.share-button:hover:not(:disabled) {
   .methodology-page,
   .verdict-page,
   .detail-page {
-    padding-bottom: 92px;
+    padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px));
   }
   .steps-grid,
   .analytics-grid,
@@ -2366,8 +2369,20 @@ button.share-button:hover:not(:disabled) {
 }
 
 @media (max-width: 600px) {
-  .page-shell {
-    padding: 0 14px 96px;
+  .page-shell,
+  .methodology-page,
+  .verdict-page,
+  .detail-page {
+    padding-left: 14px;
+    padding-right: 14px;
+    padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
+  }
+  .ws-donut-wrap {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .ws-donut-legend {
+    width: 100%;
   }
   .topbar-right .nav-cta-btn {
     display: none;
@@ -2399,7 +2414,17 @@ button.share-button:hover:not(:disabled) {
     grid-template-columns: 1fr;
   }
   .distribution-row {
-    grid-template-columns: 96px minmax(0, 1fr) 30px;
+    grid-template-columns: minmax(96px, 122px) minmax(0, 1fr) 36px;
+  }
+  .weekly-winner-row {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    row-gap: 4px;
+  }
+  .weekly-winner-pnl {
+    justify-self: end;
+  }
+  .weekly-winner-meta {
+    grid-column: 1 / -1;
   }
   .wallet-panel {
     padding: 20px 16px;

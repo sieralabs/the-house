@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { NavbarDock } from "@/components/NavbarDock";
 
 export function HackathonBannerStrip({ compact = false }: { compact?: boolean }) {
   return (
@@ -54,111 +55,7 @@ export function SiteNavbar({
   isHome?: boolean;
   activePath?: string;
 }) {
-  const prefix = isHome ? "" : "/";
-  return (
-    <>
-      <header className="topbar-wrap">
-        <div className="topbar">
-          <Link className="brand" href="/" aria-label="The House home">
-            <span className="brand-mark" aria-hidden="true">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/brand/the-house-mark.svg"
-                alt=""
-                width={32}
-                height={32}
-              />
-            </span>
-            <span className="brand-name">
-              the house<span className="brand-dot">.</span>
-            </span>
-          </Link>
-
-          <nav className="primary-nav" aria-label="Primary navigation">
-            <a className={activePath === "/" ? "active" : undefined} href={`${prefix}#workspace`}>
-              Workspace
-            </a>
-            <a href={`${prefix}#tokens`}>Tokens</a>
-            <Link
-              className={activePath === "/weekly" ? "active" : undefined}
-              href="/weekly"
-            >
-              Weekly report
-            </Link>
-            <Link
-              className={activePath === "/methodology" ? "active" : undefined}
-              href="/methodology"
-            >
-              Methodology
-            </Link>
-            <a
-              className={activePath === "/pricing" ? "active" : undefined}
-              href={`${prefix}#pricing`}
-            >
-              Pricing
-            </a>
-          </nav>
-
-          <div className="topbar-right">
-            <span className="data-badge" title="Snapshot source status">
-              <span className="live-dot" aria-hidden="true" />
-              {sourceText}
-            </span>
-            <a className="nav-cta-btn" href={`${prefix}#wallet-check`}>
-              Trace Wallet
-            </a>
-          </div>
-        </div>
-      </header>
-
-      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-        <a
-          className={`mobile-bottom-item${activePath === "/" ? " active" : ""}`}
-          href={`${prefix}#workspace`}
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="7" height="7" rx="1.5" />
-            <rect x="14" y="3" width="7" height="7" rx="1.5" />
-            <rect x="3" y="14" width="7" height="7" rx="1.5" />
-            <rect x="14" y="14" width="7" height="7" rx="1.5" />
-          </svg>
-          <span>Workspace</span>
-        </a>
-        <a className="mobile-bottom-item" href={`${prefix}#tokens`}>
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="8.5" />
-            <path d="M12 7.5v9M8.5 12h7" />
-          </svg>
-          <span>Tokens</span>
-        </a>
-        <a className="mobile-bottom-item" href={`${prefix}#wallet-check`}>
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
-          <span>Check</span>
-        </a>
-        <Link
-          className={`mobile-bottom-item${activePath === "/weekly" ? " active" : ""}`}
-          href="/weekly"
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M4 19V5M9 19v-6M14 19v-9M19 19v-4" />
-          </svg>
-          <span>Weekly</span>
-        </Link>
-        <a
-          className={`mobile-bottom-item${activePath === "/pricing" ? " active" : ""}`}
-          href={`${prefix}#pricing`}
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-          </svg>
-          <span>Pricing</span>
-        </a>
-      </nav>
-    </>
-  );
+  return <NavbarDock sourceText={sourceText} isHome={isHome} activePath={activePath} />;
 }
 
 export function SiteFooter({
