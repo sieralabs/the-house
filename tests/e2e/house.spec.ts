@@ -51,6 +51,7 @@ test("navigating from scrolled homepage to token, wallet, and sdk-mcp resets scr
   await firstToken.click();
   await page.waitForURL(/\/token\//);
   await expect(page.locator(".detail-page h1")).toBeVisible();
+  await expect(page.locator(".primary-nav a.active")).toHaveAttribute("href", "/#tokens");
   const tokenScrollY = await page.evaluate(() => window.scrollY);
   expect(tokenScrollY).toBeLessThanOrEqual(4);
 
@@ -60,6 +61,7 @@ test("navigating from scrolled homepage to token, wallet, and sdk-mcp resets scr
   await firstWallet.click();
   await page.waitForURL(/\/wallet\//);
   await expect(page.locator(".verdict-card h1")).toBeVisible();
+  await expect(page.locator(".primary-nav a.active")).toHaveCount(0);
   const walletScrollY = await page.evaluate(() => window.scrollY);
   expect(walletScrollY).toBeLessThanOrEqual(4);
 

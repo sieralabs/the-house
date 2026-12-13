@@ -71,7 +71,7 @@ export default async function WalletPage({
 
   return (
     <>
-      <SiteNavbar sourceText={sourceText} />
+      <SiteNavbar sourceText={sourceText} activePath="/wallet" />
       <main className="verdict-page">
         <Link className="back-link" href="/">
           ← Back to dashboard

@@ -95,17 +95,22 @@ export function NavbarDock({
     };
   }, [isHome]);
 
+  const routePath = pathname || activePath;
   const workspaceActive = isHome
     ? homeSection === "workspace"
-    : activePath === "/";
-  const checkActive = isHome && homeSection === "check";
-  const tokensActive = isHome && homeSection === "tokens";
-  const weeklyActive = activePath === "/weekly";
-  const methodologyActive = activePath === "/methodology";
-  const sdkMcpActive = activePath === "/sdk-mcp";
+    : routePath === "/";
+  const checkActive = isHome
+    ? homeSection === "check"
+    : routePath.startsWith("/wallet");
+  const tokensActive = isHome
+    ? homeSection === "tokens"
+    : routePath.startsWith("/token");
+  const weeklyActive = routePath === "/weekly";
+  const methodologyActive = routePath === "/methodology";
+  const sdkMcpActive = routePath === "/sdk-mcp";
   const pricingActive = isHome
     ? homeSection === "pricing"
-    : activePath === "/pricing";
+    : routePath === "/pricing";
 
   const workspaceHref = isHome ? "#workspace" : "/";
 
@@ -130,7 +135,7 @@ export function NavbarDock({
               />
             </span>
             <span className="brand-name">
-              the house<span className="brand-dot">.</span>
+              The House<span className="brand-dot">.</span>
             </span>
           </Link>
 

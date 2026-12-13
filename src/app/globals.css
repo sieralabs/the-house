@@ -650,8 +650,20 @@ button.share-button:hover:not(:disabled) {
 
 .sponsors-strip.compact {
   justify-content: flex-end;
-  gap: 7px;
+  gap: 6px;
   margin-top: 0;
+}
+
+.sponsors-strip.compact .sponsors-label {
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+}
+
+.sponsors-strip.compact .sponsor-badge {
+  padding: 5px 10px;
+  font-size: 0.72rem;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .sponsors-label {
@@ -745,7 +757,9 @@ button.share-button:hover:not(:disabled) {
 .workspace-grid {
   display: grid;
   grid-template-columns: 1.05fr 1.25fr 0.95fr;
-  min-height: 495px;
+  align-items: start;
+  gap: 14px;
+  padding: 14px;
 }
 
 .ws-pane {
@@ -753,10 +767,9 @@ button.share-button:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   min-width: 0;
-}
-
-.ws-pane + .ws-pane {
-  border-left: 1px solid var(--line-hair);
+  border: 1px solid var(--line-hair);
+  border-radius: 14px;
+  background: rgba(18, 14, 11, 0.56);
 }
 
 .ws-pane-head {
@@ -1157,7 +1170,7 @@ button.share-button:hover:not(:disabled) {
 }
 
 .ws-right-footer {
-  margin-top: auto;
+  margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid var(--line-hair);
   display: grid;
@@ -1229,6 +1242,7 @@ button.share-button:hover:not(:disabled) {
 .steps-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
+  align-items: start;
   gap: 14px;
 }
 
@@ -1741,6 +1755,7 @@ button.share-button:hover:not(:disabled) {
 .analytics-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  align-items: start;
   gap: 18px;
 }
 
@@ -2055,6 +2070,7 @@ button.share-button:hover:not(:disabled) {
 .submission-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
+  align-items: start;
   gap: 14px;
 }
 
@@ -2138,9 +2154,9 @@ button.share-button:hover:not(:disabled) {
 
 .footer-top {
   display: grid;
-  grid-template-columns: minmax(260px, 420px) minmax(0, 1fr);
+  grid-template-columns: minmax(240px, 360px) minmax(0, 1fr);
   align-items: center;
-  gap: 24px;
+  gap: 20px;
   padding-bottom: 24px;
 }
 
@@ -2746,10 +2762,6 @@ button.share-button:hover:not(:disabled) {
 @media (max-width: 1020px) {
   .workspace-grid {
     grid-template-columns: 1fr;
-  }
-  .ws-pane + .ws-pane {
-    border-left: 0;
-    border-top: 1px solid var(--line-hair);
   }
   .token-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
