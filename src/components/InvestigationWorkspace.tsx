@@ -370,7 +370,7 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
             className="ws-filter-input"
             value={filterText}
             onChange={(e) => setFilterText(e.target.value)}
-            placeholder="Filter wallet prefix (e.g. 92L7)…"
+            placeholder="Filter wallet prefix (e.g. proj)…"
             aria-label="Filter watchlist wallets"
             autoComplete="off"
           />
@@ -432,13 +432,13 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
               </div>
             )}
           </div>
-          {props.excludedOutliers > 0 && (
-            <p className="ws-kpi-note">
-              {props.excludedOutliers.toLocaleString("en-US")} statistical outlier
-              {props.excludedOutliers === 1 ? "" : "s"} withheld pending
-              verification.
-            </p>
-          )}
+          <p className="ws-kpi-note">
+            {props.excludedOutliers > 0
+              ? `${props.excludedOutliers.toLocaleString("en-US")} statistical outlier${props.excludedOutliers === 1 ? "" : "s"} withheld · `
+              : ""}
+            Profit rows reflect CoinGecko top-trader realized profit without counterparty
+            loss pairing (win rate requires on-demand Helius RPC).
+          </p>
         </div>
 
         {/* CENTER PANEL: Entity Overlap Relationship Graph */}

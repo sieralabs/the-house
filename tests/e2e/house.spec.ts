@@ -6,6 +6,11 @@ test("new user can understand the product and reach the evidence flow", async ({
   await expect(page.getByRole("heading", { name: /Find the wallets that keep winning/i })).toBeVisible();
   await expect(page.locator(".data-badge")).toContainText(/snapshot|Fixture demo/i);
   await expect(page.getByText("Solana wallet intelligence", { exact: true }).first()).toBeVisible();
+  await expect(page.locator(".hero-proof-card")).toBeVisible();
+  await expect(page.locator(".hero-proof-disclosure")).toContainText(/counterparty loss pairing/i);
+  const proofBox = await page.locator(".hero-proof-card").boundingBox();
+  expect(proofBox).not.toBeNull();
+  expect((proofBox?.y ?? 9999) + (proofBox?.height ?? 0)).toBeLessThanOrEqual(760);
   await expect(page.getByRole("link", { name: "Weekly report" })).toHaveAttribute("href", "/weekly");
   await expect(page.getByRole("link", { name: "Methodology", exact: true })).toHaveAttribute("href", "/methodology");
   await page.getByRole("link", { name: /Check my wallet/i }).first().click();
