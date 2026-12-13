@@ -3,6 +3,7 @@ import {
   formatRealizedUsd,
   formatUtcTimestamp,
   shortSolanaAddress,
+  summarizeTopHoldersShare,
 } from "@/lib/format";
 
 describe("formatRealizedUsd", () => {
@@ -35,5 +36,17 @@ describe("formatUtcTimestamp and shortSolanaAddress", () => {
       shortSolanaAddress("12rs7VjWEov78pu3fJGiV9wc6Ahev7RTUu8VwwzU5Ej4"),
     ).toBe("12rs…5Ej4");
     expect(shortSolanaAddress("SOL")).toBe("SOL");
+  });
+
+  it("summarizes real top-holder shares and returns null when absent", () => {
+    expect(
+      summarizeTopHoldersShare([
+        { sharePercent: 80.05 },
+        { sharePercent: 4.9554 },
+        { sharePercent: 0.52 },
+      ]),
+    ).toEqual({ totalPercent: 85.5, count: 3, largestPercent: 80.1 });
+    expect(summarizeTopHoldersShare([{ sharePercent: null }])).toBeNull();
+    expect(summarizeTopHoldersShare([])).toBeNull();
   });
 });
