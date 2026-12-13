@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { humanCoverageGap } from "@/lib/weekly";
+import { humanCoverageGap, summarizeCoverageGaps } from "@/lib/weekly";
 
 describe("weekly coverage notes", () => {
   it("preserves separators inside rejected token identifiers", () => {
@@ -12,5 +12,18 @@ describe("weekly coverage notes", () => {
     expect(humanCoverageGap("token-a: no top-trader rows passed wallet, realized-PnL, activity, and timestamp validation")).toBe(
       "token-a: no validated trader evidence was recorded for this token.",
     );
+  });
+
+  it("groups repeated provider gap rows into counted human summaries", () => {
+    expect(summarizeCoverageGaps([
+      "token-a: top-trader fetch failed (CoinGecko status 404)",
+      "token-b: top-trader fetch failed (CoinGecko status 404)",
+      "token-a: no top-trader rows passed wallet, realized-PnL, activity, and timestamp validation",
+      "token-c: 3 automated, infrastructure, or unsupported top-trader row(s) excluded from wallet evidence",
+    ])).toEqual([
+      "Provider top-trader evidence is unavailable for 2 token entries; affected wallets were not inferred.",
+      "No validated trader evidence was recorded for 1 token entry.",
+      "Automated, infrastructure, or unsupported top-trader rows were excluded across 1 token entry.",
+    ]);
   });
 });

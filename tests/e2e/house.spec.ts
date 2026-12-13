@@ -18,7 +18,7 @@ test("methodology exposes definitions, coverage policy, and pricing", async ({ p
   await expect(page.getByRole("heading", { name: "Transparent by construction." })).toBeVisible();
   await expect(page.getByText("Sensitivity: N = 2 / 3 / 5")).toBeVisible();
   await expect(page.getByText("Coverage and freshness")).toBeVisible();
-  await expect(page.getByText("Base Rate")).toBeVisible();
+  await expect(page.getByText("Pro watchlist")).toBeVisible();
   await expect(page.getByText("$49 / month")).toBeVisible();
 });
 
