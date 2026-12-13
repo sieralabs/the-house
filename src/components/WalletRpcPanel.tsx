@@ -137,7 +137,7 @@ export function WalletRpcPanel({ address }: { address: string }) {
             <article className="rpc-kpi">
               <span>Live SOL balance</span>
               <strong>{report.solBalance.toFixed(3)} SOL</strong>
-              <small>{report.activeTokenCount} active token mints held</small>
+              <small>{report.activeTokenCount.toLocaleString("en-US")} active token mints held</small>
             </article>
 
             <article className="rpc-kpi">
