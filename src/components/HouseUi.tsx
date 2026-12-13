@@ -201,7 +201,13 @@ function Step({
   );
 }
 
-export function Dashboard({ snapshot }: { snapshot: HouseSnapshot }) {
+export function Dashboard({
+  snapshot,
+  tokenLogos = {},
+}: {
+  snapshot: HouseSnapshot;
+  tokenLogos?: Record<string, string>;
+}) {
   const hasData = snapshot.wallets.length > 0 || snapshot.tokens.length > 0;
   const outlierThreshold = positivePnlOutlierThreshold(snapshot.wallets);
 
@@ -282,6 +288,7 @@ export function Dashboard({ snapshot }: { snapshot: HouseSnapshot }) {
       symbol: token.symbol,
       name: token.name,
       mint: token.mint,
+      logoUrl: token.mint ? (tokenLogos[token.mint] ?? null) : null,
       priceUsd: token.priceUsd,
       priceChange24hPercent:
         rawChange === null || !Number.isFinite(rawChange)

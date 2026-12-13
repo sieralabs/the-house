@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { SiteNavbar, SiteFooter } from "@/components/SiteChrome";
 import { StateMessage } from "@/components/HouseUi";
+import { TokenAvatar } from "@/components/TokenAvatar";
 import { getSnapshot } from "@/lib/server/snapshot";
+import { getTokenLogos } from "@/lib/server/token-logos";
 import { tokenByParam } from "@/lib/analytics";
 import { sanitizeDisplayText } from "@/lib/sanitize";
 
@@ -44,12 +46,15 @@ export default async function TokenPage({
 }) {
   const { mint } = await params;
   const snapshot = getSnapshot();
+  const tokenLogos = getTokenLogos();
   const sourceText =
     snapshot.source === "fixture" ? "Fixture demo" : "CoinGecko snapshot";
   const token = tokenByParam(snapshot, decodeURIComponent(mint));
   const points = token?.ohlcv ?? [];
   const maxClose = points.reduce((maximum, point) => Math.max(maximum, point.close), 0);
   const change = formatChange(token?.priceChange24hPercent ?? null);
+  const safeSymbol = sanitizeDisplayText(token?.symbol, "TOKEN");
+  const tokenLogoUrl = token?.mint ? (tokenLogos[token.mint] ?? null) : null;
 
   return (
     <>
@@ -63,7 +68,10 @@ export default async function TokenPage({
             <p className="eyebrow">
               Token evidence · {snapshot.source === "fixture" ? "Fixture demo" : "Snapshot"}
             </p>
-            <h1>{sanitizeDisplayText(token.symbol, "TOKEN")}</h1>
+            <div className="token-detail-head">
+              <TokenAvatar symbol={safeSymbol} logoUrl={tokenLogoUrl} size="lg" />
+              <h1>{safeSymbol}</h1>
+            </div>
             <p className="detail-lede">
               {sanitizeDisplayText(token.name, "Unknown token")} · {token.mint ?? token.id}
             </p>

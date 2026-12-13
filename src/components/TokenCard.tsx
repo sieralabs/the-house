@@ -1,11 +1,13 @@
 import Link from "next/link";
 import type { TokenSnapshot } from "@/lib/contracts";
 import { sanitizeDisplayText } from "@/lib/sanitize";
+import { TokenAvatar } from "@/components/TokenAvatar";
 
 export type TokenCardData = Pick<
   TokenSnapshot,
   "id" | "symbol" | "name" | "mint" | "priceUsd" | "priceChange24hPercent" | "houseSoldPercent"
 > & {
+  logoUrl?: string | null;
   ohlcvPointCount: number;
   evidenceCount: number;
   priceChangeOutlier: boolean;
@@ -48,7 +50,6 @@ export function TokenCard({ token, index }: { token: TokenCardData; index: numbe
   const safeSymbol = sanitizeDisplayText(token.symbol, "TOKEN");
   const safeName = sanitizeDisplayText(token.name, "Unknown token");
   const change = formatPercentChange(token.priceChange24hPercent, token.priceChangeOutlier);
-  const toneClass = index % 3 === 1 ? " tone-1" : index % 3 === 2 ? " tone-2" : "";
 
   return (
     <Link
@@ -56,9 +57,7 @@ export function TokenCard({ token, index }: { token: TokenCardData; index: numbe
       href={`/token/${encodeURIComponent(token.mint ?? token.id)}`}
       aria-label={`Open ${safeSymbol} token evidence`}
     >
-      <div className={`token-mark${toneClass}`} aria-hidden="true">
-        {safeSymbol.slice(0, 1).toUpperCase()}
-      </div>
+      <TokenAvatar symbol={safeSymbol} logoUrl={token.logoUrl} index={index} />
       <div className="token-copy">
         <p className="token-symbol">{safeSymbol}</p>
         <p className="token-name">{safeName}</p>
