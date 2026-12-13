@@ -38,6 +38,26 @@ export function formatRealizedUsd(
   return `${sign}${integerUsdFormatter.format(abs)}`;
 }
 
+/**
+ * Formats live RPC stablecoin amounts preserving cent precision up to $100k
+ * (e.g. $427.94 instead of rounding to $428).
+ */
+export function formatExactUsd(
+  value: number | null | undefined,
+  unavailableLabel = "—",
+): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return unavailableLabel;
+  }
+  const normalized = Object.is(value, -0) ? 0 : value;
+  const abs = Math.abs(normalized);
+  if (abs === 0) return "$0.00";
+  const sign = normalized < 0 ? "−" : "";
+  if (abs < 0.01) return `${sign}${subCentUsdFormatter.format(abs)}`;
+  if (abs < 100_000) return `${sign}${centUsdFormatter.format(abs)}`;
+  return `${sign}${integerUsdFormatter.format(abs)}`;
+}
+
 const utcDateTimeFormatter = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   month: "short",

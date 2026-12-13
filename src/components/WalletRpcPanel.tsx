@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { RpcClosedPosition, WalletRpcReport } from "@/lib/server/helius-wallet";
 import { TokenAvatar } from "@/components/TokenAvatar";
 import { sanitizeDisplayText } from "@/lib/sanitize";
-import { formatRealizedUsd } from "@/lib/format";
+import { formatExactUsd } from "@/lib/format";
 
 function shortAddr(addr: string) {
   return `${addr.slice(0, 4)}…${addr.slice(-4)}`;
@@ -24,8 +24,8 @@ function formatPositionFlow(pos: RpcClosedPosition): string {
   const hasStable = Math.abs(pos.netStableUsd) >= 0.05;
   const hasSignificantSol = pos.hadSolLeg || Math.abs(pos.netSol) >= 0.02;
   if (!hasStable) return formatSolDelta(pos.netSol);
-  if (!hasSignificantSol) return formatRealizedUsd(pos.netStableUsd);
-  return `${formatSolDelta(pos.netSol)} · ${formatRealizedUsd(pos.netStableUsd)}`;
+  if (!hasSignificantSol) return formatExactUsd(pos.netStableUsd);
+  return `${formatSolDelta(pos.netSol)} · ${formatExactUsd(pos.netStableUsd)}`;
 }
 
 export function WalletRpcPanel({ address }: { address: string }) {
@@ -140,7 +140,7 @@ export function WalletRpcPanel({ address }: { address: string }) {
                           : undefined
                     }
                   >
-                    {formatRealizedUsd(report.totalClosedNetStableUsd)}
+                    {formatExactUsd(report.totalClosedNetStableUsd)}
                   </strong>
                   <small>Stablecoin-settled swaps · 0 SOL leg</small>
                 </>
@@ -160,7 +160,7 @@ export function WalletRpcPanel({ address }: { address: string }) {
                   </strong>
                   <small>
                     {Math.abs(report.totalClosedNetStableUsd) >= 0.05
-                      ? `USDC/USDT net: ${formatRealizedUsd(report.totalClosedNetStableUsd)}`
+                      ? `USDC/USDT net: ${formatExactUsd(report.totalClosedNetStableUsd)}`
                       : "Across completed sample trades"}
                   </small>
                 </>

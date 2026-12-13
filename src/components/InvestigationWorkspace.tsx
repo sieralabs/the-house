@@ -346,6 +346,21 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
           <div className="ws-graph-stage">
             {graphData.edges.length > 0 ? (
               <>
+                {activeGraphNode && (
+                  <div className="ws-graph-hud">
+                    <Link
+                      href={`/wallet/${encodeURIComponent(activeGraphNode.address)}`}
+                      className="ws-graph-hud-badge"
+                    >
+                      <span aria-hidden="true">◈</span>
+                      <span>CLUSTER · {shortAddr(activeGraphNode.address)}</span>
+                    </Link>
+                    <span className="ws-graph-hud-peers">
+                      {activeHubPeers} active link{activeHubPeers === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                )}
+
                 <svg
                   className="ws-graph-svg"
                   viewBox="0 0 420 310"
@@ -517,48 +532,6 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
                       </Link>
                     );
                   })}
-
-                  {activeGraphNode && (
-                    <g
-                      pointerEvents="none"
-                      transform={`translate(${Math.max(
-                        66,
-                        Math.min(
-                          354,
-                          activeGraphNode.y < 125
-                            ? activeGraphNode.x + 52
-                            : activeGraphNode.x,
-                        ),
-                      )}, ${
-                        activeGraphNode.y < 125
-                          ? Math.max(22, activeGraphNode.y - 22)
-                          : Math.max(24, activeGraphNode.y - 30)
-                      })`}
-                    >
-                      <rect
-                        x="-58"
-                        y="-12"
-                        width="116"
-                        height="21"
-                        rx="6"
-                        fill="rgba(23, 19, 16, 0.94)"
-                        stroke="#ff9640"
-                        strokeOpacity="0.82"
-                        strokeWidth="1"
-                      />
-                      <text
-                        x="0"
-                        y="1.5"
-                        textAnchor="middle"
-                        fill="#ffb366"
-                        fontSize="9"
-                        fontFamily="monospace"
-                        fontWeight="700"
-                      >
-                        {`◈ CLUSTER · ${activeHubPeers} PEER${activeHubPeers === 1 ? "" : "S"}`}
-                      </text>
-                    </g>
-                  )}
                 </svg>
 
                 <div className="ws-graph-footer">
