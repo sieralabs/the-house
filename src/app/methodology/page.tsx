@@ -160,16 +160,17 @@ export default function MethodologyPage() {
           </article>
 
           <article>
-            <p className="eyebrow">Pro watchlist</p>
+            <p className="eyebrow">Pro watchlist · Team workspace</p>
             <h2>$49 / month</h2>
             <p>
-              Proposed base workspace plan for one team: deeper coverage, 90-day
-              snapshot history, CSV exports, and saved wallet comparisons.
+              Optional multi-seat team workspace package with 90-day snapshot
+              archive, CSV exports, and saved wallet comparisons.
             </p>
             <p>
-              Public snapshot: $0. Team research plan: custom pricing for higher
-              coverage, seats, and recurring reports. No plan includes trade
-              execution or copy-trading alerts.
+              Developer &amp; single-operator API access starts at{" "}
+              <strong>0 / 10 / 50 USDC</strong> (Explorer 0 USDC, 14-day Pro
+              Trial, Pro API 10 USDC, Institutional 50 USDC).{" "}
+              <Link href="/pricing">View API &amp; USDC tiers →</Link>
             </p>
           </article>
         </section>

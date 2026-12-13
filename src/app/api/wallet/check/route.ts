@@ -4,6 +4,7 @@ import type { WalletCheckResponse } from "@/lib/contracts";
 import { isValidSolanaAddress } from "@/lib/wallet";
 import { comparisonEvidenceForWallet, evaluateWalletEvidence } from "@/lib/server/wallet-verdict";
 import { isSnapshotWalletPnlOutlier } from "@/lib/analytics";
+import { qualifiedRepeatWinnerRank } from "@/lib/public-api";
 
 const MAX_BODY_BYTES = 512;
 
@@ -32,6 +33,9 @@ export async function POST(request: Request) {
   const verdict = evaluated.verdict;
   const reason = unsupportedOutlier ? "This wallet is a statistical outlier in the beta provider data, so its evidence is withheld pending independent verification." : evaluated.reason;
 
+  const rawWallet = snapshot.wallets.find((item) => item.address === address);
+  const rankInfo = qualifiedRepeatWinnerRank(snapshot, address);
+
   const response: WalletCheckResponse = {
     ok: true,
     verdict,
@@ -42,6 +46,15 @@ export async function POST(request: Request) {
       analysisWindow: snapshot.analysisWindow,
     },
     reason,
+    summary: rawWallet
+      ? {
+          watchlistRank: unsupportedOutlier ? null : rankInfo.watchlistRank,
+          snapshotRank: rawWallet.rank,
+          totalWallets: rankInfo.totalWallets,
+          realizedPnlUsd: unsupportedOutlier ? null : rawWallet.realizedPnlUsd,
+          tokenCount: rawWallet.tokenCount,
+        }
+      : null,
   };
 
   return NextResponse.json(response, { headers: { "Cache-Control": "no-store" } });

@@ -74,6 +74,13 @@ export interface WalletCheckResponse {
   evidence: WalletEvidence | null;
   snapshot: Pick<HouseSnapshot, "generatedAt" | "source" | "analysisWindow">;
   reason: string;
+  summary?: {
+    watchlistRank: number | null;
+    snapshotRank: number | null;
+    totalWallets: number;
+    realizedPnlUsd: number | null;
+    tokenCount: number;
+  } | null;
 }
 
 export interface CoinGeckoSimplePriceResponse {
