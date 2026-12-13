@@ -1,10 +1,8 @@
 import Link from "next/link";
 import { SiteNavbar, SiteFooter } from "@/components/SiteChrome";
 import { getSnapshot } from "@/lib/server/snapshot";
-import {
-  isWalletPnlStatisticalOutlier,
-  positivePnlOutlierThreshold,
-} from "@/lib/analytics";
+import { qualifiedRepeatWinnerList } from "@/lib/public-api";
+import { positiveTokenOutcomeCount } from "@/lib/analytics";
 import { summarizeCoverageGaps } from "@/lib/weekly";
 import {
   formatRealizedUsd,
@@ -22,31 +20,14 @@ export default function WeeklyReportPage() {
   const snapshot = getSnapshot();
   const sourceText =
     snapshot.source === "fixture" ? "Fixture demo" : "CoinGecko snapshot";
-  const outlierThreshold = positivePnlOutlierThreshold(snapshot.wallets);
 
   const positiveTokenCount = (address: string, stored?: number) =>
-    stored ??
-    new Set(
-      snapshot.walletEvidence
-        .find((entry) => entry.address === address)
-        ?.observations.filter(
-          (observation) =>
-            observation.repeatWinnerPnlUsd !== null &&
-            observation.repeatWinnerPnlUsd > 0,
-        )
-        .map((observation) => observation.tokenId) ?? [],
-    ).size;
+    stored ?? positiveTokenOutcomeCount(snapshot, address);
 
-  const winners = snapshot.wallets
-    .filter(
-      (wallet) =>
-        positiveTokenCount(wallet.address, wallet.positiveTokenCount) >= 2 &&
-        wallet.realizedPnlUsd !== null &&
-        Number.isFinite(wallet.realizedPnlUsd) &&
-        wallet.realizedPnlUsd > 0 &&
-        !isWalletPnlStatisticalOutlier(wallet, outlierThreshold),
-    )
-    .slice(0, 10);
+  const winners = qualifiedRepeatWinnerList(snapshot, "recurrence").qualified.slice(
+    0,
+    10,
+  );
 
   const gaps = summarizeCoverageGaps(snapshot.coverage?.gaps ?? []);
 
@@ -108,7 +89,7 @@ export default function WeeklyReportPage() {
             <dl>
               <div>
                 <dt>Screen threshold</dt>
-                <dd>≥ 2 positive tokens &amp; non-outlier realized PnL</dd>
+                <dd>≥ 3 positive tokens &amp; non-outlier realized PnL (matches Watchlist #1)</dd>
               </div>
               <div>
                 <dt>Win-rate inference</dt>
@@ -123,7 +104,7 @@ export default function WeeklyReportPage() {
           </article>
 
           <article>
-            <h2>Repeat-winner screen (N ≥ 2)</h2>
+            <h2>Repeat-winner screen (N ≥ 3)</h2>
             {winners.length ? (
               <div className="weekly-winner-list">
                 {winners.map((wallet, idx) => {

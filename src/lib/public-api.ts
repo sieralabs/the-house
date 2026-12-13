@@ -51,7 +51,7 @@ export interface PublicTokensResponse extends PublicApiMeta {
 
 export interface PublicWeeklyResponse extends PublicApiMeta {
   repeatWinnerScreen: {
-    minimumPositiveTokens: 2;
+    minimumPositiveTokens: 3;
     winners: Array<{
       address: string;
       positiveTokenCount: number;
@@ -246,8 +246,8 @@ export function publicTokens(snapshot: HouseSnapshot, query: TokenQuery): Public
 }
 
 export function publicWeekly(snapshot: HouseSnapshot): PublicWeeklyResponse {
-  const threshold = positivePnlOutlierThreshold(snapshot.wallets);
-  const winners = snapshot.wallets.filter((wallet) => positiveCount(snapshot, wallet) >= 2 && wallet.realizedPnlUsd !== null && Number.isFinite(wallet.realizedPnlUsd) && wallet.realizedPnlUsd > 0 && !isWalletPnlStatisticalOutlier(wallet, threshold)).slice(0, 10).map((wallet) => ({
+  const { qualified } = qualifiedRepeatWinnerList(snapshot, "recurrence");
+  const winners = qualified.slice(0, 10).map((wallet) => ({
     address: wallet.address,
     positiveTokenCount: positiveCount(snapshot, wallet),
     realizedPnlUsd: wallet.realizedPnlUsd,
@@ -255,7 +255,7 @@ export function publicWeekly(snapshot: HouseSnapshot): PublicWeeklyResponse {
   }));
   return {
     ...meta(snapshot),
-    repeatWinnerScreen: { minimumPositiveTokens: 2, winners },
+    repeatWinnerScreen: { minimumPositiveTokens: 3, winners },
     profitShare: topTraderProfitShare(snapshot),
     coverageSummary: {
       targetUniverse: snapshot.coverage?.targetUniverse ?? null,

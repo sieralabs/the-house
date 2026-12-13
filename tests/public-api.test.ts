@@ -45,9 +45,12 @@ describe("public snapshot API payloads", () => {
     expect(parseTokenQuery(new URLSearchParams("page=x"))).toEqual({ error: "page and pageSize must be positive integers." });
   });
 
-  it("returns weekly metadata without win-rate fabrication", () => {
+  it("returns weekly metadata without win-rate fabrication and matches watchlist #1", () => {
     const response = publicWeekly(snapshot);
+    const watchlist = publicWatchlist(snapshot);
+    expect(response.repeatWinnerScreen.minimumPositiveTokens).toBe(3);
     expect(response.repeatWinnerScreen.winners).toHaveLength(1);
+    expect(response.repeatWinnerScreen.winners[0].address).toBe(watchlist.wallets[0].address);
     expect(response.repeatWinnerScreen.winners[0].winRatePercent).toBeNull();
     expect(response.limitations.join(" ")).toContain("Win rate is unavailable");
   });
