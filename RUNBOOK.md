@@ -34,3 +34,5 @@
 2026-12-13 15:24 WIB — [pr] — opened ready MCP protocol follow-up PR #33 — awaiting owner merge; no deploy or npm publish.
 2026-12-13 15:24 WIB — [ci] — MCP protocol follow-up PR #33 build and Devin Review green — validation remained at 103 tests, lint, typecheck, MCP build, production build, and live-default stdio E2E.
 2026-12-13 15:24 WIB — [review] — MCP protocol follow-up PR #33 completed full CodeRabbit review with no actionable comments — no unresolved real-bug threads.
+2026-12-14 03:53 WIB — [start] — fresh clone for visual QA UI minors (footer wrap, docs timestamp, sdk-mcp break, results align, duplicate row, wallet spacing) — started, live deploy untouched.
+2026-12-14 03:56 WIB — [code] — footer POWERED BY label kept on one line and homepage token results count center-aligned with search input — code done, e2e pending.
