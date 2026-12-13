@@ -661,7 +661,7 @@ export function BillingConsole({
                   <small>expires {plan.expiresAt.slice(0, 10)}</small>
                 )}
                 <small>
-                  Selected goal: {selectedTierMeta.name} ({nextGoalActionLabel})
+                  Goal: {selectedTierMeta.name} ({nextGoalActionLabel})
                 </small>
               </div>
               <button
