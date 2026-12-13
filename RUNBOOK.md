@@ -26,3 +26,4 @@
 2026-12-13 14:03 WIB — [review] — preserved malformed successful-response JSON as SDK request failures while keeping HTTP error fallback payloads — targeted SDK regression tests, typecheck, SDK build, and lint pass.
 2026-12-13 14:17 WIB — [review] — wrapped the SDK default browser fetch so Chromium never invokes it with the client receiver — full test suite, typecheck, SDK build, and lint pass.
 2026-12-13 14:21 WIB — [review] — fixed MCP malformed-body handling, argument/schema validation, primitive JSON-RPC input, protocol fallback, npm-bin symlink startup, and snapshot provenance labeling — 100 tests, lint, typecheck, builds, endpoint E2E, and packed npm-bin E2E pass.
+2026-12-13 14:29 WIB — [review] — aligned MCP negotiation and unknown-tool dispatch with the protocol by removing unsupported batch-required versions and returning -32602 for missing tools — 101 tests, lint, typecheck, MCP build, and direct protocol E2E pass.

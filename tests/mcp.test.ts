@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { createHouseApiClient, handleMcpMessage, isMainModule, toolDefinitions, type HouseMcpClient } from "../mcp/src/index";
+import { createHouseApiClient, handleMcpMessage, isMainModule, SUPPORTED_PROTOCOL_VERSIONS, toolDefinitions, type HouseMcpClient } from "../mcp/src/index";
 
 const client: HouseMcpClient = {
   watchlist: async () => ({ wallets: [{ address: "wallet-a", winRatePercent: null }] }),
@@ -66,8 +66,15 @@ describe("The House MCP server protocol", () => {
   });
 
   it("falls back to a supported protocol version for unsupported requests", async () => {
+    expect(SUPPORTED_PROTOCOL_VERSIONS).not.toContain("2025-03-26");
     const response = await handleMcpMessage({ jsonrpc: "2.0", id: 7, method: "initialize", params: { protocolVersion: "unsupported" } }, client);
     expect(response).toMatchObject({ id: 7, result: { protocolVersion: "2025-06-18" } });
+  });
+
+  it("returns a protocol error for unknown tools", async () => {
+    const response = await handleMcpMessage({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "missing", arguments: {} } }, client);
+    expect(response).toMatchObject({ jsonrpc: "2.0", id: 9, error: { code: -32602, message: "Unknown tool: missing" } });
+    expect(response && "result" in response).toBe(false);
   });
 
   it("returns a tool error when a successful API response has malformed JSON", async () => {

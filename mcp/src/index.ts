@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 export const MCP_SERVER_NAME = "@sieralabsthehouse/mcp";
 export const MCP_SERVER_VERSION = "0.1.0";
 export const DEFAULT_BASE_URL = "https://the-house.sieralabs.com";
-export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const;
+export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2024-11-05"] as const;
 export const LATEST_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0];
 
 type JsonRpcId = string | number | null;
@@ -143,6 +143,8 @@ function toolErrorResult(error: unknown) {
   return { content: [{ type: "text", text: error instanceof Error ? error.message : "Tool execution failed." }], isError: true };
 }
 
+class UnknownToolError extends Error {}
+
 function validateArgumentKeys(name: string, args: Record<string, unknown>): void {
   const allowed: Record<string, readonly string[]> = {
     watchlist: [],
@@ -159,7 +161,7 @@ async function callTool(client: HouseMcpClient, params: unknown) {
   const input = objectParams(params);
   const name = input.name;
   if (typeof name !== "string") throw new Error("tools/call params.name must be a string.");
-  if (!toolDefinitions.some((tool) => tool.name === name)) throw new Error(`Unknown tool: ${name}`);
+  if (!toolDefinitions.some((tool) => tool.name === name)) throw new UnknownToolError(`Unknown tool: ${name}`);
 
   let args: Record<string, unknown> = {};
   if (input.arguments !== undefined) {
@@ -215,6 +217,7 @@ export async function handleMcpMessage(message: unknown, client: HouseMcpClient)
     try {
       return jsonResult(id, toolTextResult(await callTool(client, request.params)));
     } catch (error) {
+      if (error instanceof UnknownToolError) return jsonError(id, -32602, error.message);
       return jsonResult(id, toolErrorResult(error));
     }
   }
