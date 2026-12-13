@@ -2473,6 +2473,28 @@ button.share-button:hover:not(:disabled) {
   padding: 24px;
 }
 
+.methodology-grid.weekly-grid {
+  align-items: stretch;
+}
+
+.methodology-grid.weekly-grid > article {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.weekly-card-foot {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-hair);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.weekly-card-foot a {
+  color: var(--ember-400);
+}
+
 .methodology-grid h2 {
   font-family: var(--disp);
   font-size: 1.25rem;

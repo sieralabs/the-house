@@ -47,7 +47,7 @@ export default function WeeklyReportPage() {
           invented history.
         </p>
 
-        <section className="methodology-grid">
+        <section className="methodology-grid weekly-grid">
           <article>
             <h2>Current window</h2>
             <dl>
@@ -108,11 +108,11 @@ export default function WeeklyReportPage() {
                 <dd>Disabled on aggregate CoinGecko rows (click wallet for RPC)</dd>
               </div>
             </dl>
-            <p style={{ marginTop: 14 }}>
+            <div className="weekly-card-foot">
               <Link href="/methodology">
-                Read definitions, sensitivity, and limitations →
+                Read definitions, sensitivity &amp; limits{"\u00A0"}→
               </Link>
-            </p>
+            </div>
           </article>
 
           <article>
@@ -188,6 +188,11 @@ export default function WeeklyReportPage() {
                 ))}
               </ul>
             )}
+            <div className="weekly-card-foot">
+              <Link href="/docs">
+                Inspect full coverage boundaries in Docs{"\u00A0"}→
+              </Link>
+            </div>
           </article>
         </section>
 

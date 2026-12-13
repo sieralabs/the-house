@@ -14,7 +14,7 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 300));
   }
   if (!ready) throw new Error(`production server did not become ready\n${logs}`);
-  const checks = ["/", "/weekly", "/methodology", "/docs", "/api/docs", "/api/docs/json", "/api/health"];
+  const checks = ["/", "/weekly", "/methodology", "/docs", "/sdk-mcp", "/pitch", "/api/docs", "/api/docs/json", "/api/health"];
   for (const path of checks) {
     const response = await fetch(`${base}${path}`);
     if (!response.ok) throw new Error(`${path} returned ${response.status}`);

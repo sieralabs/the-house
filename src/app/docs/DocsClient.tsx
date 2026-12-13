@@ -207,11 +207,11 @@ export default function DocsClient({ summary }: { summary: DocsSnapshotSummary }
             <a className="gb-pill-link" href="/api/docs">
               Swagger UI
             </a>
-            <a className="gb-pill-link" href="/api/docs/json">
-              OpenAPI JSON
-            </a>
             <Link className="gb-pill-link" href="/sdk-mcp">
               SDK / MCP
+            </Link>
+            <Link className="gb-pill-link" href="/pitch">
+              Pitch Deck
             </Link>
             <Link className="gb-pill-link primary" href="/">
               ← Workspace

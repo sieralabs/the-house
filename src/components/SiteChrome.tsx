@@ -101,6 +101,7 @@ export function SiteFooter({
         </span>
         <div className="footer-links">
           <Link href="/docs">Documentation</Link>
+          <Link href="/pitch">Pitch deck</Link>
           <a href="/api/docs">Swagger API</a>
           <a href="/api/docs/json">OpenAPI JSON</a>
           <Link href="/weekly">Weekly snapshot</Link>

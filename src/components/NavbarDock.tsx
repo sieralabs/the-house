@@ -142,7 +142,8 @@ export function NavbarDock({
   const docsHubActive =
     routePath === "/docs" ||
     routePath === "/methodology" ||
-    routePath === "/sdk-mcp";
+    routePath === "/sdk-mcp" ||
+    routePath === "/pitch";
   const pricingActive = isHome
     ? homeSection === "pricing"
     : routePath === "/pricing";
@@ -288,6 +289,17 @@ export function NavbarDock({
                   >
                     <strong>Methodology &amp; Limits</strong>
                     <span>N = 2 / 3 / 5 sensitivity and exclusion criteria</span>
+                  </Link>
+                  <Link
+                    href="/pitch"
+                    className={routePath === "/pitch" ? "active" : undefined}
+                    onClick={() => {
+                      setPinnedMenuPath(null);
+                      setHoverMenuPath(null);
+                    }}
+                  >
+                    <strong>Pitch Deck</strong>
+                    <span>Fixed 16:9 presentation slides &amp; speaker notes</span>
                   </Link>
                 </div>
                 <div className="nav-mega-col">

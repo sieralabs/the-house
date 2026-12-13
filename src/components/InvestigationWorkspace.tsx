@@ -774,15 +774,15 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
             <p className="ws-kpi-note">
               {coverageSub} ·{" "}
               <Link href="/weekly" className="ws-note-link">
-                Weekly gaps →
+                Weekly gaps{"\u00A0"}→
               </Link>
             </p>
             <div className="ws-right-links">
               <Link href="/methodology" className="ws-note-link">
-                Methodology &amp; bounds →
+                Methodology &amp; bounds{"\u00A0"}→
               </Link>
               <Link href="/sdk-mcp" className="ws-note-link">
-                JSON API / SDK / MCP →
+                JSON API / SDK / MCP{"\u00A0"}→
               </Link>
             </div>
           </div>

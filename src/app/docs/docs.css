@@ -531,6 +531,11 @@
   margin-top: 28px;
 }
 
+.gb-main .api-playground-section {
+  padding: 8px 0 0;
+  border-top: 0;
+}
+
 @media (max-width: 960px) {
   .gb-nav {
     border-radius: 16px;

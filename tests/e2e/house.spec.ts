@@ -17,7 +17,10 @@ test("new user can understand the product and reach the evidence flow", async ({
   expect(proofBoxAfter?.y).toBe(proofBox?.y);
   expect(proofBoxAfter?.height).toBe(proofBox?.height);
   await expect(page.getByRole("link", { name: "Weekly report" })).toHaveAttribute("href", "/weekly");
-  await expect(page.getByRole("link", { name: "Methodology", exact: true })).toHaveAttribute("href", "/methodology");
+  await page.getByRole("button", { name: "Docs" }).click();
+  await expect(
+    page.locator("#docs-mega-panel").getByRole("link", { name: /Methodology & Limits/i }),
+  ).toHaveAttribute("href", "/methodology");
   await page.getByRole("link", { name: /Check my wallet/i }).first().click();
   await expect(page.locator("#wallet-check")).toBeVisible();
   await expect(page.getByRole("button", { name: "Check wallet" })).toBeVisible();
@@ -66,5 +69,6 @@ test("navigating from scrolled homepage to token, wallet, and sdk-mcp resets scr
   expect(walletScrollY).toBeLessThanOrEqual(4);
 
   await page.goto("/sdk-mcp");
-  await expect(page.locator(".primary-nav a.active")).toHaveAttribute("href", "/sdk-mcp");
+  await expect(page.locator(".gb-actions a[href='/api/docs']")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Build on the same snapshot/i })).toBeVisible();
 });

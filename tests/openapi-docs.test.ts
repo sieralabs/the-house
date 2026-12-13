@@ -5,6 +5,7 @@ import { buildOpenApiSpec } from "@/lib/openapi";
 import { GET as getDocsJson } from "@/app/api/docs/json/route";
 import { GET as getSwaggerHtml } from "@/app/api/docs/route";
 import { DOCS_NAV_GROUPS } from "@/app/docs/DocsClient";
+import { SDK_MCP_NAV_GROUPS } from "@/app/sdk-mcp/SdkMcpClient";
 
 function discoverApiRoutes(dir: string, root: string): Array<{ apiPath: string; methods: string[] }> {
   const out: Array<{ apiPath: string; methods: string[] }> = [];
@@ -83,18 +84,31 @@ describe("The House OpenAPI / Swagger & Docs completeness", () => {
     expect(html).toContain("/docs");
   });
 
-  it("keeps every DocsClient sidebar anchor ID synced to a section", () => {
-    const src = readFileSync(
+  it("keeps every DocsClient and SdkMcpClient sidebar anchor ID synced to a section", () => {
+    const docsSrc = readFileSync(
       path.resolve(process.cwd(), "src/app/docs/DocsClient.tsx"),
       "utf8",
     );
-    const sectionIds = new Set(
-      Array.from(src.matchAll(/<section\b[^>]*\bid="([^"]+)"/g), (match) => match[1]),
+    const docsSectionIds = new Set(
+      Array.from(docsSrc.matchAll(/<section\b[^>]*\bid="([^"]+)"/g), (match) => match[1]),
     );
-    const ids = DOCS_NAV_GROUPS.flatMap((g) => g.items.map((item) => item.id));
-    expect(ids.length).toBeGreaterThanOrEqual(10);
-    for (const id of ids) {
-      expect(sectionIds.has(id)).toBe(true);
+    const docsIds = DOCS_NAV_GROUPS.flatMap((g) => g.items.map((item) => item.id));
+    expect(docsIds.length).toBeGreaterThanOrEqual(10);
+    for (const id of docsIds) {
+      expect(docsSectionIds.has(id)).toBe(true);
+    }
+
+    const sdkSrc = readFileSync(
+      path.resolve(process.cwd(), "src/app/sdk-mcp/SdkMcpClient.tsx"),
+      "utf8",
+    );
+    const sdkSectionIds = new Set(
+      Array.from(sdkSrc.matchAll(/<section\b[^>]*\bid="([^"]+)"/g), (match) => match[1]),
+    );
+    const sdkIds = SDK_MCP_NAV_GROUPS.flatMap((g) => g.items.map((item) => item.id));
+    expect(sdkIds.length).toBeGreaterThanOrEqual(5);
+    for (const id of sdkIds) {
+      expect(sdkSectionIds.has(id)).toBe(true);
     }
   });
 });
