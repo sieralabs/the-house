@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { formatRealizedUsd } from "@/lib/format";
+import {
+  formatRealizedUsd,
+  formatUtcTimestamp,
+  shortSolanaAddress,
+} from "@/lib/format";
 
 describe("formatRealizedUsd", () => {
   it("preserves real sub-dollar and sub-cent amounts instead of rounding to $0", () => {
@@ -14,5 +18,22 @@ describe("formatRealizedUsd", () => {
     expect(formatRealizedUsd(4339.2)).toBe("$4,339");
     expect(formatRealizedUsd(0)).toBe("$0.00");
     expect(formatRealizedUsd(null, "Unavailable")).toBe("Unavailable");
+  });
+});
+
+describe("formatUtcTimestamp and shortSolanaAddress", () => {
+  it("formats valid ISO timestamps cleanly in UTC and falls back safely", () => {
+    expect(formatUtcTimestamp("2026-12-13T06:10:18.547Z")).toBe(
+      "Dec 13, 2026, 06:10 UTC",
+    );
+    expect(formatUtcTimestamp(null, "Unavailable")).toBe("Unavailable");
+    expect(formatUtcTimestamp("not-a-date")).toBe("not-a-date");
+  });
+
+  it("truncates canonical 44-character addresses cleanly", () => {
+    expect(
+      shortSolanaAddress("12rs7VjWEov78pu3fJGiV9wc6Ahev7RTUu8VwwzU5Ej4"),
+    ).toBe("12rs…5Ej4");
+    expect(shortSolanaAddress("SOL")).toBe("SOL");
   });
 });
