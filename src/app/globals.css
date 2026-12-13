@@ -1721,10 +1721,16 @@ button.share-button:hover:not(:disabled) {
   display: flex;
   align-items: flex-start;
   gap: 10px;
+  min-width: 0;
   padding: 16px;
   border-radius: 14px;
   background: rgba(247, 241, 232, 0.03);
   border: 1px solid var(--line-hair);
+  overflow-wrap: anywhere;
+}
+
+.state-message > div {
+  min-width: 0;
 }
 
 .state-message strong {
@@ -1737,6 +1743,7 @@ button.share-button:hover:not(:disabled) {
   font-size: 0.78rem;
   line-height: 1.5;
   margin: 4px 0 0;
+  overflow-wrap: anywhere;
 }
 
 .state-empty .state-dot { background: var(--ember-400); }
@@ -1861,6 +1868,28 @@ button.share-button:hover:not(:disabled) {
   font-size: 1rem;
   line-height: 1.6;
   max-width: 700px;
+  overflow-wrap: anywhere;
+}
+
+.token-mint-lede {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.mint-inline {
+  display: inline-block;
+  max-width: 100%;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--char-900);
+  border: 1px solid var(--line-hair);
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--cream-200);
+  overflow-wrap: anywhere;
+  word-break: break-all;
 }
 
 .methodology-grid {
@@ -1956,12 +1985,14 @@ button.share-button:hover:not(:disabled) {
 }
 
 .detail-card {
+  min-width: 0;
   background: var(--char-900);
   border: 1px solid var(--line-hair);
   border-radius: 16px;
   padding: 20px;
   display: grid;
   gap: 8px;
+  overflow-wrap: anywhere;
 }
 
 .detail-card.wide {
@@ -2161,6 +2192,7 @@ button.share-button:hover:not(:disabled) {
   font-family: var(--mono);
   color: var(--muted);
   font-size: 0.86rem;
+  overflow-wrap: anywhere;
 }
 
 .verdict-grid {
@@ -2436,11 +2468,13 @@ button.share-button:hover:not(:disabled) {
 }
 
 .api-pg-console {
+  min-width: 0;
   border-radius: 20px;
   border: 1px solid var(--line-mid);
   background: var(--char-900);
   padding: 20px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -2486,6 +2520,8 @@ button.share-button:hover:not(:disabled) {
 }
 
 .api-pg-snippets {
+  min-width: 0;
+  max-width: 100%;
   border-radius: 14px;
   border: 1px solid var(--line-hair);
   background: var(--char-950);
@@ -2538,7 +2574,15 @@ button.share-button:hover:not(:disabled) {
   max-width: 100%;
 }
 
+.api-snippet-code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .api-pg-response {
+  min-width: 0;
+  max-width: 100%;
   border-radius: 14px;
   border: 1px solid var(--line-mid);
   background: var(--char-950);
