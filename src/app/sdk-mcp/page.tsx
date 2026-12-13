@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SiteNavbar, SiteFooter } from "@/components/SiteChrome";
+import { ApiPlayground } from "@/components/ApiPlayground";
 import { getSnapshot } from "@/lib/server/snapshot";
 
 export const dynamic = "force-dynamic";
@@ -126,6 +127,13 @@ export default function SdkMcpPage() {
             </p>
           </article>
         </section>
+
+        <ApiPlayground
+          sampleWallet={
+            snapshot.wallets[0]?.address ??
+            "92L7sDvAz99hBhB4UMHDoUFbQDpMwry5JmW5eVnRikDR"
+          }
+        />
 
         <SiteFooter sourceText={sourceText} analysisWindow={snapshot.analysisWindow} />
       </main>

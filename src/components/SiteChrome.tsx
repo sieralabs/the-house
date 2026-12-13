@@ -91,6 +91,12 @@ export function SiteNavbar({
             >
               Methodology
             </Link>
+            <a
+              className={activePath === "/pricing" ? "active" : undefined}
+              href={`${prefix}#pricing`}
+            >
+              Pricing
+            </a>
           </nav>
 
           <div className="topbar-right">
@@ -141,16 +147,15 @@ export function SiteNavbar({
           </svg>
           <span>Weekly</span>
         </Link>
-        <Link
-          className={`mobile-bottom-item${activePath === "/methodology" ? " active" : ""}`}
-          href="/methodology"
+        <a
+          className={`mobile-bottom-item${activePath === "/pricing" ? " active" : ""}`}
+          href={`${prefix}#pricing`}
         >
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M6 4h9l4 4v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z" />
-            <path d="M14 4v5h5M9 13h6M9 17h4" />
+            <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
           </svg>
-          <span>Method</span>
-        </Link>
+          <span>Pricing</span>
+        </a>
       </nav>
     </>
   );

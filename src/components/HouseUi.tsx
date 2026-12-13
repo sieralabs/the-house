@@ -7,6 +7,8 @@ import { InvestigationWorkspace } from "@/components/InvestigationWorkspace";
 import { TokenDirectory } from "@/components/TokenDirectory";
 import { ConcentrationBreakdown } from "@/components/ConcentrationBreakdown";
 import { WalletCheck } from "@/components/WalletCheck";
+import { ApiPlayground } from "@/components/ApiPlayground";
+import { PricingSection } from "@/components/PricingSection";
 import {
   concentrationDistribution,
   isWalletPnlStatisticalOutlier,
@@ -550,6 +552,16 @@ export function Dashboard({
           </div>
         </section>
 
+        {/* Interactive Steward-Style Snapshot API Playground */}
+        <ApiPlayground
+          sampleWallet={
+            topWallets[0]?.address ?? "92L7sDvAz99hBhB4UMHDoUFbQDpMwry5JmW5eVnRikDR"
+          }
+        />
+
+        {/* Shared Handshake/BaseRate/Steward Mainnet USDC API Pricing Tiers */}
+        <PricingSection compact />
+
         {/* Why This Product Exists */}
         <section className="submission-section" id="business">
           <div className="submission-intro">
@@ -570,11 +582,11 @@ export function Dashboard({
               </p>
             </article>
             <article className="submission-card">
-              <p className="eyebrow">Pro watchlist</p>
+              <p className="eyebrow">Metered API model</p>
               <p>
-                <strong>$49 / month</strong> proposed research workspace tier with
-                deeper coverage, 90-day snapshot history, exports, and saved
-                wallet comparisons.
+                <strong>0 / 10 / 50 USDC</strong> tiered API access aligned with
+                Base Rate and Handshake (plus a 14-day Pro Trial for wallets &amp;
+                bots).
               </p>
             </article>
             <article className="submission-card">
