@@ -46,6 +46,14 @@ export function NavbarDock({
         setHomeSection("pricing");
         return;
       }
+      const pricingEl = document.getElementById("pricing");
+      if (pricingEl) {
+        const pricingRect = pricingEl.getBoundingClientRect();
+        if (pricingRect.top <= window.innerHeight * 0.85 && pricingRect.bottom >= 80) {
+          setHomeSection("pricing");
+          return;
+        }
+      }
       const candidates: Array<{ key: HomeSectionKey; id: string }> = [
         { key: "pricing", id: "pricing" },
         { key: "tokens", id: "tokens" },
