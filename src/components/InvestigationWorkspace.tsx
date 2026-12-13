@@ -49,6 +49,73 @@ function shortAddr(addr: string) {
   return `${addr.slice(0, 4)}…${addr.slice(-4)}`;
 }
 
+interface PositionedGraphNode {
+  address: string;
+  weight: number;
+  x: number;
+  y: number;
+  isHub: boolean;
+}
+
+/**
+ * Picks an edge-weight badge position along segment (a -> b) that avoids
+ * overlapping node circles and text labels on compact viewports.
+ */
+function pickClearEdgeBadgePos(
+  a: PositionedGraphNode,
+  b: PositionedGraphNode,
+  nodes: readonly PositionedGraphNode[],
+): { x: number; y: number } {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+
+  const candidates: Array<{ x: number; y: number }> = [
+    { x: a.x + dx * 0.5, y: a.y + dy * 0.5 },
+    { x: a.x + dx * 0.36, y: a.y + dy * 0.36 },
+    { x: a.x + dx * 0.64, y: a.y + dy * 0.64 },
+    { x: a.x + dx * 0.5 + nx * 16, y: a.y + dy * 0.5 + ny * 16 },
+    { x: a.x + dx * 0.5 - nx * 16, y: a.y + dy * 0.5 - ny * 16 },
+    { x: a.x + dx * 0.28, y: a.y + dy * 0.28 },
+    { x: a.x + dx * 0.72, y: a.y + dy * 0.72 },
+  ];
+
+  const overlapScore = (pt: { x: number; y: number }) => {
+    let penalty = 0;
+    if (pt.x < 18 || pt.x > 402 || pt.y < 14 || pt.y > 296) penalty += 100;
+    for (const node of nodes) {
+      const labelY = node.y + (node.isHub ? 30 : 25);
+      // Circle exclusion zone
+      if (Math.abs(pt.x - node.x) < 28 && Math.abs(pt.y - node.y) < 24) {
+        penalty += 10;
+      }
+      // Text label exclusion zone (badge rect is 28x20, node text ~66x14)
+      if (
+        Math.abs(pt.x - node.x) < 48 &&
+        pt.y >= labelY - 21 &&
+        pt.y <= labelY + 13
+      ) {
+        penalty += 10;
+      }
+    }
+    return penalty;
+  };
+
+  let best = candidates[0];
+  let bestScore = overlapScore(best);
+  for (const pt of candidates.slice(1)) {
+    const score = overlapScore(pt);
+    if (score === 0) return pt;
+    if (score < bestScore) {
+      best = pt;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
 function formatUsd(val: number | null) {
   return formatRealizedUsd(val);
 }
@@ -392,8 +459,9 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
                       !activeGraphAddr ||
                       activeGraphAddr === edge.left ||
                       activeGraphAddr === edge.right;
-                    const mx = (a.x + b.x) / 2;
-                    const my = (a.y + b.y) / 2;
+                    const badgePos = pickClearEdgeBadgePos(a, b, graphData.nodes);
+                    const mx = badgePos.x;
+                    const my = badgePos.y;
                     const highWeight = edge.overlap >= 10;
                     const isIncidentToFocus =
                       activeGraphAddr === edge.left ||
