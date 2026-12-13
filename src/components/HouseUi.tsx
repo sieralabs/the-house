@@ -18,6 +18,7 @@ import {
   topTraderProfitShare,
 } from "@/lib/analytics";
 import { formatRealizedUsd, summarizeTopHoldersShare } from "@/lib/format";
+import { qualifiedRepeatWinnerList } from "@/lib/public-api";
 
 const numberFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 
@@ -171,16 +172,19 @@ export function WalletVerdictCard({ snapshot }: { snapshot: WalletVerdictSnapsho
           {hasWatchlistRank ? (
             <>
               Ranked{" "}
-              <strong>#{snapshot.watchlistRank}</strong> on the{" "}
-              N ≥ 3 repeat-winner watchlist across{" "}
-              {formatNumber(snapshot.tokenCount)} snapshot token
+              <strong>#{snapshot.watchlistRank}</strong> by multi-token recurrence
+              among{" "}
+              {snapshot.totalQualified
+                ? `${numberFormatter.format(snapshot.totalQualified)} qualified N ≥ 3 wallets`
+                : "N ≥ 3 repeat winners"}{" "}
+              across {formatNumber(snapshot.tokenCount)} snapshot token
               {snapshot.tokenCount === 1 ? "" : "s"} with{" "}
               {formatUsd(snapshot.realizedPnlUsd)} observed realized PnL
               {snapshot.rank && snapshot.totalWallets
-                ? ` (raw snapshot rank #${numberFormatter.format(snapshot.rank)} of ${numberFormatter.format(snapshot.totalWallets)} screened wallets; wallets ahead have < 3 tokens or withheld outliers)`
+                ? ` (raw PnL rank #${numberFormatter.format(snapshot.rank)} of ${numberFormatter.format(snapshot.totalWallets)} total records — rows ahead hold only 1–2 tokens or 32 >$1M outliers excluded)`
                 : ""}
-              . CoinGecko aggregate rows do not pair user losses, so check Helius
-              RPC below for live on-chain swap win rate.
+              . CoinGecko aggregate rows do not pair counterparty losses, so use
+              the on-demand Helius RPC check below to verify multi-swap win rate.
             </>
           ) : (
             <>
@@ -217,14 +221,16 @@ export function WalletVerdictCard({ snapshot }: { snapshot: WalletVerdictSnapsho
               </>
             ) : hasWatchlistRank ? (
               <>
-                <span>Watchlist rank</span>
+                <span>Recurrence rank</span>
                 <strong>#{numberFormatter.format(snapshot.watchlistRank!)}</strong>
                 <small>
-                  #{numberFormatter.format(snapshot.rank)} of{" "}
+                  of{" "}
+                  {snapshot.totalQualified
+                    ? `${numberFormatter.format(snapshot.totalQualified)} qualified (N ≥ 3)`
+                    : "qualified"} · raw #{numberFormatter.format(snapshot.rank)}/
                   {snapshot.totalWallets
                     ? numberFormatter.format(snapshot.totalWallets)
-                    : "screened"}{" "}
-                  raw wallets
+                    : ""}
                 </small>
               </>
             ) : (
@@ -302,21 +308,21 @@ export function Dashboard({
   const positiveTokenCount = (wallet: WalletSnapshot) =>
     wallet.positiveTokenCount ?? evidencePositiveCounts.get(wallet.address) ?? 0;
 
-  const qualifiedWallets = snapshot.wallets.filter(
-    (wallet) =>
-      positiveTokenCount(wallet) >= 3 &&
-      wallet.realizedPnlUsd !== null &&
-      Number.isFinite(wallet.realizedPnlUsd) &&
-      wallet.realizedPnlUsd > 0,
+  const { qualified: byRecurrence, excludedOutliers } = qualifiedRepeatWinnerList(
+    snapshot,
+    "recurrence",
   );
-  const excludedOutliers = qualifiedWallets.filter((wallet) =>
-    isWalletPnlStatisticalOutlier(wallet, outlierThreshold),
-  ).length;
-  const topWallets = qualifiedWallets
-    .filter((wallet) => !isWalletPnlStatisticalOutlier(wallet, outlierThreshold))
-    .slice(0, 12);
+  const { qualified: byPnl } = qualifiedRepeatWinnerList(snapshot, "pnl");
+  const topWallets = byRecurrence.slice(0, 12);
 
   const watchlistItems = topWallets.map((wallet, idx) => ({
+    address: wallet.address,
+    rank: idx + 1,
+    positiveTokenCount: positiveTokenCount(wallet),
+    realizedPnlUsd: wallet.realizedPnlUsd,
+    winRatePercent: wallet.winRatePercent,
+  }));
+  const watchlistByPnl = byPnl.slice(0, 12).map((wallet, idx) => ({
     address: wallet.address,
     rank: idx + 1,
     positiveTokenCount: positiveTokenCount(wallet),
@@ -416,6 +422,8 @@ export function Dashboard({
           analysisWindow={snapshot.analysisWindow}
           updatedLabel={updated}
           watchlist={watchlistItems}
+          watchlistByPnl={watchlistByPnl}
+          totalQualified={byRecurrence.length}
           edges={edges}
           distribution={distribution.map(({ token, count }) => ({
             id: token.id,

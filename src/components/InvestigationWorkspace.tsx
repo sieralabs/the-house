@@ -32,6 +32,8 @@ interface WorkspaceProps {
   analysisWindow: string;
   updatedLabel: string;
   watchlist: WatchlistRowItem[];
+  watchlistByPnl?: WatchlistRowItem[];
+  totalQualified?: number;
   edges: OverlapEdgeItem[];
   distribution: ConcentrationItem[];
   walletsScreened: number;
@@ -145,6 +147,7 @@ const DONUT_COLORS = [
 
 export function InvestigationWorkspace(props: WorkspaceProps) {
   const [filterText, setFilterText] = useState("");
+  const [sortMode, setSortMode] = useState<"recurrence" | "pnl">("recurrence");
   const [hoveredNode, setHoveredNode] = useState<string | null>(null);
   const [hoveredWatchlist, setHoveredWatchlist] = useState<string | null>(null);
   const [cycleTick, setCycleTick] = useState(0);
@@ -175,11 +178,16 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
     return () => window.clearInterval(timer);
   }, [reducedMotion, hoveredNode, hoveredWatchlist, filterText]);
 
+  const activeSourceList =
+    sortMode === "pnl" && props.watchlistByPnl?.length
+      ? props.watchlistByPnl
+      : props.watchlist;
+
   const filteredWatchlist = useMemo(() => {
     const q = filterText.trim().toLowerCase();
-    if (!q) return props.watchlist;
-    return props.watchlist.filter((w) => w.address.toLowerCase().includes(q));
-  }, [filterText, props.watchlist]);
+    if (!q) return activeSourceList;
+    return activeSourceList.filter((w) => w.address.toLowerCase().includes(q));
+  }, [filterText, activeSourceList]);
 
   // Build deterministic force-free radial/layered coordinates for SVG Overlap Network (max 10 edges)
   const graphData = useMemo(() => {
@@ -334,9 +342,28 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
           <div className="ws-pane-head">
             <span className="ws-pane-title">Repeat-winner watchlist</span>
             <span className="ws-pill">
-              N ≥ 3 · TOP {props.watchlist.length.toLocaleString("en-US")}
+              N ≥ 3 · {(props.totalQualified ?? props.watchlist.length).toLocaleString("en-US")} QUALIFIED
             </span>
           </div>
+
+          {props.watchlistByPnl && props.watchlistByPnl.length > 0 && (
+            <div className="ws-sort-tabs" role="group" aria-label="Watchlist sort order">
+              <button
+                type="button"
+                className={sortMode === "recurrence" ? "active" : undefined}
+                onClick={() => setSortMode("recurrence")}
+              >
+                By recurrence (most mints)
+              </button>
+              <button
+                type="button"
+                className={sortMode === "pnl" ? "active" : undefined}
+                onClick={() => setSortMode("pnl")}
+              >
+                By realized PnL
+              </button>
+            </div>
+          )}
 
           <input
             type="text"

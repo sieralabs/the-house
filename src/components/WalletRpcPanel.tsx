@@ -107,6 +107,16 @@ export function WalletRpcPanel({ address }: { address: string }) {
 
       {report && !loading && (
         <div className="rpc-results">
+          {report.classifiedRoundTrips > 0 && report.classifiedRoundTrips < 5 && (
+            <div className="rpc-sample-note" role="note">
+              <strong>Small RPC sample (n = {report.classifiedRoundTrips}):</strong>{" "}
+              Only {report.classifiedRoundTrips} closed swap
+              {report.classifiedRoundTrips === 1 ? "" : "s"} completed within the
+              last {report.txScanned} transactions ({report.windowHours}h). Treat{" "}
+              {report.sampledWinRatePercent}% as directional only, not proof of a
+              long-run win rate.
+            </div>
+          )}
           <div className="rpc-kpi-grid">
             <article className="rpc-kpi">
               <span>Sampled win rate</span>
@@ -119,7 +129,11 @@ export function WalletRpcPanel({ address }: { address: string }) {
               </strong>
               <small>
                 {report.classifiedRoundTrips > 0
-                  ? `${report.winningRoundTrips} wins / ${report.classifiedRoundTrips} classified`
+                  ? `${report.winningRoundTrips} wins / ${report.classifiedRoundTrips} classified${
+                      report.classifiedRoundTrips < 5
+                        ? " · Small sample (directional only)"
+                        : " · Multi-swap sample"
+                    }`
                   : report.closedRoundTrips > 0
                     ? `${report.closedRoundTrips} closed mixed-currency swap${report.closedRoundTrips === 1 ? "" : "s"}`
                     : "Zero completed buy→sell round-trips in sample"}

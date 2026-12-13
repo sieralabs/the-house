@@ -120,45 +120,75 @@ function walletRow(snapshot: HouseSnapshot, wallet: HouseSnapshot["wallets"][num
   };
 }
 
+export type WatchlistSortMode = "recurrence" | "pnl";
+
 export interface QualifiedWatchlistRankInfo {
   watchlistRank: number | null;
+  pnlRank: number | null;
   totalQualified: number;
   totalWallets: number;
   snapshotRank: number | null;
 }
 
+export function qualifiedRepeatWinnerList(
+  snapshot: HouseSnapshot,
+  sortBy: WatchlistSortMode = "recurrence",
+) {
+  const threshold = positivePnlOutlierThreshold(snapshot.wallets);
+  const positiveWinners = snapshot.wallets.filter(
+    (wallet) =>
+      positiveCount(snapshot, wallet) >= 3 &&
+      wallet.realizedPnlUsd !== null &&
+      Number.isFinite(wallet.realizedPnlUsd) &&
+      wallet.realizedPnlUsd > 0,
+  );
+  const excludedOutliers = positiveWinners.filter((wallet) =>
+    isWalletPnlStatisticalOutlier(wallet, threshold),
+  ).length;
+  const baseQualified = positiveWinners.filter(
+    (wallet) => !isWalletPnlStatisticalOutlier(wallet, threshold),
+  );
+  const qualified =
+    sortBy === "recurrence"
+      ? [...baseQualified].sort((a, b) => {
+          const countDiff = positiveCount(snapshot, b) - positiveCount(snapshot, a);
+          if (countDiff !== 0) return countDiff;
+          return (b.realizedPnlUsd ?? 0) - (a.realizedPnlUsd ?? 0);
+        })
+      : [...baseQualified].sort(
+          (a, b) => (b.realizedPnlUsd ?? 0) - (a.realizedPnlUsd ?? 0),
+        );
+  return { qualified, excludedOutliers };
+}
+
 /**
- * Computes a wallet's 1-based rank within the N >= 3 repeat-winner
- * watchlist alongside its raw snapshot rank across all screened wallets.
+ * Computes a wallet's 1-based recurrence rank (default) and PnL rank within the
+ * N >= 3 repeat-winner watchlist alongside its raw snapshot rank.
  */
 export function qualifiedRepeatWinnerRank(
   snapshot: HouseSnapshot,
   address: string,
 ): QualifiedWatchlistRankInfo {
-  const threshold = positivePnlOutlierThreshold(snapshot.wallets);
-  const qualified = snapshot.wallets.filter(
-    (wallet) =>
-      positiveCount(snapshot, wallet) >= 3 &&
-      wallet.realizedPnlUsd !== null &&
-      Number.isFinite(wallet.realizedPnlUsd) &&
-      wallet.realizedPnlUsd > 0 &&
-      !isWalletPnlStatisticalOutlier(wallet, threshold),
-  );
-  const watchlistIndex = qualified.findIndex((wallet) => wallet.address === address);
+  const { qualified: byRecurrence } = qualifiedRepeatWinnerList(snapshot, "recurrence");
+  const { qualified: byPnl } = qualifiedRepeatWinnerList(snapshot, "pnl");
+  const recIndex = byRecurrence.findIndex((wallet) => wallet.address === address);
+  const pnlIndex = byPnl.findIndex((wallet) => wallet.address === address);
   const rawWallet = snapshot.wallets.find((wallet) => wallet.address === address);
   return {
-    watchlistRank: watchlistIndex >= 0 ? watchlistIndex + 1 : null,
-    totalQualified: qualified.length,
+    watchlistRank: recIndex >= 0 ? recIndex + 1 : null,
+    pnlRank: pnlIndex >= 0 ? pnlIndex + 1 : null,
+    totalQualified: byRecurrence.length,
     totalWallets: snapshot.wallets.length,
     snapshotRank: rawWallet?.rank ?? null,
   };
 }
 
-export function publicWatchlist(snapshot: HouseSnapshot, limit = 5): PublicWatchlistResponse {
-  const threshold = positivePnlOutlierThreshold(snapshot.wallets);
-  const positiveWinners = snapshot.wallets.filter((wallet) => positiveCount(snapshot, wallet) >= 3 && wallet.realizedPnlUsd !== null && Number.isFinite(wallet.realizedPnlUsd) && wallet.realizedPnlUsd > 0);
-  const excludedOutliers = positiveWinners.filter((wallet) => isWalletPnlStatisticalOutlier(wallet, threshold)).length;
-  const qualified = positiveWinners.filter((wallet) => !isWalletPnlStatisticalOutlier(wallet, threshold));
+export function publicWatchlist(
+  snapshot: HouseSnapshot,
+  limit = 5,
+  sortBy: WatchlistSortMode = "recurrence",
+): PublicWatchlistResponse {
+  const { qualified, excludedOutliers } = qualifiedRepeatWinnerList(snapshot, sortBy);
   return {
     ...meta(snapshot),
     qualification: {

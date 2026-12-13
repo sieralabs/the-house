@@ -68,9 +68,10 @@ export function HeroSection({
       </h1>
 
       <p className="hero-subtitle">
-        The House tracks repeat-winner wallets across Solana tokens, maps shared
-        cross-token overlap networks, and checks whether your recorded trades
-        became their exit liquidity — sourced cleanly from {sourceLabel}.
+        The House screens {walletsScreened.toLocaleString("en-US")} Solana top-trader
+        records to separate persistent multi-token repeat winners from
+        single-token luck and statistical outliers — sourced strictly from{" "}
+        {sourceLabel}.
       </p>
 
       <form
