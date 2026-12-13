@@ -8,6 +8,8 @@ export type TokenCardData = Pick<
   "id" | "symbol" | "name" | "mint" | "priceUsd" | "priceChange24hPercent" | "houseSoldPercent"
 > & {
   logoUrl?: string | null;
+  holderSharePercent?: number | null;
+  holderShareCount?: number;
   ohlcvPointCount: number;
   evidenceCount: number;
   priceChangeOutlier: boolean;
@@ -80,9 +82,13 @@ export function TokenCard({ token, index }: { token: TokenCardData; index: numbe
           {change.text}
         </span>
         <small>
-          {token.houseSoldPercent === null || token.houseSoldPercent === undefined
-            ? "House-sold unavailable"
-            : `House-sold ${formatNumber(token.houseSoldPercent, "%")}`}
+          {token.houseSoldPercent !== null && token.houseSoldPercent !== undefined
+            ? `House-sold ${formatNumber(token.houseSoldPercent, "%")}`
+            : token.holderSharePercent !== null &&
+                token.holderSharePercent !== undefined &&
+                token.holderShareCount
+              ? `Top-${token.holderShareCount} held ${formatNumber(token.holderSharePercent, "%")}`
+              : "Holder share unavailable"}
         </small>
         <small>
           {token.ohlcvPointCount

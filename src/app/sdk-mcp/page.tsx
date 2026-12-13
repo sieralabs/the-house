@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SiteNavbar, SiteFooter } from "@/components/SiteChrome";
 import { ApiPlayground } from "@/components/ApiPlayground";
 import { getSnapshot } from "@/lib/server/snapshot";
+import { summarizeTopHoldersShare } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,9 @@ export default function SdkMcpPage() {
   ).length;
   const houseSold = snapshot.tokens.filter(
     (token) => token.houseSoldPercent !== null && token.houseSoldPercent !== undefined,
+  ).length;
+  const holderShareCount = snapshot.tokens.filter(
+    (token) => summarizeTopHoldersShare(token.topHolders) !== null,
   ).length;
 
   return (
@@ -118,9 +122,10 @@ export default function SdkMcpPage() {
               <strong>
                 {topHolders}/{snapshot.tokens.length}
               </strong>
-              , House-sold{" "}
+              , {houseSold > 0 || holderShareCount === 0 ? "House-sold" : "holder-share metrics"}{" "}
               <strong>
-                {houseSold}/{snapshot.tokens.length}
+                {houseSold > 0 || holderShareCount === 0 ? houseSold : holderShareCount}/
+                {snapshot.tokens.length}
               </strong>
               . Empty coverage remains unavailable and must not be inferred by API,
               SDK, or MCP clients.

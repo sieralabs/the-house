@@ -6,7 +6,7 @@ import { getSnapshot } from "@/lib/server/snapshot";
 import { getTokenLogos } from "@/lib/server/token-logos";
 import { tokenByParam } from "@/lib/analytics";
 import { sanitizeDisplayText } from "@/lib/sanitize";
-import { formatUtcTimestamp } from "@/lib/format";
+import { formatUtcTimestamp, summarizeTopHoldersShare } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +64,9 @@ export default async function TokenPage({
   const change = formatChange(token?.priceChange24hPercent ?? null);
   const safeSymbol = sanitizeDisplayText(token?.symbol, "TOKEN");
   const tokenLogoUrl = token?.mint ? (tokenLogos[token.mint] ?? null) : null;
+  const holderShare = summarizeTopHoldersShare(token?.topHolders);
+  const hasHouseSold =
+    token?.houseSoldPercent !== null && token?.houseSoldPercent !== undefined;
 
   return (
     <>
@@ -106,16 +109,26 @@ export default async function TokenPage({
               </article>
 
               <article className="detail-card">
-                <span>House-sold percentage</span>
+                <span>
+                  {hasHouseSold
+                    ? "House-sold percentage"
+                    : holderShare
+                      ? `Top-${holderShare.count} holder share`
+                      : "Holder concentration"}
+                </span>
                 <strong>
-                  {token.houseSoldPercent === null || token.houseSoldPercent === undefined
-                    ? "Unavailable"
-                    : `${token.houseSoldPercent}%`}
+                  {hasHouseSold
+                    ? `${token.houseSoldPercent}%`
+                    : holderShare
+                      ? `${holderShare.totalPercent}%`
+                      : "Unavailable"}
                 </strong>
                 <small>
-                  {token.houseSoldPercent === null || token.houseSoldPercent === undefined
-                    ? "The snapshot does not support this metric for this token."
-                    : "Only supplied snapshot fields are shown."}
+                  {hasHouseSold
+                    ? "Only supplied snapshot fields are shown."
+                    : holderShare
+                      ? `Combined share of ${holderShare.count} CoinGecko snapshot holders (largest ${holderShare.largestPercent}%).`
+                      : "Neither House-sold nor CoinGecko top-holder share is available in this snapshot."}
                 </small>
               </article>
 

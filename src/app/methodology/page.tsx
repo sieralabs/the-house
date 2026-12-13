@@ -22,8 +22,8 @@ const definitions = [
     "The distribution of wallet-token observation rows by token mint. It describes the covered sample, not market-wide ownership.",
   ],
   [
-    "House-sold percentage",
-    "The share of recorded realized-PnL observations attributed to House-covered wallets, only when that field is supplied by the snapshot.",
+    "Top-holder share & House-sold",
+    "When CoinGecko top-holder share percentages are present, tokens report the combined share held by the recorded top holders (e.g. Top-10 holder share). House-sold percentage appears only when explicitly supplied by the snapshot.",
   ],
 ];
 

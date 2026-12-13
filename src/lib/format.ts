@@ -69,3 +69,27 @@ export function shortSolanaAddress(
   if (value.length <= head + tail + 1) return value;
   return `${value.slice(0, head)}…${value.slice(-tail)}`;
 }
+
+/**
+ * Computes combined and largest share percentages from CoinGecko top-holder
+ * rows when available, returning null when no holder share percentages exist.
+ */
+export function summarizeTopHoldersShare(
+  topHolders: ReadonlyArray<{ sharePercent?: number | null }> | null | undefined,
+): { totalPercent: number; count: number; largestPercent: number } | null {
+  if (!topHolders || topHolders.length === 0) return null;
+  const shares = topHolders
+    .map((holder) => holder.sharePercent)
+    .filter(
+      (value): value is number =>
+        typeof value === "number" && Number.isFinite(value) && value >= 0,
+    );
+  if (shares.length === 0) return null;
+  const totalRaw = shares.reduce((sum, share) => sum + share, 0);
+  const totalPercent = Math.min(100, Math.round(totalRaw * 10) / 10);
+  const largestPercent = Math.min(
+    100,
+    Math.round(Math.max(...shares) * 10) / 10,
+  );
+  return { totalPercent, count: shares.length, largestPercent };
+}

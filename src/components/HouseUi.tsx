@@ -17,7 +17,7 @@ import {
   positivePnlOutlierThreshold,
   topTraderProfitShare,
 } from "@/lib/analytics";
-import { formatRealizedUsd } from "@/lib/format";
+import { formatRealizedUsd, summarizeTopHoldersShare } from "@/lib/format";
 
 const numberFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 
@@ -299,11 +299,15 @@ export function Dashboard({
   const houseSoldCoverage = snapshot.tokens.filter(
     (token) => token.houseSoldPercent !== null && token.houseSoldPercent !== undefined,
   ).length;
+  const holderShareCoverage = snapshot.tokens.filter(
+    (token) => summarizeTopHoldersShare(token.topHolders) !== null,
+  ).length;
 
   const directoryTokens = snapshot.tokens.map((token) => {
     const rawChange = token.priceChange24hPercent;
     const priceChangeOutlier =
       rawChange !== null && Number.isFinite(rawChange) && Math.abs(rawChange) > 1000;
+    const holderSummary = summarizeTopHoldersShare(token.topHolders);
     return {
       id: token.id,
       symbol: token.symbol,
@@ -317,6 +321,8 @@ export function Dashboard({
           : Math.max(-1000, Math.min(1000, rawChange)),
       priceChangeOutlier,
       houseSoldPercent: token.houseSoldPercent,
+      holderSharePercent: holderSummary?.totalPercent ?? null,
+      holderShareCount: holderSummary?.count ?? 0,
       ohlcvPointCount: token.ohlcv?.length ?? 0,
       evidenceCount: evidenceByToken.get(token.id) ?? 0,
     };
@@ -504,7 +510,9 @@ export function Dashboard({
               Top-holder snapshots: {topHolderCoverage}/{snapshot.tokens.length}
             </span>
             <span className="coverage-chip">
-              House-sold coverage: {houseSoldCoverage}/{snapshot.tokens.length}
+              {houseSoldCoverage > 0 || holderShareCoverage === 0
+                ? `House-sold coverage: ${houseSoldCoverage}/${snapshot.tokens.length}`
+                : `Top-holder share metrics: ${holderShareCoverage}/${snapshot.tokens.length}`}
             </span>
           </div>
 
