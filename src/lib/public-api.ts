@@ -86,17 +86,24 @@ export interface PublicWalletResponse extends PublicApiMeta {
   evidence: WalletEvidence | null;
 }
 
-function meta(snapshot: HouseSnapshot): PublicApiMeta {
+function provenance(snapshot: HouseSnapshot): Omit<PublicApiMeta, "coverage"> {
   return {
     generatedAt: snapshot.generatedAt,
     source: snapshot.source,
     analysisWindow: snapshot.analysisWindow,
-    coverage: snapshot.coverage ?? null,
+  };
+}
+
+function summarizedCoverage(snapshot: HouseSnapshot): SnapshotCoverage | null {
+  if (!snapshot.coverage) return null;
+  return {
+    ...snapshot.coverage,
+    gaps: summarizeCoverageGaps(snapshot.coverage.gaps),
   };
 }
 
 export function publicApiError(snapshot: HouseSnapshot, error: string): PublicApiMeta & { error: string } {
-  return { error, ...meta(snapshot) };
+  return { error, ...provenance(snapshot), coverage: summarizedCoverage(snapshot) };
 }
 
 function positiveCount(snapshot: HouseSnapshot, wallet: HouseSnapshot["wallets"][number]): number {
@@ -190,7 +197,7 @@ export function publicWatchlist(
 ): PublicWatchlistResponse {
   const { qualified, excludedOutliers } = qualifiedRepeatWinnerList(snapshot, sortBy);
   return {
-    ...meta(snapshot),
+    ...provenance(snapshot),
     qualification: {
       minimumPositiveTokens: 3,
       positiveAggregatePnlRequired: true,
@@ -199,6 +206,7 @@ export function publicWatchlist(
     totalQualified: qualified.length,
     excludedOutliers,
     wallets: qualified.slice(0, limit).map((wallet, index) => walletRow(snapshot, wallet, index + 1)),
+    coverage: summarizedCoverage(snapshot),
   };
 }
 
@@ -231,7 +239,7 @@ export function publicTokens(snapshot: HouseSnapshot, query: TokenQuery): Public
   const page = Math.min(query.page, totalPages);
   const tokens = filtered.slice((page - 1) * query.pageSize, page * query.pageSize).map((token) => ({ ...token, evidenceRows: evidenceByToken.get(token.id) ?? 0 }));
   return {
-    ...meta(snapshot),
+    ...provenance(snapshot),
     query: { ...query, page },
     total: filtered.length,
     totalPages,
@@ -242,6 +250,7 @@ export function publicTokens(snapshot: HouseSnapshot, query: TokenQuery): Public
       totalTokens: snapshot.tokens.length,
     },
     tokens,
+    coverage: summarizedCoverage(snapshot),
   };
 }
 
@@ -253,22 +262,24 @@ export function publicWeekly(snapshot: HouseSnapshot): PublicWeeklyResponse {
     realizedPnlUsd: wallet.realizedPnlUsd,
     winRatePercent: null,
   }));
+  const coverage = summarizedCoverage(snapshot);
   return {
-    ...meta(snapshot),
+    ...provenance(snapshot),
     repeatWinnerScreen: { minimumPositiveTokens: 3, winners },
     profitShare: topTraderProfitShare(snapshot),
     coverageSummary: {
-      targetUniverse: snapshot.coverage?.targetUniverse ?? null,
-      validatedTokenCount: snapshot.coverage?.validatedTokenCount ?? null,
-      pagesFetched: snapshot.coverage?.pagesFetched ?? null,
-      complete: snapshot.coverage?.complete ?? null,
-      gaps: summarizeCoverageGaps(snapshot.coverage?.gaps ?? []),
+      targetUniverse: coverage?.targetUniverse ?? null,
+      validatedTokenCount: coverage?.validatedTokenCount ?? null,
+      pagesFetched: coverage?.pagesFetched ?? null,
+      complete: coverage?.complete ?? null,
+      gaps: coverage?.gaps ?? [],
     },
     limitations: [
       "A weekly comparison requires snapshots from multiple weeks; week-over-week change is unavailable from a point-in-time snapshot.",
       "Win rate is unavailable because the current snapshot does not support a complete per-wallet outcome denominator.",
       "Realized PnL depends on the declared analysis window and provider coverage.",
     ],
+    coverage,
   };
 }
 
@@ -280,7 +291,7 @@ export function publicWallet(snapshot: HouseSnapshot, address: string): PublicWa
   const evaluated = evaluateWalletEvidence(evidence, snapshot.analysisWindow);
   const qualifiedRepeatWinner = wallet !== null && positiveCount(snapshot, wallet) >= 3 && wallet.realizedPnlUsd !== null && Number.isFinite(wallet.realizedPnlUsd) && wallet.realizedPnlUsd > 0 && !unsupportedOutlier;
   return {
-    ...meta(snapshot),
+    ...provenance(snapshot),
     address,
     verdict: evaluated.verdict,
     reason: unsupportedOutlier ? "This wallet is a statistical outlier in the beta provider data, so its evidence is withheld pending independent verification." : evaluated.reason,
@@ -294,5 +305,6 @@ export function publicWallet(snapshot: HouseSnapshot, address: string): PublicWa
       positiveTokenCount: positiveCount(snapshot, wallet),
     } : null,
     evidence,
+    coverage: summarizedCoverage(snapshot),
   };
 }

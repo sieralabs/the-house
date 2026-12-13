@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
+const PREVIEW_CHAR_LIMIT = 16000;
+
 interface ApiResultState {
   status: number;
   ok: boolean;
@@ -9,7 +11,9 @@ interface ApiResultState {
   contentType: string;
   tierHeader: string | null;
   usageSummary: string | null;
+  fullText: string;
   bodyText: string;
+  isTruncated: boolean;
 }
 
 async function fetchSnapshotEndpoint(
@@ -40,6 +44,7 @@ async function fetchSnapshotEndpoint(
   } catch {
     formatted = rawText;
   }
+  const isTruncated = formatted.length > PREVIEW_CHAR_LIMIT;
   return {
     status: response.status,
     ok: response.ok,
@@ -47,10 +52,11 @@ async function fetchSnapshotEndpoint(
     contentType,
     tierHeader,
     usageSummary,
-    bodyText:
-      formatted.length > 3600
-        ? `${formatted.slice(0, 3600)}\n… (truncated preview — full response ${formatted.length.toLocaleString("en-US")} chars)`
-        : formatted,
+    fullText: formatted,
+    isTruncated,
+    bodyText: isTruncated
+      ? `${formatted.slice(0, PREVIEW_CHAR_LIMIT)}\n… (truncated preview — full response ${formatted.length.toLocaleString("en-US")} chars)`
+      : formatted,
   };
 }
 
@@ -99,6 +105,7 @@ export function ApiPlayground({ sampleWallet }: { sampleWallet: string }) {
   const [copiedCurl, setCopiedCurl] = useState(false);
   const [error, setError] = useState("");
   const [output, setOutput] = useState<ApiResultState | null>(null);
+  const [showFullJson, setShowFullJson] = useState(false);
   const requestSeqRef = useRef(0);
 
   useEffect(() => {
@@ -122,6 +129,7 @@ export function ApiPlayground({ sampleWallet }: { sampleWallet: string }) {
     }
     setEndpoint(raw);
     setError("");
+    setShowFullJson(false);
     setRunning(true);
     try {
       const next = await fetchSnapshotEndpoint(raw, apiKey);
@@ -280,8 +288,19 @@ export function ApiPlayground({ sampleWallet }: { sampleWallet: string }) {
                 <span className="tier-pill ember">{output.tierHeader}</span>
               ) : null}
               {output.usageSummary ? <span>{output.usageSummary}</span> : null}
+              {output.isTruncated ? (
+                <button
+                  type="button"
+                  className="api-copy-btn"
+                  onClick={() => setShowFullJson((prev) => !prev)}
+                >
+                  {showFullJson ? "Collapse preview" : "Show full JSON"}
+                </button>
+              ) : null}
             </div>
-            <pre className="api-res-pre">{output.bodyText}</pre>
+            <pre className="api-res-pre">
+              {showFullJson ? output.fullText : output.bodyText}
+            </pre>
           </div>
         )}
       </div>

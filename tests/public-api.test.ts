@@ -96,4 +96,36 @@ describe("public snapshot API payloads", () => {
       "11111111111111111111111111111113",
     ]);
   });
+
+  it("places primary data before summarized coverage gaps across all public endpoints", () => {
+    const withRawGaps = {
+      ...snapshot,
+      coverage: {
+        targetUniverse: 300,
+        candidateCount: 340,
+        validatedTokenCount: 300,
+        pagesFetched: 17,
+        pageLimit: 20,
+        complete: false,
+        gaps: [
+          "solana_aaa: top-trader fetch failed (CoinGecko status 404)",
+          "solana_bbb: top-trader fetch failed (CoinGecko status 404)",
+          "solana_ccc: 4 automated, infrastructure, or unsupported top-trader row(s) excluded from wallet evidence",
+        ],
+      },
+    };
+    const wl = publicWatchlist(withRawGaps);
+    const tk = publicTokens(withRawGaps, { search: "", page: 1, pageSize: 4 });
+    const wk = publicWeekly(withRawGaps);
+    const wlt = publicWallet(withRawGaps, snapshot.wallets[0].address);
+
+    expect(Object.keys(wl).indexOf("wallets")).toBeLessThan(Object.keys(wl).indexOf("coverage"));
+    expect(Object.keys(tk).indexOf("tokens")).toBeLessThan(Object.keys(tk).indexOf("coverage"));
+    expect(Object.keys(wk).indexOf("repeatWinnerScreen")).toBeLessThan(Object.keys(wk).indexOf("coverage"));
+    expect(Object.keys(wlt).indexOf("wallet")).toBeLessThan(Object.keys(wlt).indexOf("coverage"));
+
+    expect(tk.coverage?.gaps).toHaveLength(2);
+    expect(tk.coverage?.gaps.join(" ")).not.toContain("CoinGecko status 404");
+    expect(wk.coverage?.gaps).toEqual(wk.coverageSummary.gaps);
+  });
 });

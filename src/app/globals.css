@@ -3218,7 +3218,8 @@ button.share-button:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.02);
 }
 
-.api-snippet-tabs button {
+.api-snippet-tabs button,
+.api-res-meta .api-copy-btn {
   padding: 5px 10px;
   border-radius: 8px;
   border: 1px solid transparent;
@@ -3236,7 +3237,8 @@ button.share-button:hover:not(:disabled) {
   color: var(--cream-50);
 }
 
-.api-snippet-tabs .api-copy-btn {
+.api-snippet-tabs .api-copy-btn,
+.api-res-meta .api-copy-btn {
   margin-left: auto;
   border-color: var(--line-hair);
   color: var(--cream-300);
