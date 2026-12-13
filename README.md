@@ -151,12 +151,11 @@ Live demo: [the-house.sieralabs.com](https://the-house.sieralabs.com/). The publ
 
 ## Snapshot job
 
-Snapshot refresh is intentionally separate from PR CI. `scripts/snapshot-job.sh` is the validated daily snapshot wrapper; start it through systemd with `sudo systemctl start the-house-snapshot.service` so `/etc/the-house/the-house.env` is loaded. By default it runs `node --no-warnings --experimental-strip-types /opt/the-house/current/scripts/run-snapshot.mts` (or the `SNAPSHOT_APP_DIR` release path); `SNAPSHOT_JOB_COMMAND` is available for controlled operations and tests. A failed command keeps the previous snapshot and exits non-zero. The command must write JSON to `SNAPSHOT_OUTPUT_PATH` and must not fabricate data.
+Snapshot refresh is intentionally separate from PR CI. `scripts/snapshot-job.sh` is the validated daily snapshot wrapper; start it through systemd with `sudo systemctl start the-house-snapshot.service` so `/etc/the-house/the-house.env` is loaded. The unit executes `/opt/the-house/current/scripts/snapshot-job.sh` directly so each release carries the matching validator and rollback behavior; do not copy the wrapper to a separate stale system path. By default the wrapper runs `node --no-warnings --experimental-strip-types /opt/the-house/current/scripts/run-snapshot.mts` (or the `SNAPSHOT_APP_DIR` release path); `SNAPSHOT_JOB_COMMAND` is available for controlled operations and tests. A failed command keeps the previous snapshot and exits non-zero. The command must write JSON to `SNAPSHOT_OUTPUT_PATH` and must not fabricate data.
 
 For a daily systemd run:
 
 ```bash
-sudo install -m 0755 scripts/snapshot-job.sh /usr/local/lib/the-house/snapshot-job.sh
 sudo install -m 0644 deploy/the-house-snapshot.service /etc/systemd/system/
 sudo install -m 0644 deploy/the-house-snapshot.timer /etc/systemd/system/
 sudo systemctl daemon-reload
