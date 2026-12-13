@@ -240,7 +240,7 @@ export default function SdkMcpClient({ summary }: { summary: SdkMcpSummary }) {
               </a>
               <a className="gb-card" href="#typescript-sdk">
                 <b>2. @sieralabsthehouse/sdk{"\u00A0"}→</b>
-                <span>Typed browser &amp; Node client defaulting to the-house.sieralabs.com.</span>
+                <span>Typed browser &amp; Node client defaulting to <span className="gb-nowrap">the-house.sieralabs.com</span>.</span>
               </a>
               <a className="gb-card" href="#mcp-server">
                 <b>3. @sieralabsthehouse/mcp{"\u00A0"}→</b>
@@ -360,7 +360,8 @@ npm run mcp:build && HOUSE_BASE_URL=https://the-house.sieralabs.com node mcp/dis
             <ul>
               <li>
                 <strong>Provenance:</strong> <strong>{summary.sourceText}</strong> (
-                <code>{summary.source}</code>), generated <strong>{summary.generatedAt}</strong>,
+                <code>{summary.source}</code>), generated{" "}
+                <strong className="gb-nowrap">{summary.generatedAt}</strong>,
                 window <strong>{summary.analysisWindow}</strong>.
               </li>
               <li>

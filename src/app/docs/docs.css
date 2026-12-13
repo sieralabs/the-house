@@ -491,6 +491,14 @@
   white-space: nowrap;
 }
 
+.gb-nowrap {
+  white-space: nowrap;
+}
+
+.gb-card span.gb-nowrap {
+  display: inline;
+}
+
 .gb-table {
   width: 100%;
   border-collapse: collapse;
