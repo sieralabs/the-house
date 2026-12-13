@@ -144,7 +144,10 @@ describe("offline main flow and contracts", () => {
 
   it("keeps deployed service and snapshot release paths explicit", () => {
     expect(readTextFileSync(join(process.cwd(), "deploy/the-house.service"), "utf8")).toMatch(/Environment=PORT=3011/);
-    expect(readTextFileSync(join(process.cwd(), "deploy/the-house-snapshot.service"), "utf8")).toMatch(/WorkingDirectory=\/opt\/the-house\/current/);
+    const snapshotServiceSource = readTextFileSync(join(process.cwd(), "deploy/the-house-snapshot.service"), "utf8");
+    expect(snapshotServiceSource).toMatch(/WorkingDirectory=\/opt\/the-house\/current/);
+    expect(snapshotServiceSource).toMatch(/ExecStart=\/opt\/the-house\/current\/scripts\/snapshot-job\.sh/);
+    expect(snapshotServiceSource).not.toMatch(/\/usr\/local\/lib\/the-house/);
     const snapshotJobSource = readTextFileSync(join(process.cwd(), "scripts/snapshot-job.sh"), "utf8");
     expect(snapshotJobSource).toMatch(/SNAPSHOT_APP_DIR/);
     expect(snapshotJobSource).toMatch(/printf -v runner_path '%q'/);

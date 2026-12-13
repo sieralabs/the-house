@@ -151,12 +151,11 @@ Live demo: [the-house.sieralabs.com](https://the-house.sieralabs.com/). The publ
 
 ## Snapshot job
 
-Snapshot refresh is intentionally separate from PR CI. `scripts/snapshot-job.sh` is the validated daily snapshot wrapper; start it through systemd with `sudo systemctl start the-house-snapshot.service` so `/etc/the-house/the-house.env` is loaded. By default it runs `node --no-warnings --experimental-strip-types /opt/the-house/current/scripts/run-snapshot.mts` (or the `SNAPSHOT_APP_DIR` release path); `SNAPSHOT_JOB_COMMAND` is available for controlled operations and tests. A failed command keeps the previous snapshot and exits non-zero. The command must write JSON to `SNAPSHOT_OUTPUT_PATH` and must not fabricate data.
+Snapshot refresh is intentionally separate from PR CI. `scripts/snapshot-job.sh` is the validated daily snapshot wrapper; start it through systemd with `sudo systemctl start the-house-snapshot.service` so `/etc/the-house/the-house.env` is loaded. The unit executes `/opt/the-house/current/scripts/snapshot-job.sh` directly so each release carries the matching validator and rollback behavior; do not copy the wrapper to a separate stale system path. By default the wrapper runs `node --no-warnings --experimental-strip-types /opt/the-house/current/scripts/run-snapshot.mts` (or the `SNAPSHOT_APP_DIR` release path); `SNAPSHOT_JOB_COMMAND` is available for controlled operations and tests. A failed command keeps the previous snapshot and exits non-zero. The command must write JSON to `SNAPSHOT_OUTPUT_PATH` and must not fabricate data.
 
 For a daily systemd run:
 
 ```bash
-sudo install -m 0755 scripts/snapshot-job.sh /usr/local/lib/the-house/snapshot-job.sh
 sudo install -m 0644 deploy/the-house-snapshot.service /etc/systemd/system/
 sudo install -m 0644 deploy/the-house-snapshot.timer /etc/systemd/system/
 sudo systemctl daemon-reload
@@ -170,7 +169,7 @@ The production monitor is separate from the writer. Install `deploy/the-house-mo
 
 ## Rollback
 
-For an application rollback, point `/opt/the-house/current` to the previous release and run `sudo systemctl restart the-house.service`. Roll back the refresh wrapper and timer with the same release, or explicitly set `SNAPSHOT_APP_DIR` to a validator-capable release together with a compatible `SNAPSHOT_JOB_COMMAND` and `WorkingDirectory` in the snapshot unit/drop-in before starting refresh again. When rolling back across the schema-version-2 boundary, first stop the snapshot timer and service, restore the preserved `latest.json.schema1` to `latest.json` with an atomic `mv`, then start the older web release; pre-version-2 readers cannot read version-2 artifacts. Verify a route supported by that release, then inspect `sudo journalctl -u the-house.service -n 100`; do not require `/api/health` when rolling back to a release that predates that route.
+For an application rollback, point `/opt/the-house/current` to the previous release and run `sudo systemctl restart the-house.service`. Roll back the refresh wrapper and timer with the same release; the snapshot unit intentionally follows `/opt/the-house/current`, so do not mix a `SNAPSHOT_APP_DIR` override or custom `SNAPSHOT_JOB_COMMAND` from a different release. When rolling back across the schema-version-2 boundary, first stop the snapshot timer and service, restore the preserved `latest.json.schema1` to `latest.json` with an atomic `mv`, then start the older web release; pre-version-2 readers cannot read version-2 artifacts. Verify a route supported by that release, then inspect `sudo journalctl -u the-house.service -n 100`; do not require `/api/health` when rolling back to a release that predates that route.
 
 For a snapshot rollback under a schema-version-2-capable web release, stop both the timer and `the-house-snapshot.service`, wait for the service to stop, restore `latest.json.previous` to `latest.json` with an atomic `mv`, verify `/api/health`, then start the timer again. Version-2-capable readers accept both version-1 and version-2 artifacts. Never edit `latest.json` in place while the service is running. The production monitor must report the same live source and generation time as the restored file before the rollback is considered complete.
 

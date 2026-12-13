@@ -159,6 +159,9 @@ button.secondary, button.share-button { background: transparent; border: 1px sol
 .verdict-grid span { color: var(--muted); font-size: .68rem; text-transform: uppercase; }
 .verdict-grid strong { font-size: 1.2rem; }
 .card-footnote { border-top: 1px solid var(--soft-line); color: var(--muted); font-size: .68rem; margin: 48px 0 0; padding-top: 17px; }
+.wallet-evidence { margin-top: 48px; }
+.wallet-evidence h2 { font-size: clamp(1.8rem, 5vw, 3rem); letter-spacing: -.07em; margin: 8px 0 12px; }
+.wallet-evidence .detail-lede { font-size: .9rem; }
 
 @media (max-width: 840px) {
   .page-shell { padding-left: 24px; padding-right: 24px; }
