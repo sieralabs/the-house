@@ -140,12 +140,10 @@ h1, h2, h3, p {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 9px;
-  background: var(--char-850);
-  border: 1px solid var(--ember-line);
-  box-shadow: 0 0 18px rgba(255, 150, 64, 0.22);
+  filter: drop-shadow(0 0 12px rgba(255, 150, 64, 0.2));
 }
 
 .brand-dot {
@@ -1494,10 +1492,18 @@ button.share-button:hover:not(:disabled) {
 }
 
 .footer-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
   font-family: var(--disp);
   font-size: 1.8rem;
   font-weight: 800;
   letter-spacing: -0.04em;
+}
+
+.footer-brand-mark {
+  border-radius: 9px;
+  filter: drop-shadow(0 0 14px rgba(255, 150, 64, 0.22));
 }
 
 .footer-tagline {

@@ -60,14 +60,13 @@ export function SiteNavbar({
       <div className="topbar">
         <Link className="brand" href="/" aria-label="The House home">
           <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none">
-              <path
-                d="M6 5v14M18 5v14M6 12h12"
-                stroke="#ff9640"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-              />
-            </svg>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand/the-house-mark.svg"
+              alt=""
+              width={32}
+              height={32}
+            />
           </span>
           <span className="brand-name">
             the house<span className="brand-dot">.</span>
@@ -132,7 +131,17 @@ export function SiteFooter({
       <div className="footer-top">
         <div className="footer-brand-col">
           <div className="footer-wordmark">
-            the house<span className="brand-dot">.</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand/the-house-mark.svg"
+              alt=""
+              width={34}
+              height={34}
+              className="footer-brand-mark"
+            />
+            <span>
+              the house<span className="brand-dot">.</span>
+            </span>
           </div>
           <p className="footer-tagline">
             Read-only Solana wallet intelligence — ranking repeat winners, mapping
