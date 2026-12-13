@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { HouseSnapshot } from "@/lib/contracts";
 import { sanitizeDisplayText } from "@/lib/sanitize";
 import { formatRealizedUsd } from "@/lib/format";
@@ -65,6 +65,34 @@ const DONUT_COLORS = [
 export function InvestigationWorkspace(props: WorkspaceProps) {
   const [filterText, setFilterText] = useState("");
   const [hoveredNode, setHoveredNode] = useState<string | null>(null);
+  const [hoveredWatchlist, setHoveredWatchlist] = useState<string | null>(null);
+  const [cycleTick, setCycleTick] = useState(0);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const rafId = window.requestAnimationFrame(() => {
+      setReducedMotion(media.matches);
+    });
+    const onChange = (event: MediaQueryListEvent) => {
+      setReducedMotion(event.matches);
+    };
+    media.addEventListener("change", onChange);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      media.removeEventListener("change", onChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (reducedMotion || hoveredNode || hoveredWatchlist || filterText.trim()) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setCycleTick((prev) => prev + 1);
+    }, 2600);
+    return () => window.clearInterval(timer);
+  }, [reducedMotion, hoveredNode, hoveredWatchlist, filterText]);
 
   const filteredWatchlist = useMemo(() => {
     const q = filterText.trim().toLowerCase();
@@ -118,6 +146,35 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
     const byAddr = new Map(positioned.map((n) => [n.address, n]));
     return { nodes: positioned, edges: visibleEdges, byAddr };
   }, [props.edges]);
+
+  const visibleCycleWatchlist = filteredWatchlist.slice(0, 6);
+  const activeWatchlistAddr =
+    hoveredWatchlist ??
+    (hoveredNode && filteredWatchlist.some((w) => w.address === hoveredNode)
+      ? hoveredNode
+      : null) ??
+    (!filterText.trim() && visibleCycleWatchlist.length > 0
+      ? visibleCycleWatchlist[cycleTick % visibleCycleWatchlist.length]?.address ?? null
+      : null);
+
+  const hubNodes = graphData.nodes.slice(0, 5);
+  const activeGraphAddr =
+    hoveredNode ??
+    (hoveredWatchlist && graphData.byAddr.has(hoveredWatchlist)
+      ? hoveredWatchlist
+      : null) ??
+    (hubNodes.length > 0
+      ? hubNodes[cycleTick % hubNodes.length]?.address ?? graphData.nodes[0]?.address ?? null
+      : null);
+
+  const activeGraphNode = activeGraphAddr
+    ? graphData.byAddr.get(activeGraphAddr) ?? graphData.nodes[0] ?? null
+    : null;
+  const activeHubPeers = activeGraphNode
+    ? graphData.edges.filter(
+        (e) => e.left === activeGraphNode.address || e.right === activeGraphNode.address,
+      ).length
+    : 0;
 
   // Build SVG donut slices from top 5 concentrated tokens + Other
   const donut = useMemo(() => {
@@ -208,35 +265,47 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
 
           <div className="ws-watchlist-scroll">
             {filteredWatchlist.length > 0 ? (
-              filteredWatchlist.map((wallet) => (
-                <Link
-                  key={wallet.address}
-                  href={`/wallet/${encodeURIComponent(wallet.address)}`}
-                  className="ws-wallet-card"
-                >
-                  <div className="ws-wallet-left">
-                    <span className="ws-rank">
-                      {String(wallet.rank).padStart(2, "0")}
-                    </span>
-                    <div>
-                      <span className="ws-wallet-addr">
-                        {shortAddr(wallet.address)}
+              filteredWatchlist.map((wallet) => {
+                const isSpotlit = activeWatchlistAddr === wallet.address;
+                return (
+                  <Link
+                    key={wallet.address}
+                    href={`/wallet/${encodeURIComponent(wallet.address)}`}
+                    className={`ws-wallet-card${isSpotlit ? " spotlight" : ""}`}
+                    onMouseEnter={() => setHoveredWatchlist(wallet.address)}
+                    onMouseLeave={() => setHoveredWatchlist(null)}
+                    onFocus={() => setHoveredWatchlist(wallet.address)}
+                    onBlur={() => setHoveredWatchlist(null)}
+                  >
+                    <div className="ws-wallet-left">
+                      <span className="ws-rank">
+                        {String(wallet.rank).padStart(2, "0")}
                       </span>
-                      <span className="ws-wallet-sub">
-                        {wallet.positiveTokenCount} positive token
-                        {wallet.positiveTokenCount === 1 ? "" : "s"}
-                        {props.source === "fixture" && wallet.winRatePercent !== null
-                          ? ` · ${numberFmt.format(wallet.winRatePercent)}% win`
-                          : ""}
-                      </span>
+                      <div>
+                        <span className="ws-wallet-addr">
+                          {shortAddr(wallet.address)}
+                          {isSpotlit && (
+                            <span className="ws-scan-pill" aria-hidden="true">
+                              SCAN
+                            </span>
+                          )}
+                        </span>
+                        <span className="ws-wallet-sub">
+                          {wallet.positiveTokenCount} positive token
+                          {wallet.positiveTokenCount === 1 ? "" : "s"}
+                          {props.source === "fixture" && wallet.winRatePercent !== null
+                            ? ` · ${numberFmt.format(wallet.winRatePercent)}% win`
+                            : ""}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  <div className="ws-wallet-pnl">
-                    <strong>{formatUsd(wallet.realizedPnlUsd)}</strong>
-                    <span>realized PnL →</span>
-                  </div>
-                </Link>
-              ))
+                    <div className="ws-wallet-pnl">
+                      <strong>{formatUsd(wallet.realizedPnlUsd)}</strong>
+                      <span>realized PnL →</span>
+                    </div>
+                  </Link>
+                );
+              })
             ) : (
               <div className="state-message state-empty">
                 <span className="state-dot" aria-hidden="true" />
@@ -289,37 +358,58 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
                     </filter>
                   </defs>
 
+                  {/* Chainlens-inspired subtle ambient radar rings */}
+                  <g pointerEvents="none" opacity="0.28">
+                    <circle cx="356" cy="196" r="24" fill="none" stroke="#ff9640" strokeWidth="1.8" strokeOpacity="0.45" />
+                    <circle cx="372" cy="256" r="19" fill="none" stroke="#ff9640" strokeWidth="1.5" strokeOpacity="0.35" />
+                    <circle cx="58" cy="248" r="14" fill="none" stroke="#8fbf8f" strokeWidth="1.2" strokeOpacity="0.35" />
+                  </g>
+
                   {graphData.edges.map((edge, idx) => {
                     const a = graphData.byAddr.get(edge.left);
                     const b = graphData.byAddr.get(edge.right);
                     if (!a || !b) return null;
                     const active =
-                      !hoveredNode ||
-                      hoveredNode === edge.left ||
-                      hoveredNode === edge.right;
+                      !activeGraphAddr ||
+                      activeGraphAddr === edge.left ||
+                      activeGraphAddr === edge.right;
                     const mx = (a.x + b.x) / 2;
                     const my = (a.y + b.y) / 2;
                     const highWeight = edge.overlap >= 10;
+                    const isIncidentToFocus =
+                      activeGraphAddr === edge.left ||
+                      activeGraphAddr === edge.right;
                     const showBadge =
-                      hoveredNode === edge.left ||
-                      hoveredNode === edge.right ||
-                      (!hoveredNode && idx < 3);
+                      isIncidentToFocus || (!activeGraphAddr && idx < 3);
+                    const strokeColor = highWeight ? "#ff9640" : "#8fbf8f";
+                    const packetOrigin = activeGraphAddr === edge.right ? b : a;
+                    const packetDest = activeGraphAddr === edge.right ? a : b;
                     return (
                       <g
                         key={`${edge.left}-${edge.right}`}
-                        opacity={active ? 0.92 : 0.18}
+                        opacity={active ? 0.96 : 0.24}
+                        style={{ transition: "opacity 0.28s ease" }}
                       >
                         <line
                           x1={a.x}
                           y1={a.y}
                           x2={b.x}
                           y2={b.y}
-                          stroke={highWeight ? "#ff9640" : "#8fbf8f"}
-                          strokeWidth={highWeight ? 2 : 1.3}
+                          stroke={strokeColor}
+                          strokeWidth={isIncidentToFocus ? 2.1 : highWeight ? 1.8 : 1.25}
                           className={
                             idx % 2 === 0 ? "edge-flow-ember" : "edge-flow-sage"
                           }
                         />
+                        {!reducedMotion && isIncidentToFocus && (
+                          <circle r="2.7" fill={strokeColor}>
+                            <animateMotion
+                              dur={`${2.0 + (idx % 3) * 0.45}s`}
+                              repeatCount="indefinite"
+                              path={`M ${packetOrigin.x} ${packetOrigin.y} L ${packetDest.x} ${packetDest.y}`}
+                            />
+                          </circle>
+                        )}
                         {showBadge && (
                           <>
                             <rect
@@ -329,7 +419,7 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
                               height="20"
                               rx="6"
                               fill="#120e0b"
-                              stroke={highWeight ? "#ff9640" : "#8fbf8f"}
+                              stroke={strokeColor}
                               strokeOpacity="0.72"
                             />
                             <text
@@ -350,7 +440,7 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
                   })}
 
                   {graphData.nodes.map((node) => {
-                    const isActive = hoveredNode === node.address;
+                    const isFocused = activeGraphAddr === node.address;
                     return (
                       <Link
                         key={node.address}
@@ -361,20 +451,48 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
                           onMouseEnter={() => setHoveredNode(node.address)}
                           onMouseLeave={() => setHoveredNode(null)}
                         >
+                          {isFocused && (
+                            <>
+                              <circle
+                                cx={node.x}
+                                cy={node.y}
+                                r={node.isHub ? 17 : 13}
+                                fill="none"
+                                stroke={node.isHub ? "#ff9640" : "#8fbf8f"}
+                                strokeWidth="1.5"
+                                className="ws-pulse-ring"
+                              />
+                              <circle
+                                cx={node.x}
+                                cy={node.y}
+                                r={node.isHub ? 17 : 13}
+                                fill="none"
+                                stroke={node.isHub ? "#ff9640" : "#8fbf8f"}
+                                strokeWidth="1.1"
+                                className="ws-pulse-ring delayed"
+                              />
+                            </>
+                          )}
                           <circle
                             cx={node.x}
                             cy={node.y}
                             r={node.isHub ? 17 : 12}
-                            fill={node.isHub ? "rgba(255,150,64,0.18)" : "rgba(143,191,143,0.16)"}
-                            stroke={node.isHub ? "#ff9640" : "#8fbf8f"}
-                            strokeWidth={isActive ? 2.6 : 1.6}
-                            filter={node.isHub ? "url(#glowEmber)" : undefined}
+                            fill={
+                              isFocused
+                                ? "rgba(255,150,64,0.28)"
+                                : node.isHub
+                                  ? "rgba(255,150,64,0.16)"
+                                  : "rgba(143,191,143,0.14)"
+                            }
+                            stroke={isFocused || node.isHub ? "#ff9640" : "#8fbf8f"}
+                            strokeWidth={isFocused ? 2.5 : 1.5}
+                            filter={isFocused || node.isHub ? "url(#glowEmber)" : undefined}
                           />
                           <circle
                             cx={node.x}
                             cy={node.y}
-                            r={node.isHub ? 5.5 : 4}
-                            fill={node.isHub ? "#ff9640" : "#8fbf8f"}
+                            r={node.isHub || isFocused ? 5.5 : 4}
+                            fill={isFocused || node.isHub ? "#ff9640" : "#8fbf8f"}
                           />
                           <text
                             x={node.x}
@@ -383,7 +501,7 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
                             fill="#f7f1e8"
                             fontSize="11.5"
                             fontFamily="monospace"
-                            fontWeight="600"
+                            fontWeight={isFocused ? "700" : "600"}
                             paintOrder="stroke"
                             stroke="#120e0b"
                             strokeWidth="5"
@@ -395,6 +513,36 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
                       </Link>
                     );
                   })}
+
+                  {activeGraphNode && (
+                    <g
+                      pointerEvents="none"
+                      transform={`translate(${Math.max(82, Math.min(338, activeGraphNode.x))}, ${Math.max(24, activeGraphNode.y - 28)})`}
+                    >
+                      <rect
+                        x="-74"
+                        y="-13"
+                        width="148"
+                        height="22"
+                        rx="6"
+                        fill="rgba(23, 19, 16, 0.94)"
+                        stroke="#ff9640"
+                        strokeOpacity="0.82"
+                        strokeWidth="1"
+                      />
+                      <text
+                        x="0"
+                        y="1.5"
+                        textAnchor="middle"
+                        fill="#ffb366"
+                        fontSize="9.5"
+                        fontFamily="monospace"
+                        fontWeight="700"
+                      >
+                        {`◈ OVERLAP HUB · ${activeHubPeers} PEER${activeHubPeers === 1 ? "" : "S"}`}
+                      </text>
+                    </g>
+                  )}
                 </svg>
 
                 <div className="ws-graph-footer">
