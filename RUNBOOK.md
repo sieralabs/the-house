@@ -22,3 +22,4 @@
 2026-12-13 13:52 WIB — [e2e] — ran the SDK example against a local production server backed by the live schema-version-2 snapshot — it printed five real repeat winners, token coverage 257/300 OHLCV, 255/300 top-holder, 0/300 House-sold, and three evidence observations for the first wallet.
 2026-12-13 13:57 WIB — [review] — fixed wallet-scoped enrichment PnL leaking into per-token comparison evidence — lint, typecheck, production build, and 83 tests pass; live-snapshot E2E returns insufficient-data with zero non-null comparison rows for an enriched wallet.
 2026-12-13 14:03 WIB — [review] — preserved malformed successful-response JSON as SDK request failures while keeping HTTP error fallback payloads — targeted SDK regression tests, typecheck, SDK build, and lint pass.
+2026-12-13 14:17 WIB — [review] — wrapped the SDK default browser fetch so Chromium never invokes it with the client receiver — full test suite, typecheck, SDK build, and lint pass.

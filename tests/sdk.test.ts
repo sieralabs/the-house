@@ -66,4 +66,21 @@ describe("HouseClient", () => {
     });
     await expect(client.watchlist()).rejects.toMatchObject<Partial<HouseApiError>>({ name: "HouseApiError", status: 502 });
   });
+
+  it("does not invoke the default fetch with the client as its receiver", async () => {
+    const originalFetch = globalThis.fetch;
+    Object.defineProperty(globalThis, "fetch", {
+      configurable: true,
+      value: function replacementFetch() {
+        if (this instanceof HouseClient) return Promise.reject(new TypeError("Illegal invocation"));
+        return Promise.resolve(jsonResponse({ wallets: [] }));
+      },
+    });
+    try {
+      const client = new HouseClient({ baseUrl: "https://example.test" });
+      await expect(client.watchlist()).resolves.toMatchObject({ wallets: [] });
+    } finally {
+      Object.defineProperty(globalThis, "fetch", { configurable: true, value: originalFetch });
+    }
+  });
 });

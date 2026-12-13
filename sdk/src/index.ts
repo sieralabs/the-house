@@ -159,7 +159,7 @@ export class HouseClient {
 
   constructor(options: HouseClientOptions = {}) {
     this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
-    this.fetchImpl = options.fetch ?? fetch;
+    this.fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
   }
 
   watchlist(): Promise<WatchlistResponse> {
