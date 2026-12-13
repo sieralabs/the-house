@@ -52,11 +52,13 @@ function genericCoverageGapSummary(gap: string): { key: string; line: (count: nu
   const separator = gap.indexOf(": ");
   if (separator === -1) return null;
   const entry = gap.slice(0, separator);
-  if (!/^(solana_[1-9A-HJ-NP-Za-km-z]+|[1-9A-HJ-NP-Za-km-z]{32,64})$/.test(entry)) return null;
+  const tokenEntry = /^solana_[a-z0-9:_-]+$/.test(entry);
+  const walletEntry = /^[1-9A-HJ-NP-Za-km-z]{32,64}$/.test(entry);
+  if (!tokenEntry && !walletEntry) return null;
   const detail = gap.slice(separator + 2).trim();
   if (!detail) return null;
   const normalizedDetail = detail.toLowerCase().replace(/\b\d+(?:\.\d+)?\b/g, "#").replace(/\s+/g, " ");
-  const noun = /^wallet\s/i.test(detail) ? "wallet entry" : "token entry";
+  const noun = walletEntry && /^wallet\s/i.test(detail) ? "wallet entry" : "token entry";
   return { key: `generic:${normalizedDetail}`, line: (count) => `Coverage detail affected ${entriesLabel(count, noun)}: ${groupedDetail(detail, count === 1)}` };
 }
 

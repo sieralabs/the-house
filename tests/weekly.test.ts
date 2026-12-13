@@ -22,7 +22,7 @@ describe("weekly coverage notes", () => {
       "token-c: 3 automated, infrastructure, or unsupported top-trader row(s) excluded from wallet evidence",
       "token-d: wallet trades endpoint unavailable",
       "token-e: wallet trades endpoint unavailable",
-      "solana_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: holders chart endpoint unavailable",
+      "solana_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaal: holders chart endpoint unavailable",
       "solana_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: holders chart endpoint unavailable",
       "solana_cccccccccccccccccccccccccccccccc: OHLCV response contained 2 invalid candle(s); partial history retained",
       "solana_dddddddddddddddddddddddddddddddd: OHLCV response contained 5 invalid candle(s); partial history retained",
