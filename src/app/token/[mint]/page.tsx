@@ -70,7 +70,7 @@ export default async function TokenPage({
 
   return (
     <>
-      <SiteNavbar sourceText={sourceText} />
+      <SiteNavbar sourceText={sourceText} activePath="/token" />
       <main className="detail-page">
         <Link className="back-link" href="/">
           ← Back to dashboard

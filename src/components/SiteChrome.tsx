@@ -79,7 +79,7 @@ export function SiteFooter({
               className="footer-brand-mark"
             />
             <span>
-              the house<span className="brand-dot">.</span>
+              The House<span className="brand-dot">.</span>
             </span>
           </div>
           <p className="footer-tagline">
