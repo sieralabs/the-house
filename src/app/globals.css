@@ -225,13 +225,70 @@ h1, h2, h3, p {
   transform: translateY(-1px);
 }
 
-/* Chainlens Centered Hero + Handshake Animated Moving Text */
+/* Chainlens Centered Hero + Handshake Animated Moving Text + Three.js Backdrop */
 .chainlens-hero {
   position: relative;
   text-align: center;
   padding: 22px 0 18px;
+  max-width: 100%;
+  margin: 0 auto;
+  overflow: hidden;
+}
+
+.hero-foreground {
+  position: relative;
+  z-index: 2;
   max-width: 960px;
   margin: 0 auto;
+}
+
+.hero-three-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.92) 0%,
+    rgba(0, 0, 0, 0.98) 76%,
+    transparent 100%
+  );
+}
+
+.hero-three-webgl,
+.hero-radar-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hero-orbit-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.hero-orbit-ring.slow {
+  animation: heroOrbitSpin 64s linear infinite;
+}
+
+.hero-orbit-ring.reverse {
+  animation: heroOrbitSpin 88s linear infinite reverse;
+}
+
+.hero-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 52% 68% at 50% 45%,
+    rgba(15, 12, 9, 0.72) 0%,
+    rgba(15, 12, 9, 0.34) 66%,
+    transparent 100%
+  );
 }
 
 .hero-live-pill {
@@ -420,15 +477,35 @@ button.share-button:hover:not(:disabled) {
 
 /* Above-the-Fold Verified Evidence Receipt Card */
 .hero-proof-card {
+  position: relative;
+  overflow: hidden;
   margin: 16px auto 0;
   padding: 14px 16px;
   text-align: left;
   border-radius: 16px;
   border: 1px solid var(--ember-line);
-  background: linear-gradient(180deg, rgba(255, 150, 64, 0.07) 0%, var(--char-900) 48%);
+  background: linear-gradient(180deg, rgba(255, 150, 64, 0.08) 0%, rgba(20, 16, 13, 0.92) 48%);
+  backdrop-filter: blur(8px);
   box-shadow: var(--shadow-soft);
   display: grid;
   gap: 10px;
+}
+
+.hero-proof-scan {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 42%;
+  height: 1.5px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 150, 64, 0.85) 48%,
+    rgba(114, 179, 134, 0.7) 80%,
+    transparent 100%
+  );
+  animation: heroProofScan 4.8s ease-in-out infinite;
 }
 
 .hero-proof-head {
@@ -440,12 +517,46 @@ button.share-button:hover:not(:disabled) {
 }
 
 .hero-proof-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-family: var(--mono);
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--ember-300);
   text-transform: uppercase;
+}
+
+.hero-proof-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+}
+
+.hero-proof-bars i {
+  display: block;
+  width: 2.5px;
+  border-radius: 2px;
+  background: var(--ember-400);
+  animation: heroBarsPulse 1.6s ease-in-out infinite;
+}
+
+.hero-proof-bars i:nth-child(1) {
+  height: 6px;
+  animation-delay: 0s;
+}
+
+.hero-proof-bars i:nth-child(2) {
+  height: 11px;
+  background: var(--sage-500);
+  animation-delay: 0.25s;
+}
+
+.hero-proof-bars i:nth-child(3) {
+  height: 8px;
+  animation-delay: 0.5s;
 }
 
 .hero-proof-link {
@@ -3409,6 +3520,10 @@ button.share-button:hover:not(:disabled) {
 
 @media (prefers-reduced-motion: reduce) {
   .hero-cycle-word,
+  .hero-cycle-active,
+  .hero-orbit-ring,
+  .hero-proof-scan,
+  .hero-proof-bars i,
   .live-dot,
   .edge-flow-ember,
   .edge-flow-sage,
@@ -3416,4 +3531,21 @@ button.share-button:hover:not(:disabled) {
   .rpc-spinner {
     animation: none;
   }
+}
+
+@keyframes heroOrbitSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes heroProofScan {
+  0% { transform: translateX(-110%); opacity: 0; }
+  18% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { transform: translateX(260%); opacity: 0; }
+}
+
+@keyframes heroBarsPulse {
+  0%, 100% { transform: scaleY(0.55); opacity: 0.65; }
+  50% { transform: scaleY(1); opacity: 1; }
 }
