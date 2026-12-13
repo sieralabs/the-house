@@ -50,4 +50,20 @@ describe("HouseClient", () => {
     });
     await expect(client.weekly()).rejects.toMatchObject<Partial<HouseApiError>>({ name: "HouseApiError", status: 400, message: "Enter a valid Solana address." });
   });
+
+  it("rejects malformed successful JSON instead of returning an invalid typed payload", async () => {
+    const client = new HouseClient({
+      baseUrl: "https://example.test",
+      fetch: (async () => new Response("{", { status: 200, headers: { "content-type": "application/json" } })) as typeof fetch,
+    });
+    await expect(client.watchlist()).rejects.toThrow();
+  });
+
+  it("keeps non-JSON HTTP errors inside HouseApiError", async () => {
+    const client = new HouseClient({
+      baseUrl: "https://example.test",
+      fetch: (async () => new Response("bad gateway", { status: 502 })) as typeof fetch,
+    });
+    await expect(client.watchlist()).rejects.toMatchObject<Partial<HouseApiError>>({ name: "HouseApiError", status: 502 });
+  });
 });

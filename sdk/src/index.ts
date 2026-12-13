@@ -193,7 +193,12 @@ export class HouseClient {
 
   private async request<T>(path: string): Promise<T> {
     const response = await this.fetchImpl(`${this.baseUrl}${path}`, { headers: { accept: "application/json" } });
-    const payload: unknown = await response.json().catch(() => null);
+    let payload: unknown = null;
+    try {
+      payload = await response.json();
+    } catch (error) {
+      if (response.ok) throw error;
+    }
     if (!response.ok) throw new HouseApiError(response.status, payload);
     return payload as T;
   }
