@@ -249,4 +249,74 @@ describe("aggregateClosedSwapPositions", () => {
     expect(mixedPos?.hadSolLeg).toBe(true);
     expect(mixedPos?.won).toBe(false);
   });
+
+  it("carries leftover residual quantity into a subsequent rebuy cycle without copying quote flows", () => {
+    const snapshot = parseHouseSnapshot(fixture);
+    const mintCarry = "7carryLeftover11111111111111111111111111111";
+
+    // Supplied in newest-first Helius order:
+    // buy 100 (-1 SOL), sell 99 (+2 SOL), buy 1 (-0.03 SOL), sell 2 (+0.06 SOL)
+    const txs: HeliusEnhancedTx[] = [
+      {
+        signature: "sig-carry-sell2",
+        timestamp: 1_700_020_300,
+        accountData: [
+          {
+            account: WALLET,
+            nativeBalanceChange: 60_000_000,
+            tokenBalanceChanges: [
+              { userAccount: WALLET, mint: mintCarry, rawTokenAmount: { tokenAmount: "-2", decimals: 0 } },
+            ],
+          },
+        ],
+      },
+      {
+        signature: "sig-carry-buy1",
+        timestamp: 1_700_020_200,
+        accountData: [
+          {
+            account: WALLET,
+            nativeBalanceChange: -30_000_000,
+            tokenBalanceChanges: [
+              { userAccount: WALLET, mint: mintCarry, rawTokenAmount: { tokenAmount: "1", decimals: 0 } },
+            ],
+          },
+        ],
+      },
+      {
+        signature: "sig-carry-sell99",
+        timestamp: 1_700_020_100,
+        accountData: [
+          {
+            account: WALLET,
+            nativeBalanceChange: 2_000_000_000,
+            tokenBalanceChanges: [
+              { userAccount: WALLET, mint: mintCarry, rawTokenAmount: { tokenAmount: "-99", decimals: 0 } },
+            ],
+          },
+        ],
+      },
+      {
+        signature: "sig-carry-buy100",
+        timestamp: 1_700_020_000,
+        accountData: [
+          {
+            account: WALLET,
+            nativeBalanceChange: -1_000_000_000,
+            tokenBalanceChanges: [
+              { userAccount: WALLET, mint: mintCarry, rawTokenAmount: { tokenAmount: "100", decimals: 0 } },
+            ],
+          },
+        ],
+      },
+    ];
+
+    const result = aggregateClosedSwapPositions(WALLET, txs, snapshot);
+    expect(result.closedRoundTrips).toBe(2);
+    expect(result.classifiedRoundTrips).toBe(2);
+    expect(result.winningRoundTrips).toBe(2);
+    expect(result.openMintsCount).toBe(0);
+    const nets = result.positions.map((p) => Number(p.netSol.toFixed(4))).sort((a, b) => a - b);
+    expect(nets).toEqual([0.03, 1]);
+  });
 });

@@ -254,11 +254,24 @@ export function aggregateClosedSwapPositions(
       Math.abs(existing.boughtQty - existing.soldQty) <=
         existing.boughtQty * INVENTORY_CLOSE_TOLERANCE
     ) {
+      const leftoverQty = Math.max(0, existing.boughtQty - existing.soldQty);
       closed.push(
         finalizePosition(mint, existing, snapshotByMint, tokenLogos, solUsdPrice),
       );
       mintFlows.delete(mint);
-      existing = undefined;
+      existing =
+        leftoverQty > existing.boughtQty * EXACT_CLOSE_TOLERANCE
+          ? {
+              buys: 0,
+              sells: 0,
+              boughtQty: leftoverQty,
+              soldQty: 0,
+              netSol: 0,
+              netStableUsd: 0,
+              hadSolLeg: false,
+              hadQuoteFlow: false,
+            }
+          : undefined;
     }
 
     const active = existing ?? {
