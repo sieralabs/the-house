@@ -10,7 +10,21 @@ export interface ConcentrationBarRow {
   count: number;
 }
 
-const DEFAULT_CAP = 12;
+const PAGE_SIZE = 20;
+
+function buildVisiblePages(currentPage: number, totalPages: number): Array<number | "ellipsis"> {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const pages: Array<number | "ellipsis"> = [1];
+  const start = Math.max(2, currentPage - 1);
+  const end = Math.min(totalPages - 1, currentPage + 1);
+  if (start > 2) pages.push("ellipsis");
+  for (let p = start; p <= end; p += 1) pages.push(p);
+  if (end < totalPages - 1) pages.push("ellipsis");
+  pages.push(totalPages);
+  return pages;
+}
 
 export function ConcentrationBreakdown({
   rows,
@@ -21,7 +35,7 @@ export function ConcentrationBreakdown({
   labelledCount: number;
   unlabelledCount: number;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [page, setPage] = useState(1);
 
   const symbolFreq = useMemo(() => {
     const counts = new Map<string, number>();
@@ -33,7 +47,11 @@ export function ConcentrationBreakdown({
   }, [rows]);
 
   const maxCount = Math.max(rows[0]?.count ?? 1, 1);
-  const visibleRows = expanded ? rows : rows.slice(0, DEFAULT_CAP);
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const offset = (safePage - 1) * PAGE_SIZE;
+  const visibleRows = rows.slice(offset, offset + PAGE_SIZE);
+  const pageTokens = buildVisiblePages(safePage, totalPages);
 
   return (
     <>
@@ -59,25 +77,53 @@ export function ConcentrationBreakdown({
         })}
       </div>
 
-      {rows.length > DEFAULT_CAP && (
-        <div style={{ marginTop: 14 }}>
+      {totalPages > 1 && (
+        <nav className="dist-pagination" aria-label="Concentration pages">
           <button
             type="button"
-            className="secondary"
-            onClick={() => setExpanded((prev) => !prev)}
+            className="dist-page-btn"
+            disabled={safePage <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            aria-label="Previous concentration page"
           >
-            {expanded
-              ? `Collapse to top ${DEFAULT_CAP}`
-              : `Show all ${rows.length} tokens`}
+            ←
           </button>
-        </div>
+          <div className="dist-page-numbers">
+            {pageTokens.map((item, idx) =>
+              item === "ellipsis" ? (
+                <span key={`e-${idx}`} className="dist-page-ellipsis" aria-hidden="true">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={item}
+                  type="button"
+                  className={`dist-page-num${item === safePage ? " active" : ""}`}
+                  aria-current={item === safePage ? "page" : undefined}
+                  onClick={() => setPage(item)}
+                >
+                  {item}
+                </button>
+              ),
+            )}
+          </div>
+          <button
+            type="button"
+            className="dist-page-btn"
+            disabled={safePage >= totalPages}
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            aria-label="Next concentration page"
+          >
+            →
+          </button>
+        </nav>
       )}
 
       <div className="label-breakdown">
         <strong>Label coverage</strong>
         <span>
           {labelledCount + unlabelledCount > 0
-            ? `${labelledCount} labelled · ${unlabelledCount} unlabelled`
+            ? `${offset + 1}–${Math.min(offset + visibleRows.length, rows.length)} of ${rows.length} · ${labelledCount} labelled`
             : "Insufficient data"}
         </span>
       </div>

@@ -540,7 +540,9 @@ export function Dashboard({
                   <p className="eyebrow">Distribution</p>
                   <h3>Qualified token concentration</h3>
                 </div>
-                <span className="section-meta">Top {Math.min(12, distributionBars.length)} shown</span>
+                <span className="section-meta">
+                  {distributionBars.length.toLocaleString("en-US")} tokens · 20/page
+                </span>
               </div>
               <p className="section-lede">
                 Frequency of qualified repeat-winner rows by token mint, with

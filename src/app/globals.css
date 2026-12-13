@@ -1769,8 +1769,67 @@ button.share-button:hover:not(:disabled) {
 
 .distribution-list {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   margin-top: 14px;
+}
+
+.dist-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.dist-page-numbers {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.dist-page-btn,
+.dist-page-num {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line-hair);
+  background: var(--char-950);
+  color: var(--cream-300);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.14s, color 0.14s, background-color 0.14s;
+}
+
+.dist-page-btn:hover:not(:disabled),
+.dist-page-num:hover {
+  border-color: var(--ember-line);
+  color: var(--cream-50);
+}
+
+.dist-page-num.active {
+  border-color: var(--ember-line);
+  background: var(--ember-soft);
+  color: var(--ember-300);
+}
+
+.dist-page-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.dist-page-ellipsis {
+  padding: 0 3px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.74rem;
 }
 
 .distribution-row {
