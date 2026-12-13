@@ -6,17 +6,16 @@ import {
   positivePnlOutlierThreshold,
 } from "@/lib/analytics";
 import { summarizeCoverageGaps } from "@/lib/weekly";
+import {
+  formatRealizedUsd,
+  formatUtcTimestamp,
+  shortSolanaAddress,
+} from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
 function money(value: number | null) {
-  return value === null
-    ? "—"
-    : new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        maximumFractionDigits: 0,
-      }).format(value);
+  return formatRealizedUsd(value);
 }
 
 export default function WeeklyReportPage() {
@@ -70,30 +69,92 @@ export default function WeeklyReportPage() {
           <article>
             <h2>Current window</h2>
             <p className="report-value">{snapshot.analysisWindow}</p>
+            <dl>
+              <div>
+                <dt>Source</dt>
+                <dd>{sourceText}</dd>
+              </div>
+              <div>
+                <dt>Generated</dt>
+                <dd>
+                  {snapshot.generatedAt ? (
+                    <time dateTime={snapshot.generatedAt}>
+                      {formatUtcTimestamp(snapshot.generatedAt)}
+                    </time>
+                  ) : (
+                    "Unknown"
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>Tokens screened</dt>
+                <dd>{snapshot.tokens.length.toLocaleString("en-US")}</dd>
+              </div>
+              <div>
+                <dt>Wallets screened</dt>
+                <dd>{snapshot.wallets.length.toLocaleString("en-US")}</dd>
+              </div>
+            </dl>
+          </article>
+
+          <article>
+            <h2>Interpretation &amp; bounds</h2>
             <p>
-              Source: <strong>{snapshot.source}</strong>. Generated:{" "}
-              <strong>{snapshot.generatedAt ?? "unknown"}</strong>.
+              A weekly comparison requires snapshots from multiple weeks. The
+              current producer stores a bounded point-in-time window, so
+              week-over-week change is shown as unavailable until those snapshots
+              exist.
             </p>
-            <p>
-              Tokens: <strong>{snapshot.tokens.length}</strong>. Wallets:{" "}
-              <strong>{snapshot.wallets.length}</strong>.
+            <dl>
+              <div>
+                <dt>Screen threshold</dt>
+                <dd>≥ 2 positive tokens &amp; non-outlier realized PnL</dd>
+              </div>
+              <div>
+                <dt>Win-rate inference</dt>
+                <dd>Disabled on aggregate CoinGecko rows (click wallet for RPC)</dd>
+              </div>
+            </dl>
+            <p style={{ marginTop: 14 }}>
+              <Link href="/methodology">
+                Read definitions, sensitivity, and limitations →
+              </Link>
             </p>
           </article>
 
           <article>
             <h2>Repeat-winner screen</h2>
             {winners.length ? (
-              <ul>
-                {winners.map((wallet) => (
-                  <li key={wallet.address}>
-                    <Link href={`/wallet/${encodeURIComponent(wallet.address)}`}>
-                      <code>{wallet.address}</code>
-                    </Link>{" "}
-                    · {positiveTokenCount(wallet.address, wallet.positiveTokenCount)} positive tokens ·{" "}
-                    {money(wallet.realizedPnlUsd)}
-                  </li>
-                ))}
-              </ul>
+              <div className="weekly-winner-list">
+                {winners.map((wallet, idx) => {
+                  const posTokens = positiveTokenCount(
+                    wallet.address,
+                    wallet.positiveTokenCount,
+                  );
+                  return (
+                    <Link
+                      key={wallet.address}
+                      href={`/wallet/${encodeURIComponent(wallet.address)}`}
+                      className="weekly-winner-row"
+                      title={wallet.address}
+                    >
+                      <span className="ws-rank">
+                        {String(idx + 1).padStart(2, "0")}
+                      </span>
+                      <code className="weekly-winner-addr">
+                        {shortSolanaAddress(wallet.address)}
+                      </code>
+                      <span className="weekly-winner-meta">
+                        {posTokens.toLocaleString("en-US")} positive token
+                        {posTokens === 1 ? "" : "s"}
+                      </span>
+                      <strong className="weekly-winner-pnl">
+                        {money(wallet.realizedPnlUsd)}
+                      </strong>
+                    </Link>
+                  );
+                })}
+              </div>
             ) : (
               <p>
                 No wallet currently qualifies for the cross-token screen in this
@@ -109,15 +170,15 @@ export default function WeeklyReportPage() {
               <dl>
                 <div>
                   <dt>Target universe</dt>
-                  <dd>{snapshot.coverage.targetUniverse}</dd>
+                  <dd>{snapshot.coverage.targetUniverse.toLocaleString("en-US")}</dd>
                 </div>
                 <div>
                   <dt>Validated tokens</dt>
-                  <dd>{snapshot.coverage.validatedTokenCount}</dd>
+                  <dd>{snapshot.coverage.validatedTokenCount.toLocaleString("en-US")}</dd>
                 </div>
                 <div>
                   <dt>Pages fetched</dt>
-                  <dd>{snapshot.coverage.pagesFetched}</dd>
+                  <dd>{snapshot.coverage.pagesFetched.toLocaleString("en-US")}</dd>
                 </div>
                 <div>
                   <dt>Status</dt>
@@ -134,21 +195,6 @@ export default function WeeklyReportPage() {
                 ))}
               </ul>
             )}
-          </article>
-
-          <article>
-            <h2>Interpretation</h2>
-            <p>
-              A weekly comparison requires snapshots from multiple weeks. The
-              current producer stores a bounded point-in-time window, so
-              week-over-week change is shown as unavailable until those snapshots
-              exist.
-            </p>
-            <p>
-              <Link href="/methodology">
-                Read definitions, sensitivity, and limitations →
-              </Link>
-            </p>
           </article>
         </section>
 

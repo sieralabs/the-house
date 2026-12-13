@@ -6,8 +6,17 @@ import { getSnapshot } from "@/lib/server/snapshot";
 import { getTokenLogos } from "@/lib/server/token-logos";
 import { tokenByParam } from "@/lib/analytics";
 import { sanitizeDisplayText } from "@/lib/sanitize";
+import { formatUtcTimestamp } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
+
+function safeDecodeParam(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
 
 function formatPrice(value: number | null) {
   if (value === null || !Number.isFinite(value) || value <= 0) return "Unavailable";
@@ -49,7 +58,7 @@ export default async function TokenPage({
   const tokenLogos = getTokenLogos();
   const sourceText =
     snapshot.source === "fixture" ? "Fixture demo" : "CoinGecko snapshot";
-  const token = tokenByParam(snapshot, decodeURIComponent(mint));
+  const token = tokenByParam(snapshot, safeDecodeParam(mint));
   const points = token?.ohlcv ?? [];
   const maxClose = points.reduce((maximum, point) => Math.max(maximum, point.close), 0);
   const change = formatChange(token?.priceChange24hPercent ?? null);
@@ -112,11 +121,13 @@ export default async function TokenPage({
               <article className="detail-card">
                 <span>Holder evidence</span>
                 <strong>
-                  {token.holders?.length ? `${token.holders.length} points` : "Unavailable"}
+                  {token.holders?.length
+                    ? `${token.holders.length.toLocaleString("en-US")} point${token.holders.length === 1 ? "" : "s"}`
+                    : "Unavailable"}
                 </strong>
                 <small>
                   {token.topHolders?.length
-                    ? `${token.topHolders.length} top holders`
+                    ? `${token.topHolders.length.toLocaleString("en-US")} top holders`
                     : "Top-holder snapshot unavailable"}
                 </small>
               </article>
@@ -124,12 +135,18 @@ export default async function TokenPage({
               <article className="detail-card wide">
                 <span>OHLCV path</span>
                 {points.length === 1 ? (
-                  <div className="ohlcv-single">
-                    <span
-                      className="ohlcv-dot"
-                      title={`${points[0].time}: close ${points[0].close}`}
-                    />
-                    <p>Only one OHLCV point is available; no trend is drawn.</p>
+                  <div className="ohlcv-single-card">
+                    <div className="ohlcv-single-meta">
+                      <span className="ohlcv-dot" aria-hidden="true" />
+                      <strong>{formatPrice(points[0].close)}</strong>
+                      <span className="ohlcv-single-time">
+                        {formatUtcTimestamp(points[0].time)}
+                      </span>
+                    </div>
+                    <p>
+                      Single OHLCV snapshot candle recorded; multi-point trend charts
+                      render when ≥ 2 intervals exist.
+                    </p>
                   </div>
                 ) : points.length > 1 && maxClose > 0 ? (
                   <div className="ohlcv-path" aria-label={`${points.length} OHLCV points`}>

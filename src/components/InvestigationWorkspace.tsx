@@ -191,7 +191,9 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
         <div className="ws-pane">
           <div className="ws-pane-head">
             <span className="ws-pane-title">Repeat-winner watchlist</span>
-            <span className="ws-pill">N ≥ 3 · TOP {props.watchlist.length}</span>
+            <span className="ws-pill">
+              N ≥ 3 · TOP {props.watchlist.length.toLocaleString("en-US")}
+            </span>
           </div>
 
           <input
@@ -251,7 +253,7 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
           </div>
           {props.excludedOutliers > 0 && (
             <p className="ws-kpi-note">
-              {props.excludedOutliers} statistical outlier
+              {props.excludedOutliers.toLocaleString("en-US")} statistical outlier
               {props.excludedOutliers === 1 ? "" : "s"} withheld pending
               verification.
             </p>
@@ -263,7 +265,8 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
           <div className="ws-pane-head">
             <span className="ws-pane-title">Entity overlap network</span>
             <span className="ws-pill sage">
-              {props.edges.length} shared link{props.edges.length === 1 ? "" : "s"}
+              {props.edges.length.toLocaleString("en-US")} shared link
+              {props.edges.length === 1 ? "" : "s"}
             </span>
           </div>
 
@@ -428,7 +431,9 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
         <div className="ws-pane">
           <div className="ws-pane-head">
             <span className="ws-pane-title">Token concentration</span>
-            <span className="ws-pill">{props.tokensCompared} tokens</span>
+            <span className="ws-pill">
+              {props.tokensCompared.toLocaleString("en-US")} tokens
+            </span>
           </div>
 
           {donut.arcs.length > 0 ? (
