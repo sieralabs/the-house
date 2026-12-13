@@ -39,29 +39,36 @@ describe("The House MCP server protocol", () => {
     expect(JSON.parse(result.content?.[0].text ?? "{}")).toMatchObject({ address: "wallet-a", evidence: { observations: [{ tokenId: "token-a" }] } });
   });
 
-  it("returns tool errors instead of fabricating data", async () => {
+  it("returns protocol errors for invalid wallet parameters", async () => {
     const response = await handleMcpMessage({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "wallet", arguments: { address: "" } } }, client);
-    const result = response && "result" in response ? response.result as { isError?: boolean; content?: Array<{ text?: string }> } : {};
-    expect(result.isError).toBe(true);
-    expect(result.content?.[0].text).toContain("address must be a non-empty string");
+    expect(response).toMatchObject({ jsonrpc: "2.0", id: 4, error: { code: -32602, message: "address must be a non-empty string." } });
+    expect(response && "result" in response).toBe(false);
   });
 
-  it("rejects non-object and unknown supplied tool arguments", async () => {
+  it("returns protocol errors for non-object and unknown supplied tool arguments", async () => {
     const arrayArgs = await handleMcpMessage({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "tokens", arguments: [] } }, client);
-    const arrayResult = arrayArgs && "result" in arrayArgs ? arrayArgs.result as { isError?: boolean; content?: Array<{ text?: string }> } : {};
-    expect(arrayResult.isError).toBe(true);
-    expect(arrayResult.content?.[0].text).toContain("arguments must be an object");
+    expect(arrayArgs).toMatchObject({ jsonrpc: "2.0", id: 5, error: { code: -32602, message: "tools/call params.arguments must be an object when supplied." } });
 
     const unknownArgs = await handleMcpMessage({ jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "tokens", arguments: { unexpected: true } } }, client);
-    const unknownResult = unknownArgs && "result" in unknownArgs ? unknownArgs.result as { isError?: boolean; content?: Array<{ text?: string }> } : {};
-    expect(unknownResult.isError).toBe(true);
-    expect(unknownResult.content?.[0].text).toContain("Unknown argument for tokens: unexpected");
+    expect(unknownArgs).toMatchObject({ jsonrpc: "2.0", id: 6, error: { code: -32602, message: "Unknown argument for tokens: unexpected." } });
   });
 
   it("returns invalid-request errors for primitive JSON-RPC messages", async () => {
     for (const message of [null, [], "watchlist", 2]) {
       const response = await handleMcpMessage(message, client);
       expect(response).toMatchObject({ jsonrpc: "2.0", id: null, error: { code: -32600 } });
+    }
+  });
+
+  it("rejects non-string non-number request IDs without dispatch", async () => {
+    const response = await handleMcpMessage({ jsonrpc: "2.0", id: true, method: "ping" }, client);
+    expect(response).toMatchObject({ jsonrpc: "2.0", id: null, error: { code: -32600 } });
+  });
+
+  it("preserves valid zero and empty-string request IDs", async () => {
+    for (const id of [0, ""]) {
+      const response = await handleMcpMessage({ jsonrpc: "2.0", id, method: "ping" }, client);
+      expect(response).toMatchObject({ jsonrpc: "2.0", id, result: {} });
     }
   });
 
