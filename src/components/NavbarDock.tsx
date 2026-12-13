@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type HomeSectionKey = "workspace" | "check" | "tokens" | "pricing";
 
@@ -28,6 +28,39 @@ export function NavbarDock({
   const pathname = usePathname();
   const prefix = isHome ? "" : "/";
   const [homeSection, setHomeSection] = useState<HomeSectionKey>("workspace");
+  const [pinnedMenuPath, setPinnedMenuPath] = useState<string | null>(null);
+  const [hoverMenuPath, setHoverMenuPath] = useState<string | null>(null);
+  const docsPinned = pinnedMenuPath === pathname;
+  const docsMenuOpen = docsPinned || hoverMenuPath === pathname;
+  const megaRef = useRef<HTMLDivElement>(null);
+  const docsTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!docsMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (megaRef.current && !megaRef.current.contains(e.target as Node)) {
+        setPinnedMenuPath(null);
+        setHoverMenuPath(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        const hadFocusInside =
+          megaRef.current !== null &&
+          document.activeElement !== null &&
+          megaRef.current.contains(document.activeElement);
+        setPinnedMenuPath(null);
+        setHoverMenuPath(null);
+        if (hadFocusInside) docsTriggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [docsMenuOpen]);
 
   // Always reset viewport scroll cleanly to top (y=0) on cross-route navigation
   useEffect(() => {
@@ -106,9 +139,10 @@ export function NavbarDock({
     ? homeSection === "tokens"
     : routePath.startsWith("/token");
   const weeklyActive = routePath === "/weekly";
-  const methodologyActive = routePath === "/methodology";
-  const sdkMcpActive = routePath === "/sdk-mcp";
-  const docsActive = routePath === "/docs";
+  const docsHubActive =
+    routePath === "/docs" ||
+    routePath === "/methodology" ||
+    routePath === "/sdk-mcp";
   const pricingActive = isHome
     ? homeSection === "pricing"
     : routePath === "/pricing";
@@ -175,24 +209,123 @@ export function NavbarDock({
             >
               Weekly report
             </Link>
-            <Link
-              className={methodologyActive ? "active" : undefined}
-              href="/methodology"
+            <div
+              ref={megaRef}
+              className={`nav-mega-wrap${docsMenuOpen ? " open" : ""}`}
+              onMouseEnter={() => setHoverMenuPath(pathname)}
+              onMouseLeave={() => {
+                if (
+                  megaRef.current &&
+                  document.activeElement &&
+                  megaRef.current.contains(document.activeElement)
+                ) {
+                  return;
+                }
+                setHoverMenuPath(null);
+              }}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) {
+                  setPinnedMenuPath(null);
+                  setHoverMenuPath(null);
+                }
+              }}
             >
-              Methodology
-            </Link>
-            <Link
-              className={sdkMcpActive ? "active" : undefined}
-              href="/sdk-mcp"
-            >
-              SDK / MCP
-            </Link>
-            <Link
-              className={docsActive ? "active" : undefined}
-              href="/docs"
-            >
-              Docs
-            </Link>
+              <button
+                ref={docsTriggerRef}
+                type="button"
+                className={`nav-mega-trigger${docsHubActive ? " active" : ""}`}
+                aria-expanded={docsMenuOpen}
+                aria-controls="docs-mega-panel"
+                onClick={() => {
+                  if (docsPinned) {
+                    setPinnedMenuPath(null);
+                    setHoverMenuPath(null);
+                  } else {
+                    setPinnedMenuPath(pathname);
+                  }
+                }}
+              >
+                <span>Docs</span>
+                <svg
+                  width="11"
+                  height="11"
+                  viewBox="0 0 12 12"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 4.5 6 7.5 9 4.5" />
+                </svg>
+              </button>
+              <div
+                id="docs-mega-panel"
+                className="nav-mega-panel"
+                aria-label="Documentation and developer resources"
+              >
+                <div className="nav-mega-col">
+                  <div className="nav-mega-label">Documentation</div>
+                  <Link
+                    href="/docs"
+                    className={routePath === "/docs" ? "active" : undefined}
+                    onClick={() => {
+                      setPinnedMenuPath(null);
+                      setHoverMenuPath(null);
+                    }}
+                  >
+                    <strong>Technical Handbook</strong>
+                    <span>GitBook guide, repeat-winner rules, and snapshot bounds</span>
+                  </Link>
+                  <Link
+                    href="/methodology"
+                    className={routePath === "/methodology" ? "active" : undefined}
+                    onClick={() => {
+                      setPinnedMenuPath(null);
+                      setHoverMenuPath(null);
+                    }}
+                  >
+                    <strong>Methodology &amp; Limits</strong>
+                    <span>N = 2 / 3 / 5 sensitivity and exclusion criteria</span>
+                  </Link>
+                </div>
+                <div className="nav-mega-col">
+                  <div className="nav-mega-label">Developers &amp; API</div>
+                  <Link
+                    href="/sdk-mcp"
+                    className={routePath === "/sdk-mcp" ? "active" : undefined}
+                    onClick={() => {
+                      setPinnedMenuPath(null);
+                      setHoverMenuPath(null);
+                    }}
+                  >
+                    <strong>SDK &amp; MCP</strong>
+                    <span>@sieralabsthehouse/sdk, MCP stdio tools, live playground</span>
+                  </Link>
+                  <a
+                    href="/api/docs"
+                    onClick={() => {
+                      setPinnedMenuPath(null);
+                      setHoverMenuPath(null);
+                    }}
+                  >
+                    <strong>Swagger UI (OpenAPI)</strong>
+                    <span>Interactive REST endpoints with live Try it out</span>
+                  </a>
+                  <a
+                    href="/api/docs/json"
+                    onClick={() => {
+                      setPinnedMenuPath(null);
+                      setHoverMenuPath(null);
+                    }}
+                  >
+                    <strong>OpenAPI 3.0.3 JSON</strong>
+                    <span>Machine-readable schema for all 20 API routes</span>
+                  </a>
+                </div>
+              </div>
+            </div>
             <a
               className={pricingActive ? "active" : undefined}
               href={isHome ? "#pricing" : "/pricing"}

@@ -170,6 +170,118 @@ h1, h2, h3, p {
   color: var(--cream-50);
 }
 
+.nav-mega-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.nav-mega-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.nav-mega-trigger:hover,
+.nav-mega-trigger.active,
+.nav-mega-wrap.open .nav-mega-trigger {
+  color: var(--cream-50);
+}
+
+.nav-mega-trigger svg {
+  transition: transform 0.15s;
+}
+
+.nav-mega-wrap.open .nav-mega-trigger svg {
+  transform: rotate(180deg);
+}
+
+.nav-mega-panel {
+  display: none;
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 32px));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(241, 218, 201, 0.18);
+  background: rgba(18, 14, 11, 0.96);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.82);
+  z-index: 60;
+}
+
+.nav-mega-panel::before {
+  content: "";
+  position: absolute;
+  top: -14px;
+  left: 0;
+  right: 0;
+  height: 14px;
+}
+
+.nav-mega-wrap.open .nav-mega-panel {
+  display: grid;
+}
+
+.nav-mega-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nav-mega-label {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ember-400);
+  padding: 2px 10px 4px;
+}
+
+.nav-mega-panel a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  white-space: normal;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.nav-mega-panel a:hover,
+.nav-mega-panel a.active {
+  background: rgba(255, 150, 64, 0.09);
+  border-color: rgba(255, 150, 64, 0.28);
+}
+
+.nav-mega-panel a strong {
+  color: var(--cream-50);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.nav-mega-panel a span {
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
 .topbar-right {
   display: flex;
   align-items: center;
