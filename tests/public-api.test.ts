@@ -67,7 +67,6 @@ describe("public snapshot API payloads", () => {
       totalWallets: 1,
       snapshotRank: null,
     });
-  });
     expect(response.qualifiedRepeatWinner).toBe(true);
     expect(response.wallet?.winRatePercent).toBeNull();
     expect(response.evidence?.observations).toHaveLength(3);
