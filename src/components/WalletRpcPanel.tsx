@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { WalletRpcReport } from "@/lib/server/helius-wallet";
+import type { RpcClosedPosition, WalletRpcReport } from "@/lib/server/helius-wallet";
 import { TokenAvatar } from "@/components/TokenAvatar";
 import { sanitizeDisplayText } from "@/lib/sanitize";
 import { formatRealizedUsd } from "@/lib/format";
@@ -18,6 +18,14 @@ function formatSolDelta(sol: number): string {
   if (abs < 0.01) return `${sign}${abs.toFixed(4)} SOL`;
   if (abs < 10) return `${sign}${abs.toFixed(3)} SOL`;
   return `${sign}${abs.toFixed(2)} SOL`;
+}
+
+function formatPositionFlow(pos: RpcClosedPosition): string {
+  const hasStable = Math.abs(pos.netStableUsd) >= 0.05;
+  const hasSignificantSol = pos.hadSolLeg || Math.abs(pos.netSol) >= 0.02;
+  if (!hasStable) return formatSolDelta(pos.netSol);
+  if (!hasSignificantSol) return formatRealizedUsd(pos.netStableUsd);
+  return `${formatSolDelta(pos.netSol)} · ${formatRealizedUsd(pos.netStableUsd)}`;
 }
 
 export function WalletRpcPanel({ address }: { address: string }) {
@@ -105,12 +113,16 @@ export function WalletRpcPanel({ address }: { address: string }) {
               <strong>
                 {report.sampledWinRatePercent !== null
                   ? `${report.sampledWinRatePercent}%`
-                  : "No closed swaps"}
+                  : report.closedRoundTrips > 0
+                    ? "Mixed currency"
+                    : "No closed swaps"}
               </strong>
               <small>
-                {report.closedRoundTrips > 0
-                  ? `${report.winningRoundTrips} wins / ${report.closedRoundTrips} closed tokens`
-                  : "Zero completed buy→sell round-trips in sample"}
+                {report.classifiedRoundTrips > 0
+                  ? `${report.winningRoundTrips} wins / ${report.classifiedRoundTrips} classified`
+                  : report.closedRoundTrips > 0
+                    ? `${report.closedRoundTrips} closed mixed-currency swap${report.closedRoundTrips === 1 ? "" : "s"}`
+                    : "Zero completed buy→sell round-trips in sample"}
               </small>
             </article>
 
@@ -165,12 +177,9 @@ export function WalletRpcPanel({ address }: { address: string }) {
               <div className="evidence-list">
                 {report.positions.map((pos, idx) => {
                   const safeSymbol = sanitizeDisplayText(pos.symbol, "TOKEN");
-                  const hasSol = Math.abs(pos.netSol) >= 0.0005;
-                  const flowText = hasSol
-                    ? formatSolDelta(pos.netSol)
-                    : formatRealizedUsd(pos.netStableUsd);
+                  const flowText = formatPositionFlow(pos);
                   return (
-                    <div className="evidence-row rpc-pos-row" key={pos.mint}>
+                    <div className="evidence-row rpc-pos-row" key={`${pos.mint}-${idx}`}>
                       <span className="evidence-token-cell">
                         <TokenAvatar
                           symbol={safeSymbol}

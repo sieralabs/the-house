@@ -52,6 +52,7 @@ export interface RpcClosedPosition {
   sells: number;
   netSol: number;
   netStableUsd: number;
+  hadSolLeg: boolean;
   won: boolean | null;
 }
 
@@ -68,6 +69,7 @@ export interface WalletRpcReport {
   latestSignature: string | null;
   openMintsCount: number;
   closedRoundTrips: number;
+  classifiedRoundTrips: number;
   winningRoundTrips: number;
   sampledWinRatePercent: number | null;
   totalClosedNetSol: number;
@@ -82,6 +84,7 @@ interface MintFlowAccumulator {
   soldQty: number;
   netSol: number;
   netStableUsd: number;
+  hadSolLeg: boolean;
   hadQuoteFlow: boolean;
 }
 
@@ -106,21 +109,23 @@ function resolveSolUsdPrice(snapshot?: HouseSnapshot): number | null {
 }
 
 function classifyPositionOutcome(
-  netSol: number,
-  netStableUsd: number,
+  acc: Pick<MintFlowAccumulator, "netSol" | "netStableUsd" | "hadSolLeg">,
   solUsdPrice: number | null,
 ): boolean | null {
-  const hasStable = Math.abs(netStableUsd) >= MIN_STABLE_FLOW;
-  const hasSignificantSol = Math.abs(netSol) >= TX_FEE_TOLERANCE_SOL;
-  if (!hasStable) return netSol > 0;
-  if (!hasSignificantSol) return netStableUsd > 0;
-  if (solUsdPrice !== null) return netSol * solUsdPrice + netStableUsd > 0;
+  const hasStable = Math.abs(acc.netStableUsd) >= MIN_STABLE_FLOW;
+  if (!hasStable) return acc.netSol > 0;
+  if (!acc.hadSolLeg && Math.abs(acc.netSol) < TX_FEE_TOLERANCE_SOL) {
+    return acc.netStableUsd > 0;
+  }
+  if (solUsdPrice !== null) {
+    return acc.netSol * solUsdPrice + acc.netStableUsd > 0;
+  }
   return null;
 }
 
 /**
  * Pure aggregator extracting completed single-mint swap round-trips in chronological
- * order, tracking bought/sold quantities and filtering zero-quote airdrops.
+ * order, finalizing each closed inventory cycle before tracking re-opened trades.
  */
 export function aggregateClosedSwapPositions(
   address: string,
@@ -132,6 +137,7 @@ export function aggregateClosedSwapPositions(
   latestSignature: string | null;
   openMintsCount: number;
   closedRoundTrips: number;
+  classifiedRoundTrips: number;
   winningRoundTrips: number;
   sampledWinRatePercent: number | null;
   totalClosedNetSol: number;
@@ -146,6 +152,7 @@ export function aggregateClosedSwapPositions(
   const solUsdPrice = resolveSolUsdPrice(snapshot);
 
   const mintFlows = new Map<string, MintFlowAccumulator>();
+  const closed: RpcClosedPosition[] = [];
   const timestamps: number[] = [];
   let latestSignature: string | null = null;
 
@@ -191,9 +198,9 @@ export function aggregateClosedSwapPositions(
     if (tokenDeltas.size !== 1) continue;
     const [mint, tokenAmount] = [...tokenDeltas.entries()][0];
     const solDelta = solLamportsDelta / 1e9;
-    const hasMeaningfulQuoteFlow =
-      Math.abs(solDelta) >= MIN_SOL_FLOW || Math.abs(stableUsdDelta) >= MIN_STABLE_FLOW;
-    if (!hasMeaningfulQuoteFlow) continue;
+    const isStableSwapTx = Math.abs(stableUsdDelta) >= MIN_STABLE_FLOW;
+    const hasMeaningfulSolLeg = !isStableSwapTx && Math.abs(solDelta) >= MIN_SOL_FLOW;
+    if (!isStableSwapTx && !hasMeaningfulSolLeg) continue;
 
     const existing = mintFlows.get(mint) ?? {
       buys: 0,
@@ -202,10 +209,12 @@ export function aggregateClosedSwapPositions(
       soldQty: 0,
       netSol: 0,
       netStableUsd: 0,
+      hadSolLeg: false,
       hadQuoteFlow: false,
     };
     existing.netSol += solDelta;
     existing.netStableUsd += stableUsdDelta;
+    if (hasMeaningfulSolLeg) existing.hadSolLeg = true;
     existing.hadQuoteFlow = true;
     if (tokenAmount > 0) {
       existing.buys += 1;
@@ -214,39 +223,37 @@ export function aggregateClosedSwapPositions(
       existing.sells += 1;
       existing.soldQty += Math.abs(tokenAmount);
     }
-    mintFlows.set(mint, existing);
-  }
 
-  let openMintsCount = 0;
-  const closed: RpcClosedPosition[] = [];
+    const cycleClosed =
+      existing.buys > 0 &&
+      existing.sells > 0 &&
+      existing.boughtQty > 0 &&
+      existing.hadQuoteFlow &&
+      Math.abs(existing.boughtQty - existing.soldQty) <=
+        existing.boughtQty * INVENTORY_CLOSE_TOLERANCE;
 
-  for (const [mint, acc] of mintFlows.entries()) {
-    const fullyClosed =
-      acc.buys > 0 &&
-      acc.sells > 0 &&
-      acc.boughtQty > 0 &&
-      acc.hadQuoteFlow &&
-      Math.abs(acc.boughtQty - acc.soldQty) <= acc.boughtQty * INVENTORY_CLOSE_TOLERANCE;
-
-    if (fullyClosed) {
+    if (cycleClosed) {
       const tokenMeta = snapshotByMint.get(mint);
       const symbol = tokenMeta?.symbol || `${mint.slice(0, 4)}…${mint.slice(-4)}`;
-      const won = classifyPositionOutcome(acc.netSol, acc.netStableUsd, solUsdPrice);
       closed.push({
         mint,
         symbol,
         logoUrl: tokenLogos[mint] ?? null,
         inSnapshot: Boolean(tokenMeta),
-        buys: acc.buys,
-        sells: acc.sells,
-        netSol: Number(acc.netSol.toFixed(6)),
-        netStableUsd: Number(acc.netStableUsd.toFixed(2)),
-        won,
+        buys: existing.buys,
+        sells: existing.sells,
+        netSol: Number(existing.netSol.toFixed(6)),
+        netStableUsd: Number(existing.netStableUsd.toFixed(2)),
+        hadSolLeg: existing.hadSolLeg,
+        won: classifyPositionOutcome(existing, solUsdPrice),
       });
+      mintFlows.delete(mint);
     } else {
-      openMintsCount += 1;
+      mintFlows.set(mint, existing);
     }
   }
+
+  const openMintsCount = mintFlows.size;
 
   closed.sort(
     (a, b) =>
@@ -257,10 +264,11 @@ export function aggregateClosedSwapPositions(
 
   const classified = closed.filter((p) => p.won !== null);
   const winningRoundTrips = classified.filter((p) => p.won === true).length;
-  const closedRoundTrips = classified.length;
+  const closedRoundTrips = closed.length;
+  const classifiedRoundTrips = classified.length;
   const sampledWinRatePercent =
-    closedRoundTrips > 0
-      ? Number(((winningRoundTrips / closedRoundTrips) * 100).toFixed(1))
+    classifiedRoundTrips > 0
+      ? Number(((winningRoundTrips / classifiedRoundTrips) * 100).toFixed(1))
       : null;
 
   const totalClosedNetSol = Number(
@@ -280,6 +288,7 @@ export function aggregateClosedSwapPositions(
     latestSignature,
     openMintsCount,
     closedRoundTrips,
+    classifiedRoundTrips,
     winningRoundTrips,
     sampledWinRatePercent,
     totalClosedNetSol,

@@ -50,9 +50,15 @@ function buildSdkSnippet(endpointPath: string): string {
     return `import { createHouseClient } from "@sieralabsthehouse/sdk";\nconst house = createHouseClient();\nconst data = await house.weekly();`;
   }
   if (pathname.startsWith("/api/wallet/")) {
-    const addr = pathname.slice("/api/wallet/".length) || "WALLET_ADDRESS";
-    if (addr && !["check", "rpc", "share", "sign-in"].includes(addr)) {
-      return `import { createHouseClient } from "@sieralabsthehouse/sdk";\nconst house = createHouseClient();\nconst data = await house.wallet(${JSON.stringify(decodeURIComponent(addr))});`;
+    const rawAddr = pathname.slice("/api/wallet/".length) || "WALLET_ADDRESS";
+    if (rawAddr && !["check", "rpc", "share", "sign-in"].includes(rawAddr)) {
+      let decoded = rawAddr;
+      try {
+        decoded = decodeURIComponent(rawAddr);
+      } catch {
+        return `// Fix malformed URL encoding in wallet path before running SDK:\nconst res = await fetch("https://the-house.sieralabs.com${endpointPath}");`;
+      }
+      return `import { createHouseClient } from "@sieralabsthehouse/sdk";\nconst house = createHouseClient();\nconst data = await house.wallet(${JSON.stringify(decoded)});`;
     }
   }
   return `// ${pathname} has no dedicated SDK wrapper; call fetch() directly:\nconst res = await fetch("https://the-house.sieralabs.com${endpointPath}");\nconst data = await res.json();`;
