@@ -130,37 +130,70 @@ export function WalletVerdictCard({ snapshot }: { snapshot: WalletVerdictSnapsho
   const isReady = snapshot.status === "ready" && snapshot.address;
   const isTrackedPeerOnly =
     Boolean(isReady) && snapshot.verdict === "insufficient-data";
+  const hasWatchlistRank =
+    snapshot.watchlistRank !== null &&
+    snapshot.watchlistRank !== undefined &&
+    !snapshot.dataQualityNote;
   const resolvedSourceLabel =
     snapshot.source === "fixture" ? "Fixture demo" : "CoinGecko snapshot";
   return (
     <article className="verdict-card" aria-labelledby="verdict-title">
       <div className="verdict-topline">
-        <p className="eyebrow">Wallet verdict</p>
-        {snapshot.verdict !== "insufficient-data" && !snapshot.dataQualityNote && (
+        <p className="eyebrow">
+          {hasWatchlistRank
+            ? `Wallet verdict · N ≥ 3 Watchlist #${snapshot.watchlistRank}`
+            : "Wallet verdict"}
+        </p>
+        {snapshot.verdict !== "insufficient-data" && !snapshot.dataQualityNote ? (
           <span className="share-chip">Shareable card</span>
-        )}
+        ) : hasWatchlistRank ? (
+          <span className="share-chip">Qualified repeat winner</span>
+        ) : null}
       </div>
       <h1 id="verdict-title">
         {snapshot.verdict === "qualified-exit-liquidity"
           ? "Qualified exit-liquidity pattern"
           : snapshot.verdict === "not-qualified"
             ? "Not qualified"
-            : isTrackedPeerOnly
-              ? "Observed top-trader wallet"
-              : snapshot.verdict === "insufficient-data"
-                ? "Insufficient data"
-                : isReady
-                  ? "A wallet worth watching"
-                  : "Wallet verdict unavailable"}
+            : hasWatchlistRank
+              ? "Qualified repeat-winner wallet"
+              : isTrackedPeerOnly
+                ? "Observed top-trader wallet"
+                : snapshot.verdict === "insufficient-data"
+                  ? "Insufficient data"
+                  : isReady
+                    ? "A wallet worth watching"
+                    : "Wallet verdict unavailable"}
       </h1>
       <p className="verdict-address">{shortAddress(snapshot.address)}</p>
       {isTrackedPeerOnly ? (
         <p className="detail-lede">
-          Recorded across {formatNumber(snapshot.tokenCount)} snapshot token
-          {snapshot.tokenCount === 1 ? "" : "s"} with{" "}
-          {formatUsd(snapshot.realizedPnlUsd)} observed realized PnL. Counterparty
-          user-loss comparison data is unavailable in this snapshot
-          (exit-liquidity verdict: insufficient-data).
+          {hasWatchlistRank ? (
+            <>
+              Ranked{" "}
+              <strong>#{snapshot.watchlistRank}</strong> on the{" "}
+              N ≥ 3 repeat-winner watchlist across{" "}
+              {formatNumber(snapshot.tokenCount)} snapshot token
+              {snapshot.tokenCount === 1 ? "" : "s"} with{" "}
+              {formatUsd(snapshot.realizedPnlUsd)} observed realized PnL
+              {snapshot.rank && snapshot.totalWallets
+                ? ` (raw snapshot rank #${numberFormatter.format(snapshot.rank)} of ${numberFormatter.format(snapshot.totalWallets)} screened wallets; wallets ahead have < 3 tokens or withheld outliers)`
+                : ""}
+              . CoinGecko aggregate rows do not pair user losses, so check Helius
+              RPC below for live on-chain swap win rate.
+            </>
+          ) : (
+            <>
+              Recorded across {formatNumber(snapshot.tokenCount)} snapshot token
+              {snapshot.tokenCount === 1 ? "" : "s"} with{" "}
+              {formatUsd(snapshot.realizedPnlUsd)} observed realized PnL
+              {snapshot.rank && snapshot.totalWallets
+                ? ` (ranked #${numberFormatter.format(snapshot.rank)} of ${numberFormatter.format(snapshot.totalWallets)} screened wallets)`
+                : ""}
+              . Counterparty user-loss pairing is not recorded in CoinGecko
+              aggregate rows — use the Helius RPC check below for live swap history.
+            </>
+          )}
         </p>
       ) : (
         snapshot.reason && <p className="detail-lede">{snapshot.reason}</p>
@@ -173,23 +206,43 @@ export function WalletVerdictCard({ snapshot }: { snapshot: WalletVerdictSnapsho
           <div>
             <span>Realized PnL</span>
             <strong>{formatUsd(snapshot.realizedPnlUsd)}</strong>
+            <small>30d snapshot aggregate</small>
           </div>
           <div>
             {snapshot.winRatePercent !== null || !snapshot.rank ? (
               <>
                 <span>Win rate</span>
                 <strong>{formatNumber(snapshot.winRatePercent, "%")}</strong>
+                <small>Fixture outcome denominator</small>
+              </>
+            ) : hasWatchlistRank ? (
+              <>
+                <span>Watchlist rank</span>
+                <strong>#{numberFormatter.format(snapshot.watchlistRank!)}</strong>
+                <small>
+                  #{numberFormatter.format(snapshot.rank)} of{" "}
+                  {snapshot.totalWallets
+                    ? numberFormatter.format(snapshot.totalWallets)
+                    : "screened"}{" "}
+                  raw wallets
+                </small>
               </>
             ) : (
               <>
                 <span>Snapshot rank</span>
                 <strong>#{numberFormatter.format(snapshot.rank)}</strong>
+                <small>
+                  {snapshot.totalWallets
+                    ? `of ${numberFormatter.format(snapshot.totalWallets)} screened (N < 3)`
+                    : "Raw aggregate PnL rank"}
+                </small>
               </>
             )}
           </div>
           <div>
             <span>Tokens tracked</span>
             <strong>{formatNumber(snapshot.tokenCount)}</strong>
+            <small>Distinct validated mints</small>
           </div>
         </div>
       ) : (

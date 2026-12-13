@@ -849,6 +849,12 @@ button.share-button:hover:not(:disabled) {
   line-height: 1.45;
 }
 
+.ws-note-link {
+  color: var(--ember-400);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* Section Container */
 .section-block {
   margin-top: 64px;
@@ -2258,6 +2264,14 @@ button.share-button:hover:not(:disabled) {
 .verdict-grid strong {
   font-family: var(--disp);
   font-size: 1.25rem;
+}
+
+.verdict-grid small {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: var(--cream-700);
+  line-height: 1.35;
 }
 
 .wallet-evidence {
