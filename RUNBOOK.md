@@ -27,3 +27,6 @@
 2026-12-13 14:17 WIB — [review] — wrapped the SDK default browser fetch so Chromium never invokes it with the client receiver — full test suite, typecheck, SDK build, and lint pass.
 2026-12-13 14:21 WIB — [review] — fixed MCP malformed-body handling, argument/schema validation, primitive JSON-RPC input, protocol fallback, npm-bin symlink startup, and snapshot provenance labeling — 100 tests, lint, typecheck, builds, endpoint E2E, and packed npm-bin E2E pass.
 2026-12-13 14:29 WIB — [review] — aligned MCP negotiation and unknown-tool dispatch with the protocol by removing unsupported batch-required versions and returning -32602 for missing tools — 101 tests, lint, typecheck, MCP build, and direct protocol E2E pass.
+2026-12-13 14:29 WIB — [pr] — opened the ready public API, TypeScript SDK, and MCP/documentation pull requests as a three-layer stack — PRs open, not merged, not deployed, and not published.
+2026-12-13 14:29 WIB — [ci] — local production-build endpoint E2E passed on the final integrated head for homepage, weekly, four API routes, invalid inputs, SDK example, MCP stdio, and npm-bin execution — all requested E2E evidence recorded in the PRs.
+2026-12-13 14:29 WIB — [review] — completed the CodeRabbit fix loop for API data integrity, SDK response/fetch handling, and MCP protocol execution — zero unresolved review threads on the stack.
