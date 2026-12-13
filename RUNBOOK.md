@@ -35,3 +35,4 @@
 2026-12-13 15:24 WIB — [ci] — MCP protocol follow-up PR #33 build and Devin Review green — validation remained at 103 tests, lint, typecheck, MCP build, production build, and live-default stdio E2E.
 2026-12-13 15:24 WIB — [review] — MCP protocol follow-up PR #33 completed full CodeRabbit review with no actionable comments — no unresolved real-bug threads.
 2026-12-14 03:56 WIB — [code] — wallet verdict paragraph widened inside card and token evidence section narrowed to remove empty middle — code done, e2e pending.
+2026-12-14 04:02 WIB — [e2e] — production build served locally against live schema-v2 snapshot — verdict paragraph 880px and evidence section 880px (was 700px and 1232px), 123 tests pass, repo playwright e2e 4/4 pass — e2e pass.
