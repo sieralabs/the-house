@@ -869,7 +869,7 @@ button.share-button:hover:not(:disabled) {
 .workspace-grid {
   display: grid;
   grid-template-columns: 1.05fr 1.25fr 0.95fr;
-  align-items: start;
+  align-items: stretch;
   gap: 14px;
   padding: 14px;
 }
@@ -1108,9 +1108,11 @@ button.share-button:hover:not(:disabled) {
 
 .ws-graph-svg {
   width: 100%;
+  flex: 1;
   height: auto;
   aspect-ratio: 420 / 310;
   min-height: 245px;
+  margin: auto 0;
   display: block;
 }
 
@@ -1254,8 +1256,9 @@ button.share-button:hover:not(:disabled) {
 
 .ws-kpi-list {
   display: grid;
-  gap: 8px;
-  margin-top: 14px;
+  gap: 10px;
+  margin-top: 16px;
+  margin-bottom: 14px;
   align-content: start;
 }
 
@@ -1282,8 +1285,8 @@ button.share-button:hover:not(:disabled) {
 }
 
 .ws-right-footer {
-  margin-top: 14px;
-  padding-top: 12px;
+  margin-top: auto;
+  padding-top: 14px;
   border-top: 1px solid var(--line-hair);
   display: grid;
   gap: 8px;
