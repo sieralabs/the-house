@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { WalletCheckResponse } from "@/lib/contracts";
 import {
@@ -275,18 +276,39 @@ export function WalletCheck({
             {result.verdict === "qualified-exit-liquidity"
               ? "Qualified exit-liquidity pattern"
               : result.verdict === "insufficient-data"
-                ? "Insufficient data"
+                ? result.summary?.watchlistRank
+                  ? `Watchlist #${result.summary.watchlistRank} · Qualified repeat winner`
+                  : result.summary?.snapshotRank
+                    ? "Observed top-trader wallet"
+                    : "Insufficient data"
                 : "Not qualified"}
           </h3>
-          <p>{result.reason}</p>
+          <p>
+            {result.verdict === "insufficient-data" && result.summary?.watchlistRank ? (
+              <>
+                Ranked <strong>#{result.summary.watchlistRank}</strong> on the
+                N ≥ 3 watchlist across {result.summary.tokenCount} tokens with{" "}
+                {formatUsd(result.summary.realizedPnlUsd)} observed realized PnL
+                {result.summary.snapshotRank
+                  ? ` (raw rank #${result.summary.snapshotRank.toLocaleString("en-US")} of ${result.summary.totalWallets.toLocaleString("en-US")})`
+                  : ""}
+                . Counterparty user-loss pairing is not recorded in CoinGecko
+                aggregate rows.
+              </>
+            ) : (
+              result.reason
+            )}
+          </p>
 
           {result.evidence && (
             <div className="evidence-list">
               {result.evidence.observations.map((observation) => (
                 <div className="evidence-row" key={observation.tokenId}>
                   <strong>{sanitizeDisplayText(observation.tokenSymbol)}</strong>
-                  <span>Your PnL {formatUsd(observation.userPnlUsd)}</span>
-                  <span>Repeat winner {formatUsd(observation.repeatWinnerPnlUsd)}</span>
+                  {observation.userPnlUsd !== null && (
+                    <span>Your PnL {formatUsd(observation.userPnlUsd)}</span>
+                  )}
+                  <span>Observed wallet PnL {formatUsd(observation.repeatWinnerPnlUsd)}</span>
                 </div>
               ))}
             </div>
@@ -305,15 +327,25 @@ export function WalletCheck({
             </p>
           )}
 
-          {result.verdict !== "insufficient-data" && (
-            <button
-              className="share-button"
-              type="button"
-              onClick={() => void shareResult()}
-            >
-              {copied ? "Copied result" : "Share result card"}
-            </button>
-          )}
+          <div className="wallet-result-actions">
+            {checkedAddress && (
+              <Link
+                className="secondary wallet-detail-link"
+                href={`/wallet/${encodeURIComponent(checkedAddress)}`}
+              >
+                Open full wallet &amp; live RPC win rate →
+              </Link>
+            )}
+            {result.verdict !== "insufficient-data" && (
+              <button
+                className="share-button"
+                type="button"
+                onClick={() => void shareResult()}
+              >
+                {copied ? "Copied result" : "Share result card"}
+              </button>
+            )}
+          </div>
         </div>
       )}
     </section>

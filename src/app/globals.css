@@ -2278,6 +2278,35 @@ button.share-button:hover:not(:disabled) {
   margin-top: 32px;
 }
 
+.evidence-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.evidence-head-row h2 {
+  margin: 0;
+}
+
+.wallet-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.wallet-detail-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
 .detail-attribution,
 .card-footnote {
   color: var(--cream-700);

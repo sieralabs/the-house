@@ -98,7 +98,17 @@ export default async function WalletPage({
         {!unsupportedOutlier && evidenceRows.length > 0 && (
           <section className="wallet-evidence" aria-labelledby="wallet-evidence-title">
             <p className="eyebrow">Snapshot evidence</p>
-            <h2 id="wallet-evidence-title">Token observations</h2>
+            <div className="evidence-head-row">
+              <h2 id="wallet-evidence-title">Token observations</h2>
+              {walletForCard?.realizedPnlUsd !== null &&
+                walletForCard?.realizedPnlUsd !== undefined && (
+                  <span className="ws-pill sage">
+                    Sum across {evidenceRows.length} token
+                    {evidenceRows.length === 1 ? "" : "s"}:{" "}
+                    {formatUsd(walletForCard.realizedPnlUsd)}
+                  </span>
+                )}
+            </div>
             <p className="detail-lede">
               Validated per-token rows recorded for this wallet in the{" "}
               {snapshot.analysisWindow} snapshot.

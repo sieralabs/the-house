@@ -127,23 +127,44 @@ export function WalletRpcPanel({ address }: { address: string }) {
             </article>
 
             <article className="rpc-kpi">
-              <span>Closed swap net SOL</span>
-              <strong
-                className={
-                  report.totalClosedNetSol > 0
-                    ? "positive"
-                    : report.totalClosedNetSol < 0
-                      ? "negative"
-                      : undefined
-                }
-              >
-                {formatSolDelta(report.totalClosedNetSol)}
-              </strong>
-              <small>
-                {Math.abs(report.totalClosedNetStableUsd) >= 0.05
-                  ? `USDC/USDT net: ${formatRealizedUsd(report.totalClosedNetStableUsd)}`
-                  : "Across completed sample trades"}
-              </small>
+              {Math.abs(report.totalClosedNetSol) < 0.001 &&
+              Math.abs(report.totalClosedNetStableUsd) >= 0.05 ? (
+                <>
+                  <span>Closed swap net USD</span>
+                  <strong
+                    className={
+                      report.totalClosedNetStableUsd > 0
+                        ? "positive"
+                        : report.totalClosedNetStableUsd < 0
+                          ? "negative"
+                          : undefined
+                    }
+                  >
+                    {formatRealizedUsd(report.totalClosedNetStableUsd)}
+                  </strong>
+                  <small>Stablecoin-settled swaps · 0 SOL leg</small>
+                </>
+              ) : (
+                <>
+                  <span>Closed swap net SOL</span>
+                  <strong
+                    className={
+                      report.totalClosedNetSol > 0
+                        ? "positive"
+                        : report.totalClosedNetSol < 0
+                          ? "negative"
+                          : undefined
+                    }
+                  >
+                    {formatSolDelta(report.totalClosedNetSol)}
+                  </strong>
+                  <small>
+                    {Math.abs(report.totalClosedNetStableUsd) >= 0.05
+                      ? `USDC/USDT net: ${formatRealizedUsd(report.totalClosedNetStableUsd)}`
+                      : "Across completed sample trades"}
+                  </small>
+                </>
+              )}
             </article>
 
             <article className="rpc-kpi">
