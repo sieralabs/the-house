@@ -81,8 +81,9 @@ export default async function TokenPage({
               <TokenAvatar symbol={safeSymbol} logoUrl={tokenLogoUrl} size="lg" />
               <h1>{safeSymbol}</h1>
             </div>
-            <p className="detail-lede">
-              {sanitizeDisplayText(token.name, "Unknown token")} · {token.mint ?? token.id}
+            <p className="detail-lede token-mint-lede">
+              <span>{sanitizeDisplayText(token.name, "Unknown token")}</span>
+              <code className="mint-inline">{token.mint ?? token.id}</code>
             </p>
 
             <div className="detail-grid">
