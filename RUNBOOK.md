@@ -8,3 +8,5 @@
 2026-12-13 10:47 WIB — [diagnosis] — measured live schema-version-1 snapshot and schema-version-2 diagnostic refresh distribution; identified stale copied snapshot wrapper as the publication blocker — diagnosis complete before code change.
 2026-12-13 10:48 WIB — [code] — changed snapshot systemd execution to the release-local validated wrapper and documented the no-stale-copy rule — lint, typecheck, and 76 tests pass.
 2026-12-13 10:48 WIB — [e2e] — ran production build and local endpoints against a schema-version-2 diagnostic snapshot — homepage repeat winners non-empty, token page 200, weekly 200, wallet valid 200 with evidence rows, invalid wallet 400.
+2026-12-13 12:38 WIB — [code] — rendered validated per-token evidence rows on wallet detail pages without repeating aggregate enrichment values — lint, typecheck, and 76 tests pass.
+2026-12-13 12:38 WIB — [e2e] — opened every homepage top-five qualified wallet locally against real schema-version-2 diagnostic data — wallet pages return 200 with 5, 3, 12, 3, and 4 evidence rows.
