@@ -12,12 +12,14 @@ const HERO_PHRASES = [
 export function HeroSection({
   sourceLabel,
   analysisWindow,
+  updatedLabel,
   walletsScreened,
   sampleAddress,
   onPrefillWallet,
 }: {
   sourceLabel: string;
   analysisWindow: string;
+  updatedLabel?: string;
   walletsScreened: number;
   sampleAddress: string | null;
   onPrefillWallet?: (address: string) => void;
@@ -52,7 +54,7 @@ export function HeroSection({
       <div className="hero-live-pill">
         <span className="live-dot" aria-hidden="true" />
         <span>
-          LIVE — {walletsScreened.toLocaleString("en-US")} wallets screened · {analysisWindow}
+          SNAPSHOT · {updatedLabel ?? sourceLabel} · {walletsScreened.toLocaleString("en-US")} wallets screened ({analysisWindow})
         </span>
       </div>
 

@@ -11,10 +11,8 @@ import { ApiPlayground } from "@/components/ApiPlayground";
 import { PricingSection } from "@/components/PricingSection";
 import {
   concentrationDistribution,
-  isWalletPnlStatisticalOutlier,
   labelCoverage,
   overlapEdges,
-  positivePnlOutlierThreshold,
   topTraderProfitShare,
 } from "@/lib/analytics";
 import { formatRealizedUsd, summarizeTopHoldersShare } from "@/lib/format";
@@ -289,7 +287,6 @@ export function Dashboard({
   tokenLogos?: Record<string, string>;
 }) {
   const hasData = snapshot.wallets.length > 0 || snapshot.tokens.length > 0;
-  const outlierThreshold = positivePnlOutlierThreshold(snapshot.wallets);
 
   const evidencePositiveCounts = new Map(
     snapshot.walletEvidence.map((entry) => [
@@ -401,6 +398,7 @@ export function Dashboard({
         <HeroSection
           sourceLabel={source}
           analysisWindow={snapshot.analysisWindow}
+          updatedLabel={updated}
           walletsScreened={snapshot.wallets.length}
           sampleAddress={
             topWallets[0]?.address ??
