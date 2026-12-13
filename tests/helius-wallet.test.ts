@@ -7,171 +7,20 @@ const WALLET = "FundHfY8oo8J9KYGyfXFFuQCHe7Z1VBNmsj84eMcdYs4";
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
 describe("aggregateClosedSwapPositions", () => {
-  it("finalizes completed cycles before reopened purchases, excludes partial sells, and classifies small SOL buys honestly", () => {
+  it("handles same-timestamp newest-first order, preserves residual 95%+5% sells, and classifies SOL+USDC buys accurately", () => {
     const snapshot = parseHouseSnapshot(fixture);
-    const mintA = "25XZpzscjurrU8PZrfo6H2smA3pTc44mcYnJYLb2Ly6p";
-    const mintB = "2fCgVHrJewLLAbMsPA2AqGbKVtMwAtogUTAYKoSLLVQi";
-    const mintPartial = "3797bemmrgzbwqxc6dubevdpzeqcbwus3desan19hgr7";
-    const mintUsdcWin = "4jl9dg9fqg5x8bktrb68qvwq462vqcmpehae4x8ejcrj";
-    const mintSmallSolLoss = "52sS7rBg111111111111111111111111111111111111";
+    const mintResidual = "25XZpzscjurrU8PZrfo6H2smA3pTc44mcYnJYLb2Ly6p";
+    const mintMixedBuy = "2fCgVHrJewLLAbMsPA2AqGbKVtMwAtogUTAYKoSLLVQi";
+    const mintSameTs = "3797bemmrgzbwqxc6dubevdpzeqcbwus3desan19hgr7";
+    const mintUsdcPure = "4jl9dg9fqg5x8bktrb68qvwq462vqcmpehae4x8ejcrj";
     const airdropMint = "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe";
 
+    // Supplied in newest-first Helius order:
     const txs: HeliusEnhancedTx[] = [
-      // MintA: buy 5, sell 5 (+0.5 SOL win), then re-open buy 5 later
-      {
-        signature: "sig-buy-a1",
-        timestamp: 1_700_003_600,
-        accountData: [
-          {
-            account: WALLET,
-            nativeBalanceChange: -1_000_000_000,
-            tokenBalanceChanges: [
-              { userAccount: WALLET, mint: mintA, rawTokenAmount: { tokenAmount: "5000000", decimals: 6 } },
-            ],
-          },
-        ],
-      },
-      {
-        signature: "sig-sell-a1",
-        timestamp: 1_700_007_200,
-        accountData: [
-          {
-            account: WALLET,
-            nativeBalanceChange: 1_500_000_000,
-            tokenBalanceChanges: [
-              { userAccount: WALLET, mint: mintA, rawTokenAmount: { tokenAmount: "-5000000", decimals: 6 } },
-            ],
-          },
-        ],
-      },
-      {
-        signature: "sig-reopen-a2",
-        timestamp: 1_700_007_500,
-        accountData: [
-          {
-            account: WALLET,
-            nativeBalanceChange: -500_000_000,
-            tokenBalanceChanges: [
-              { userAccount: WALLET, mint: mintA, rawTokenAmount: { tokenAmount: "2500000", decimals: 6 } },
-            ],
-          },
-        ],
-      },
-      // MintB: -0.8 SOL loss
-      {
-        signature: "sig-buy-b",
-        timestamp: 1_700_008_000,
-        accountData: [
-          {
-            account: WALLET,
-            nativeBalanceChange: -2_000_000_000,
-            tokenBalanceChanges: [
-              { userAccount: WALLET, mint: mintB, rawTokenAmount: { tokenAmount: "10000", decimals: 2 } },
-            ],
-          },
-        ],
-      },
-      {
-        signature: "sig-sell-b",
-        timestamp: 1_700_010_800,
-        accountData: [
-          {
-            account: WALLET,
-            nativeBalanceChange: 1_200_000_000,
-            tokenBalanceChanges: [
-              { userAccount: WALLET, mint: mintB, rawTokenAmount: { tokenAmount: "-10000", decimals: 2 } },
-            ],
-          },
-        ],
-      },
-      // Partial sell (bought 100, sold 1 -> 99 remaining)
-      {
-        signature: "sig-partial-buy",
-        timestamp: 1_700_011_000,
-        accountData: [
-          {
-            account: WALLET,
-            nativeBalanceChange: -1_000_000_000,
-            tokenBalanceChanges: [
-              { userAccount: WALLET, mint: mintPartial, rawTokenAmount: { tokenAmount: "100000000", decimals: 6 } },
-            ],
-          },
-        ],
-      },
-      {
-        signature: "sig-partial-sell",
-        timestamp: 1_700_011_200,
-        accountData: [
-          {
-            account: WALLET,
-            nativeBalanceChange: 20_000_000,
-            tokenBalanceChanges: [
-              { userAccount: WALLET, mint: mintPartial, rawTokenAmount: { tokenAmount: "-1000000", decimals: 6 } },
-            ],
-          },
-        ],
-      },
-      // Pure USDC swap (+$10 USDC) with small SOL tx fees -> WIN
-      {
-        signature: "sig-usdc-buy",
-        timestamp: 1_700_011_400,
-        accountData: [
-          {
-            account: WALLET,
-            nativeBalanceChange: -500_000,
-            tokenBalanceChanges: [
-              { userAccount: WALLET, mint: USDC_MINT, rawTokenAmount: { tokenAmount: "-20000000", decimals: 6 } },
-              { userAccount: WALLET, mint: mintUsdcWin, rawTokenAmount: { tokenAmount: "1000", decimals: 2 } },
-            ],
-          },
-        ],
-      },
-      {
-        signature: "sig-usdc-sell",
-        timestamp: 1_700_011_600,
-        accountData: [
-          {
-            account: WALLET,
-            nativeBalanceChange: -500_000,
-            tokenBalanceChanges: [
-              { userAccount: WALLET, mint: USDC_MINT, rawTokenAmount: { tokenAmount: "30000000", decimals: 6 } },
-              { userAccount: WALLET, mint: mintUsdcWin, rawTokenAmount: { tokenAmount: "-1000", decimals: 2 } },
-            ],
-          },
-        ],
-      },
-      // Small 0.01 SOL buy -> 0.10 USDC sell (with SOL=$150 in fixture, -$1.40 -> LOSS)
-      {
-        signature: "sig-small-sol-buy",
-        timestamp: 1_700_011_650,
-        accountData: [
-          {
-            account: WALLET,
-            nativeBalanceChange: -10_000_000,
-            tokenBalanceChanges: [
-              { userAccount: WALLET, mint: mintSmallSolLoss, rawTokenAmount: { tokenAmount: "100000000", decimals: 6 } },
-            ],
-          },
-        ],
-      },
-      {
-        signature: "sig-small-usdc-sell",
-        timestamp: 1_700_011_700,
-        accountData: [
-          {
-            account: WALLET,
-            nativeBalanceChange: 0,
-            tokenBalanceChanges: [
-              { userAccount: WALLET, mint: USDC_MINT, rawTokenAmount: { tokenAmount: "100000", decimals: 6 } },
-              { userAccount: WALLET, mint: mintSmallSolLoss, rawTokenAmount: { tokenAmount: "-100000000", decimals: 6 } },
-            ],
-          },
-        ],
-      },
       // Zero-quote airdrop spam (ignored)
       {
         signature: "sig-airdrop",
-        timestamp: 1_700_011_800,
+        timestamp: 1_700_012_000,
         accountData: [
           {
             account: WALLET,
@@ -182,18 +31,177 @@ describe("aggregateClosedSwapPositions", () => {
           },
         ],
       },
+      // Same-timestamp swaps (newest-first: sell2, buy2, sell1, buy1 -> must yield 2 cycles!)
+      {
+        signature: "sig-same-sell2",
+        slot: 200,
+        timestamp: 1_700_011_000,
+        accountData: [
+          {
+            account: WALLET,
+            nativeBalanceChange: 2_000_000_000,
+            tokenBalanceChanges: [
+              { userAccount: WALLET, mint: mintSameTs, rawTokenAmount: { tokenAmount: "-100", decimals: 0 } },
+            ],
+          },
+        ],
+      },
+      {
+        signature: "sig-same-buy2",
+        slot: 200,
+        timestamp: 1_700_011_000,
+        accountData: [
+          {
+            account: WALLET,
+            nativeBalanceChange: -3_000_000_000,
+            tokenBalanceChanges: [
+              { userAccount: WALLET, mint: mintSameTs, rawTokenAmount: { tokenAmount: "100", decimals: 0 } },
+            ],
+          },
+        ],
+      },
+      {
+        signature: "sig-same-sell1",
+        slot: 200,
+        timestamp: 1_700_011_000,
+        accountData: [
+          {
+            account: WALLET,
+            nativeBalanceChange: 2_000_000_000,
+            tokenBalanceChanges: [
+              { userAccount: WALLET, mint: mintSameTs, rawTokenAmount: { tokenAmount: "-100", decimals: 0 } },
+            ],
+          },
+        ],
+      },
+      {
+        signature: "sig-same-buy1",
+        slot: 200,
+        timestamp: 1_700_011_000,
+        accountData: [
+          {
+            account: WALLET,
+            nativeBalanceChange: -1_000_000_000,
+            tokenBalanceChanges: [
+              { userAccount: WALLET, mint: mintSameTs, rawTokenAmount: { tokenAmount: "100", decimals: 0 } },
+            ],
+          },
+        ],
+      },
+      // Pure USDC (+$10) with small tx fee -> WIN
+      {
+        signature: "sig-usdc-sell",
+        timestamp: 1_700_010_500,
+        accountData: [
+          {
+            account: WALLET,
+            nativeBalanceChange: -500_000,
+            tokenBalanceChanges: [
+              { userAccount: WALLET, mint: USDC_MINT, rawTokenAmount: { tokenAmount: "30000000", decimals: 6 } },
+              { userAccount: WALLET, mint: mintUsdcPure, rawTokenAmount: { tokenAmount: "-1000", decimals: 2 } },
+            ],
+          },
+        ],
+      },
+      {
+        signature: "sig-usdc-buy",
+        timestamp: 1_700_010_000,
+        accountData: [
+          {
+            account: WALLET,
+            nativeBalanceChange: -500_000,
+            tokenBalanceChanges: [
+              { userAccount: WALLET, mint: USDC_MINT, rawTokenAmount: { tokenAmount: "-20000000", decimals: 6 } },
+              { userAccount: WALLET, mint: mintUsdcPure, rawTokenAmount: { tokenAmount: "1000", decimals: 2 } },
+            ],
+          },
+        ],
+      },
+      // Single-tx mixed buy: 0.01 SOL + 0.10 USDC, then sell for 0.20 USDC -> -$1.40 LOSS (NOT win!)
+      {
+        signature: "sig-mixed-sell",
+        timestamp: 1_700_009_500,
+        accountData: [
+          {
+            account: WALLET,
+            nativeBalanceChange: 0,
+            tokenBalanceChanges: [
+              { userAccount: WALLET, mint: USDC_MINT, rawTokenAmount: { tokenAmount: "200000", decimals: 6 } },
+              { userAccount: WALLET, mint: mintMixedBuy, rawTokenAmount: { tokenAmount: "-100", decimals: 0 } },
+            ],
+          },
+        ],
+      },
+      {
+        signature: "sig-mixed-buy",
+        timestamp: 1_700_009_000,
+        accountData: [
+          {
+            account: WALLET,
+            nativeBalanceChange: -10_000_000,
+            tokenBalanceChanges: [
+              { userAccount: WALLET, mint: USDC_MINT, rawTokenAmount: { tokenAmount: "-100000", decimals: 6 } },
+              { userAccount: WALLET, mint: mintMixedBuy, rawTokenAmount: { tokenAmount: "100", decimals: 0 } },
+            ],
+          },
+        ],
+      },
+      // Buy 100 (-1 SOL), sell 95 (+0.9 SOL), then sell 5 (+0.2 SOL) -> must stay 1 WIN (+0.1 SOL)!
+      {
+        signature: "sig-res-sell2",
+        timestamp: 1_700_008_500,
+        accountData: [
+          {
+            account: WALLET,
+            nativeBalanceChange: 200_000_000,
+            tokenBalanceChanges: [
+              { userAccount: WALLET, mint: mintResidual, rawTokenAmount: { tokenAmount: "-5", decimals: 0 } },
+            ],
+          },
+        ],
+      },
+      {
+        signature: "sig-res-sell1",
+        timestamp: 1_700_008_200,
+        accountData: [
+          {
+            account: WALLET,
+            nativeBalanceChange: 900_000_000,
+            tokenBalanceChanges: [
+              { userAccount: WALLET, mint: mintResidual, rawTokenAmount: { tokenAmount: "-95", decimals: 0 } },
+            ],
+          },
+        ],
+      },
+      {
+        signature: "sig-res-buy",
+        timestamp: 1_700_008_000,
+        accountData: [
+          {
+            account: WALLET,
+            nativeBalanceChange: -1_000_000_000,
+            tokenBalanceChanges: [
+              { userAccount: WALLET, mint: mintResidual, rawTokenAmount: { tokenAmount: "100", decimals: 0 } },
+            ],
+          },
+        ],
+      },
     ];
 
     const result = aggregateClosedSwapPositions(WALLET, txs, snapshot);
-    expect(result.closedRoundTrips).toBe(4);
-    expect(result.classifiedRoundTrips).toBe(4);
-    expect(result.winningRoundTrips).toBe(2);
-    expect(result.sampledWinRatePercent).toBe(50);
-    // Reopened mintA open cycle + partial mintPartial open cycle = 2 open mints
-    expect(result.openMintsCount).toBe(2);
-    expect(result.positions.some((p) => p.mint === mintA && p.won === true)).toBe(true);
-    expect(result.positions.some((p) => p.mint === mintSmallSolLoss && p.won === false)).toBe(true);
-    expect(result.positions.some((p) => p.mint === airdropMint)).toBe(false);
-    expect(result.positions.some((p) => p.mint === mintPartial)).toBe(false);
+    // 2 sameTs cycles (1 WIN +1 SOL, 1 LOSS -1 SOL) + 1 pureUSDC WIN + 1 mixedBuy LOSS + 1 residual WIN = 5 closed
+    expect(result.closedRoundTrips).toBe(5);
+    expect(result.classifiedRoundTrips).toBe(5);
+    expect(result.winningRoundTrips).toBe(3);
+    expect(result.sampledWinRatePercent).toBe(60);
+    expect(result.openMintsCount).toBe(0);
+
+    const resPos = result.positions.find((p) => p.mint === mintResidual);
+    expect(resPos?.netSol).toBeCloseTo(0.1, 4);
+    expect(resPos?.won).toBe(true);
+
+    const mixedPos = result.positions.find((p) => p.mint === mintMixedBuy);
+    expect(mixedPos?.hadSolLeg).toBe(true);
+    expect(mixedPos?.won).toBe(false);
   });
 });

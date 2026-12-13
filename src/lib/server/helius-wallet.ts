@@ -15,8 +15,10 @@ const MAX_CACHE_ENTRIES = 200;
 const MAX_TX_PAGES = 2;
 const TX_PAGE_LIMIT = 100;
 const MIN_SOL_FLOW = 0.0005;
+const MIXED_SOL_CONSIDERATION_MIN = 0.005;
 const MIN_STABLE_FLOW = 0.05;
 const TX_FEE_TOLERANCE_SOL = 0.02;
+const EXACT_CLOSE_TOLERANCE = 1e-6;
 const INVENTORY_CLOSE_TOLERANCE = 0.05;
 
 export class HeliusConfigError extends Error {}
@@ -38,7 +40,10 @@ export interface HeliusAccountData {
 
 export interface HeliusEnhancedTx {
   signature?: string | null;
+  slot?: number | null;
   timestamp?: number | null;
+  fee?: number | null;
+  feePayer?: string | null;
   transactionError?: unknown;
   accountData?: HeliusAccountData[] | null;
 }
@@ -123,9 +128,32 @@ function classifyPositionOutcome(
   return null;
 }
 
+function finalizePosition(
+  mint: string,
+  acc: MintFlowAccumulator,
+  snapshotByMint: Map<string, HouseSnapshot["tokens"][number]>,
+  tokenLogos: Record<string, string>,
+  solUsdPrice: number | null,
+): RpcClosedPosition {
+  const tokenMeta = snapshotByMint.get(mint);
+  const symbol = tokenMeta?.symbol || `${mint.slice(0, 4)}…${mint.slice(-4)}`;
+  return {
+    mint,
+    symbol,
+    logoUrl: tokenLogos[mint] ?? null,
+    inSnapshot: Boolean(tokenMeta),
+    buys: acc.buys,
+    sells: acc.sells,
+    netSol: Number(acc.netSol.toFixed(6)),
+    netStableUsd: Number(acc.netStableUsd.toFixed(2)),
+    hadSolLeg: acc.hadSolLeg,
+    won: classifyPositionOutcome(acc, solUsdPrice),
+  };
+}
+
 /**
- * Pure aggregator extracting completed single-mint swap round-trips in chronological
- * order, finalizing each closed inventory cycle before tracking re-opened trades.
+ * Pure aggregator extracting completed single-mint swap round-trips in execution
+ * order, closing exact cycles eagerly and reconciling bounded dust residuals at end.
  */
 export function aggregateClosedSwapPositions(
   address: string,
@@ -165,9 +193,16 @@ export function aggregateClosedSwapPositions(
     }
   }
 
-  const chronological = [...txs].sort(
-    (a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0),
-  );
+  // Helius returns newest-first; sort ascending by timestamp, then slot, then reverse array index.
+  const chronological = txs
+    .map((tx, idx) => ({ tx, idx }))
+    .sort(
+      (a, b) =>
+        (a.tx.timestamp ?? 0) - (b.tx.timestamp ?? 0) ||
+        (a.tx.slot ?? 0) - (b.tx.slot ?? 0) ||
+        b.idx - a.idx,
+    )
+    .map((item) => item.tx);
 
   for (const tx of chronological) {
     if (tx.transactionError) continue;
@@ -198,8 +233,14 @@ export function aggregateClosedSwapPositions(
     if (tokenDeltas.size !== 1) continue;
     const [mint, tokenAmount] = [...tokenDeltas.entries()][0];
     const solDelta = solLamportsDelta / 1e9;
+    const nonFeeSolDelta =
+      tx.feePayer === address && typeof tx.fee === "number" && Number.isFinite(tx.fee)
+        ? solDelta + tx.fee / 1e9
+        : solDelta;
     const isStableSwapTx = Math.abs(stableUsdDelta) >= MIN_STABLE_FLOW;
-    const hasMeaningfulSolLeg = !isStableSwapTx && Math.abs(solDelta) >= MIN_SOL_FLOW;
+    const hasMeaningfulSolLeg =
+      (!isStableSwapTx && Math.abs(solDelta) >= MIN_SOL_FLOW) ||
+      Math.abs(nonFeeSolDelta) >= MIXED_SOL_CONSIDERATION_MIN;
     if (!isStableSwapTx && !hasMeaningfulSolLeg) continue;
 
     const existing = mintFlows.get(mint) ?? {
@@ -224,36 +265,42 @@ export function aggregateClosedSwapPositions(
       existing.soldQty += Math.abs(tokenAmount);
     }
 
-    const cycleClosed =
+    const exactCycleClosed =
       existing.buys > 0 &&
       existing.sells > 0 &&
       existing.boughtQty > 0 &&
       existing.hadQuoteFlow &&
       Math.abs(existing.boughtQty - existing.soldQty) <=
-        existing.boughtQty * INVENTORY_CLOSE_TOLERANCE;
+        existing.boughtQty * EXACT_CLOSE_TOLERANCE;
 
-    if (cycleClosed) {
-      const tokenMeta = snapshotByMint.get(mint);
-      const symbol = tokenMeta?.symbol || `${mint.slice(0, 4)}…${mint.slice(-4)}`;
-      closed.push({
-        mint,
-        symbol,
-        logoUrl: tokenLogos[mint] ?? null,
-        inSnapshot: Boolean(tokenMeta),
-        buys: existing.buys,
-        sells: existing.sells,
-        netSol: Number(existing.netSol.toFixed(6)),
-        netStableUsd: Number(existing.netStableUsd.toFixed(2)),
-        hadSolLeg: existing.hadSolLeg,
-        won: classifyPositionOutcome(existing, solUsdPrice),
-      });
+    if (exactCycleClosed) {
+      closed.push(
+        finalizePosition(mint, existing, snapshotByMint, tokenLogos, solUsdPrice),
+      );
       mintFlows.delete(mint);
     } else {
       mintFlows.set(mint, existing);
     }
   }
 
-  const openMintsCount = mintFlows.size;
+  let openMintsCount = 0;
+  for (const [mint, acc] of mintFlows.entries()) {
+    const approxClosed =
+      acc.buys > 0 &&
+      acc.sells > 0 &&
+      acc.boughtQty > 0 &&
+      acc.hadQuoteFlow &&
+      Math.abs(acc.boughtQty - acc.soldQty) <=
+        acc.boughtQty * INVENTORY_CLOSE_TOLERANCE;
+
+    if (approxClosed) {
+      closed.push(
+        finalizePosition(mint, acc, snapshotByMint, tokenLogos, solUsdPrice),
+      );
+    } else {
+      openMintsCount += 1;
+    }
+  }
 
   closed.sort(
     (a, b) =>
