@@ -182,7 +182,7 @@ export function WalletVerdictCard({ snapshot }: { snapshot: WalletVerdictSnapsho
                 ? ` (raw PnL rank #${numberFormatter.format(snapshot.rank)} of ${numberFormatter.format(snapshot.totalWallets)} total records — rows ahead hold only 1–2 tokens or 32 >$1M outliers excluded)`
                 : ""}
               . CoinGecko aggregate rows do not pair counterparty losses, so use
-              the on-demand Helius RPC check below to verify multi-swap win rate.
+              the on-demand Solana RPC check below to verify multi-swap win rate.
             </>
           ) : (
             <>
@@ -193,7 +193,7 @@ export function WalletVerdictCard({ snapshot }: { snapshot: WalletVerdictSnapsho
                 ? ` (ranked #${numberFormatter.format(snapshot.rank)} of ${numberFormatter.format(snapshot.totalWallets)} screened wallets)`
                 : ""}
               . Counterparty user-loss pairing is not recorded in CoinGecko
-              aggregate rows — use the Helius RPC check below for live swap history.
+              aggregate rows — use the Solana RPC check below for live swap history.
             </>
           )}
         </p>
@@ -618,7 +618,7 @@ export function Dashboard({
               <p>
                 CoinGecko supplies Solana pool context, prices, OHLCV paths, and
                 top-trader profit rows. Counterparty losses are not paired on snapshot
-                rows, so win rate stays unavailable until live Helius RPC verification.
+                rows, so multi-swap win rate is verified on demand via Solana RPC.
               </p>
             </div>
             <div>

@@ -27,7 +27,7 @@ export const HOUSE_PRICING_TIERS: readonly HousePricingTier[] = [
     features: [
       "Public repeat-winner & overlap JSON",
       "Read-only /api/wallet/check & share cards",
-      "On-demand Helius RPC wallet check",
+      "On-demand Solana RPC wallet check",
       "TypeScript SDK & stdio MCP access",
     ],
     ctaLabel: "Mint Free API Key →",
