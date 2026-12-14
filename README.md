@@ -1,195 +1,336 @@
-# The House
+<div align="center">
 
-[![CI](https://img.shields.io/badge/CI-offline%20fixture%20only-2f6f5e)](#testing-and-ci)
-[![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org/)
-[![Solana](https://img.shields.io/badge/Solana-read--only-9945ff)](https://solana.com/)
+<h1>The House</h1>
 
-> **The House finds repeat winners across Solana tokens and checks whether a wallet's recorded losses overlap with their realized gains.**
+<p><strong>Read-only Solana repeat-winner and exit-liquidity forensics — separating persistent multi-token winners from single-token luck, automation bots, and statistical outliers.</strong></p>
 
-![The House dashboard](docs/assets/the-house-dashboard.png)
+<p>
+  <a href="https://the-house.sieralabs.com"><img src="https://img.shields.io/badge/Live_App-the--house.sieralabs.com-ff9640?style=for-the-badge" alt="Live App" /></a>
+  <a href="https://the-house.sieralabs.com/dashboard"><img src="https://img.shields.io/badge/Console-SIWS_%2B_USDC_Billing-9945FF?style=for-the-badge" alt="API Dashboard" /></a>
+  <a href="https://the-house.sieralabs.com/api/docs"><img src="https://img.shields.io/badge/OpenAPI-Swagger_3.0.3-8fbf8f?style=for-the-badge" alt="Swagger UI" /></a>
+  <a href="https://the-house.sieralabs.com/pitch"><img src="https://img.shields.io/badge/Deck-10--Slide_Pitch-ff9640?style=for-the-badge" alt="Pitch Deck" /></a>
+</p>
 
-![The House banner](docs/assets/the-house-banner.svg)
+<p>
+  <a href="https://www.coingecko.com/en/api"><img src="https://img.shields.io/badge/Data-CoinGecko_Onchain_API-8DC63F?style=flat-square&logo=coingecko&logoColor=white" alt="CoinGecko API" /></a>
+  <a href="https://solana.com"><img src="https://img.shields.io/badge/Solana-Mainnet_USDC_%2B_Helius_RPC-9945FF?style=flat-square&logo=solana&logoColor=white" alt="Solana" /></a>
+  <a href="https://superteam.fun"><img src="https://img.shields.io/badge/Track-Superteam_x_CoinGecko_Analytics-ff9640?style=flat-square" alt="Superteam x CoinGecko Analytics Track" /></a>
+  <a href="#testing-and-ci"><img src="https://img.shields.io/badge/Tests-123_Vitest_%2B_2_Node_Passing-10b981?style=flat-square" alt="Tests Passing" /></a>
+  <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-16_+_TypeScript-3178c6?style=flat-square&logo=next.js&logoColor=white" alt="Next.js 16" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow?style=flat-square" alt="License: MIT" /></a>
+</p>
 
-## What it does
+<p>
+  <a href="https://the-house.sieralabs.com">Live App</a> ·
+  <a href="#snapshot-benchmarks">Snapshot Benchmarks</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#how-coingecko-api-is-used">CoinGecko Pipeline</a> ·
+  <a href="#how-solana-is-used">Solana &amp; Helius RPC</a> ·
+  <a href="#business-model--api-tiers">API &amp; Pricing</a> ·
+  <a href="#typescript-sdk--mcp-server">SDK &amp; MCP</a> ·
+  <a href="#setup-from-zero">Local Setup</a>
+</p>
 
-The House presents a read-only snapshot of wallets, token context, and wallet evidence for a stated analysis window. It ranks the wallets present in the snapshot, shows the evidence rows behind the pattern, and lets a visitor check a canonical Solana address against that same snapshot.
+</div>
 
-The app does not sign transactions, request private keys, infer missing PnL, or provide a buy or copy-trading signal. A result is only as complete as the snapshot that produced it.
+---
 
-**Demo video:** The repository includes the runnable demo flow below. A hosted video URL is intentionally omitted until an approved recording exists.
+> *"Paste any canonical Solana wallet before you become exit liquidity. The House screens bounded 30-day CoinGecko pool cohorts (`N >= 3` positive tokens), excludes automation bots and `Q3 + 3×IQR` statistical outliers, and audits closed swap round-trips directly on Helius RPC only when clicked."*
 
-## Local setup
+Built by **SIERA Labs** for the **Superteam × CoinGecko Analytics Track**, **The House** turns bounded CoinGecko Onchain pool and top-trader snapshots into an auditable research terminal — complete with entity-overlap graphs, per-token concentration breakdowns, on-click Helius closed-swap win-rate audits, interactive OpenAPI / Swagger specs, workspace SDK & MCP server packages, Ed25519 SIWS authentication, and Mainnet SPL USDC API billing.
 
-Requirements: Node.js >=22.12.0 and npm. The snapshot runner uses native `--experimental-strip-types` support, and the current Vitest/Rolldown toolchain requires Node 22.12 or newer.
+| Research Capability | Standard DEX Trackers | Copy-Trade / Signal Bots | The House (SIERA Labs) |
+| :--- | :--- | :--- | :--- |
+| **Multi-Token Persistence** | Ranks single-token leaderboard hits | Cherry-picks isolated high-ROI screenshots | Requires **`N >= 3` distinct positive mints** plus positive aggregate PnL across covered pools |
+| **Bot & Outlier Hygiene** | Mixes MEV, routers, and survivorship spikes | Inflates average returns with extreme outliers | Filters tagged infrastructure/automation rows and withholds **`> Q3 + 3×IQR`** statistical outliers (`32` wallets) |
+| **Win-Rate Integrity** | Claims unverified win percentages from profit-only feeds | Fabricates missing denominator outcomes | Keeps snapshot `winRatePercent: null`; audits closed swap round-trips **on click via Helius RPC** |
+| **Gap & Boundary Disclosure** | Silently drops failed endpoints | Hides missing token history | Declares exact partial coverage (`257/300` OHLCV, `0/300` House-sold kept `null`) on snapshot read endpoints (`GET /api/watchlist`, `/api/tokens`, `/api/weekly`, `/api/wallet/:address`) |
+| **Programmatic Access** | Unversioned web scraping | Closed paywalls or Telegram-only alerts | OpenAPI 3.0.3 (`/api/docs`), `/dashboard` SIWS + USDC API keys, typed SDK, and stdio MCP server |
+
+---
+
+## Snapshot Benchmarks
+
+Figures below record the point-in-time historical schema-version-2 CoinGecko snapshot captured on **December 13, 2026** (`generatedAt: 2026-12-13T06:10:18.547Z`, `30 days` analysis window); query [`/api/weekly`](https://the-house.sieralabs.com/api/weekly) and [`/api/watchlist`](https://the-house.sieralabs.com/api/watchlist) for the latest refresh served by [`the-house.sieralabs.com`](https://the-house.sieralabs.com):
+
+| Metric | Captured Value (Dec 13, 2026) | Scope & Source |
+| :--- | :--- | :--- |
+| **Wallets Screened** | `9,386` wallet records across `300` pools | `340` Solana pool candidates across `17` CoinGecko pages (`candidateCount: 340`, `validatedTokenCount: 300`; `/api/weekly`) |
+| **Qualified Repeat Winners (`N >= 3`)** | `521` wallets | `>= 3` distinct positive-PnL tokens with positive aggregate PnL (`/api/watchlist`, `totalQualified: 521`) |
+| **Statistical Outliers Withheld** | `32` wallets (`> Q3 + 3×IQR`, `$5,365` cutoff) | Excluded from rankings and public verdicts pending independent verification (`/api/watchlist`, `/weekly`) |
+| **#01 Repeat Winner (Recurrence)** | [`proj...k416`](https://the-house.sieralabs.com/wallet/projjosVCPQH49d5em7VYS7fJZzaqKixqKtus7yk416) — `36` positive tokens, `$1,487.73` PnL | Raw PnL rank `#983` (`0.3%` top-trader profit share; `36` validated evidence rows in snapshot) |
+| **Entity Overlap Graph** | `15,756` shared wallet-to-wallet links | Pairwise edges across qualified repeat winners sharing validated Solana token mints (`#workspace`) |
+| **Token Context Coverage** | `257/300` OHLCV paths · `255/300` top-holder snapshots | Missing pools declared explicitly (`43` OHLCV gaps, `45` holder gaps: `43` endpoint unavailable + `2` missing holder evidence, `20` tokens had bot/router rows filtered; `House-sold` `0/300` kept `null`) |
+
+> **Fixture-First Safety:** Local clones, tests, and PR CI never require live CoinGecko or Helius credentials — when `SNAPSHOT_PATH` is unset, the server checks `/var/lib/the-house/snapshots/latest.json` and automatically falls back to the checked-in fixture [`src/data/snapshot.ts`](src/data/snapshot.ts) (`11111111111111111111111111111111`) whenever that file is absent or invalid (set `SNAPSHOT_PATH=/nonexistent` to force fixture mode if a runtime file already exists at the default path).
+
+---
+
+## Live Surfaces
+
+| Surface | Route / URL | Purpose |
+| :--- | :--- | :--- |
+| **Investigation Workspace** | [`the-house.sieralabs.com`](https://the-house.sieralabs.com) | Hero Three.js cluster visual, Verified Proof #01 card, 3-panel Repeat-Winner Watchlist + Overlap Graph + Concentration Donut, Token Directory, API Playground & Pricing |
+| **Wallet Forensic Verdict** | [`/wallet/[address]`](https://the-house.sieralabs.com/wallet/projjosVCPQH49d5em7VYS7fJZzaqKixqKtus7yk416) | Rank decomposition (`Recurrence #` vs `Raw PnL #`), per-token realized PnL ledger, and **on-click Live Solana RPC swap audit** |
+| **Token Evidence View** | [`/token/[mint]`](https://the-house.sieralabs.com/token/12rs7VjWEov78pu3fJGiV9wc6Ahev7RTUu8VwwzU5Ej4) | Provider USD price, 24h change (outlier-capped), top-holder share, holder snapshots & OHLCV path |
+| **Weekly Report** | [`/weekly`](https://the-house.sieralabs.com/weekly) | Current window metrics, computed `Q3 + 3×IQR` cutoff, top-10 repeat winners, and explicit coverage gaps |
+| **Methodology & Bounds** | [`/methodology`](https://the-house.sieralabs.com/methodology) | Qualification thresholds (`N = 2, 3, 5`), statistical outlier filtering, and strict honesty boundaries |
+| **Handbook & OpenAPI Specs** | [`/docs`](https://the-house.sieralabs.com/docs) · [`/api/docs`](https://the-house.sieralabs.com/api/docs) · [`/api/docs/json`](https://the-house.sieralabs.com/api/docs/json) | Searchable handbook, interactive Swagger UI (*Try it out* enabled), and OpenAPI 3.0.3 JSON document |
+| **SDK & MCP Reference** | [`/sdk-mcp`](https://the-house.sieralabs.com/sdk-mcp) | Workspace TypeScript SDK (`@sieralabsthehouse/sdk`), stdio MCP server (`@sieralabsthehouse/mcp`), and live Playground |
+| **API Key & USDC Console** | [`/dashboard`](https://the-house.sieralabs.com/dashboard) · [`/pricing`](https://the-house.sieralabs.com/pricing) | Passwordless Ed25519 SIWS login (Solflare / Phantom), self-serve API key workspace, 14-day Pro Trial, and Mainnet SPL USDC checkout |
+| **Interactive Pitch Deck** | [`/pitch`](https://the-house.sieralabs.com/pitch) | Fixed 16:9 10-slide architecture & hackathon presentation deck |
+| **Service Health Probe** | [`/api/health`](https://the-house.sieralabs.com/api/health) | Snapshot availability, `generatedAt`, and active `source` telemetry |
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%">
+      <a href="docs/screenshots/01-hero-proof.png"><img src="docs/screenshots/01-hero-proof.png" alt="The House Hero and Verified Snapshot Proof" /></a>
+      <br /><sub><strong>1. Hero &amp; Verified Snapshot Proof Card</strong> — Instant wallet lookup bar backed by real cohort proof (<code>proj...k416</code>, <code>521</code> qualified wallets of <code>9,386</code> screened) and explicit profit-row disclosure.</sub>
+    </td>
+    <td width="50%">
+      <a href="docs/screenshots/02-workspace-network.png"><img src="docs/screenshots/02-workspace-network.png" alt="Solana 3-Panel Investigation Workspace" /></a>
+      <br /><sub><strong>2. 3-Panel Investigation Workspace</strong> — Sortable Repeat-Winner Watchlist (by recurrence or PnL), interactive <code>15,756</code>-link Entity Overlap Network, and <code>300</code>-token Concentration Matrix (20/page).</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <a href="docs/screenshots/03-wallet-verdict-rpc.png"><img src="docs/screenshots/03-wallet-verdict-rpc.png" alt="Wallet Verdict and On-Click Solana RPC Panel" /></a>
+      <br /><sub><strong>3. Wallet Verdict &amp; On-Click Live RPC Audit</strong> — Full rank context (<code>#1</code> recurrence vs raw <code>#983</code>), on-demand Helius round-trip audit trigger, and aligned mint-tagged token ledger.</sub>
+    </td>
+    <td width="50%">
+      <a href="docs/screenshots/04-dashboard-console.png"><img src="docs/screenshots/04-dashboard-console.png" alt="Developer Console and Mainnet USDC Billing" /></a>
+      <br /><sub><strong>4. API Keys Console &amp; Live Playground</strong> — Solflare / Phantom Ed25519 SIWS login, quota-metered <code>th_live_...</code> keys, Mainnet USDC checkout, and built-in Playground tester.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## How CoinGecko API is Used
+
+CoinGecko Pro Onchain API powers offline snapshot builds ([`src/lib/server/coingecko.ts`](src/lib/server/coingecko.ts), [`src/lib/server/live-snapshot.ts`](src/lib/server/live-snapshot.ts)) run by operators outside PR CI. The runtime web app serves only validated snapshots and never exposes `COINGECKO_API_KEY` to browsers or executes live CoinGecko calls on public GET requests:
+
+| Pipeline Stage | Allowlisted CoinGecko Endpoint | Purpose & Guardrails |
+| :--- | :--- | :--- |
+| **1. Solana Pool Discovery** | `GET /api/v3/onchain/pools/megafilter` (fallback `GET /api/v3/onchain/networks/{network}/pools`) | Discovers a bounded Solana universe (`MAX_UNIVERSE_LIMIT = 300` validated mints, max `20` pages via `COINGECKO_MAX_PAGES`). |
+| **2. Top-Trader Evidence** | `GET /api/v3/onchain/networks/{network}/tokens/{token}/top_traders` (`traders=max`, `sort=realized_pnl_usd_desc`, `include_address_label=true`) | Pulls top-trader profit rows per token and filters infrastructure/automated account labels (`20` tokens trimmed in active snapshot). |
+| **3. Bounded Wallet Enrichment** | `GET /api/v3/onchain/wallets/{address}/pnl` & `GET /api/v3/onchain/networks/{network}/wallets/{address}/trades` | Optional enrichment across up to `25` observed wallets (`ENRICH_WALLETS=0` disables for offline/fast replays). |
+| **4. Token Market & Holder Context** | `.../ohlcv/{timeframe}`, `.../top_holders`, `.../holders_chart` | Supplies token prices, 24h changes, candle paths (`257/300`), and top-holder share summaries (`255/300`); unavailable endpoints stay explicit gaps. |
+| **5. Security & Budget Controls** | Server header `x-cg-pro-api-key` | Enforces HTTPS origin lock, path allowlist, `10s` default timeout (`<= 30s`), `MAX_CONCURRENCY = 8`, `MAX_RETRIES = 2`, and `HARD_CALL_BUDGET = 5000` (`CoinGeckoRefreshBudget`) with redacted error output. |
+
+---
+
+## How Solana is Used
+
+Solana powers canonical address validation, on-click live swap win-rate verification, zero-gas wallet authentication, and Mainnet USDC API settlement:
+
+1. **On-Click Live Swap Win-Rate Verification ([`src/lib/server/helius-wallet.ts`](src/lib/server/helius-wallet.ts)):**
+   - Snapshot rows lack losing-swap denominators, so snapshot `winRatePercent` remains `null`.
+   - Clicking **Check live RPC win rate →** (`POST /api/wallet/rpc`) triggers a quota-bounded Helius scan **only on demand** (`getBalance`, `getTokenAccountsByOwner` across SPL Token & Token-2022, and up to `2` pages × `100` transactions from `https://api-mainnet.helius-rpc.com/v0/addresses/{address}/transactions` with `12s` timeout).
+   - `aggregateClosedSwapPositions` pairs closed token round-trips against `WSOL`, `USDC`, and `USDT`, computes `sampledWinRatePercent`, and caches responses in memory for `5 minutes` (`MAX_CACHE_ENTRIES = 200`).
+
+2. **Ed25519 SIWS & Mainnet SPL USDC Billing ([`src/lib/server/billing/`](src/lib/server/billing/keystore.ts)):**
+   - **Zero-Password Sessions:** `POST /api/billing/auth/challenge` → `verify` authenticates **Solflare** / **Phantom** wallets via Node Ed25519 signature verification ([`ed25519.ts`](src/lib/server/billing/ed25519.ts)) and sets an `HttpOnly` `house_billing_session` cookie.
+   - **Mainnet-Beta SPL USDC Checkout:** Upgrades build a client-signed transfer for **Mainnet USDC (`EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, 6 decimals)** with `CreateAssociatedTokenAccountIdempotent` + `TransferChecked` + unique Memo (`th:<intent_suffix>`) paid to treasury [`283KaftTNJVVi1SX8JzGhK61L6e5AiUGXvdzte4mafsK`](https://solscan.io/account/283KaftTNJVVi1SX8JzGhK61L6e5AiUGXvdzte4mafsK).
+   - **Strict Receipt Verification ([`usdc-verify.ts`](src/lib/server/billing/usdc-verify.ts)):** Verifies transactions on Solana RPC at `confirmed` commitment, checking sender signature, exact `expectedMemo`, net treasury ATA balance delta, and single-use tx signature replay protection before upgrading active keys.
+
+---
+
+## Business Model & API Tiers
+
+Interactive lookup on `/` stays free and read-only as a public research wedge; automated desks, wallets, and MCP agents provision metered `th_live_...` keys in **`/dashboard`** backed by SQLite usage accounting ([`keystore.ts`](src/lib/server/billing/keystore.ts), [`meter.ts`](src/lib/server/billing/meter.ts)):
+
+| Tier (`ApiTierId`) | Price | Rate Limit | Monthly Quota | Activation Method |
+| :--- | :--- | :--- | :--- | :--- |
+| **Explorer (`explorer`)** | `0 USDC` | `30 RPM` | `10,000 / month` | Instant self-serve key via Solflare / Phantom SIWS (`max 5 active keys/wallet`) |
+| **Pro 14-Day Trial (`pro_trial`)** | `0 USDC` (14 days) | `300 RPM` | `50,000 / month` | Wallet-gated instant trial activation in `/dashboard` |
+| **Pro API (`pro`)** | `10 USDC` (30 days) | `300 RPM` | `100,000 / month` | Mainnet SPL USDC transfer verified on-chain (upgrades active wallet keys) |
+| **Institutional (`institutional`)** | `50 USDC` (30 days) | `1,500 RPM` | `2,000,000 / month` | Mainnet SPL USDC transfer verified on-chain |
+
+Successful API-key responses on metered endpoints (`GET /api/watchlist`, `/api/tokens`, `/api/weekly`, `/api/wallet/:address`) return `X-House-Tier`, `X-House-Key-Prefix`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-Monthly-Quota`, and `X-Monthly-Usage`; anonymous calls return only `X-House-Tier: public-anonymous`, and authentication or quota error responses omit these metering headers.
+
+### Quick REST Examples
 
 ```bash
-git clone <repository-url>
+# Public health check
+curl -sS "https://the-house.sieralabs.com/api/health"
+
+# Qualified repeat-winner watchlist (optional X-API-Key header)
+curl -sS -i -H "X-API-Key: th_live_YOUR_KEY" \
+  "https://the-house.sieralabs.com/api/watchlist?limit=5&sort=recurrence"
+
+# Single wallet forensic check (read-only snapshot match)
+curl -sS -X POST "https://the-house.sieralabs.com/api/wallet/check" \
+  -H "content-type: application/json" \
+  -d '{"address":"projjosVCPQH49d5em7VYS7fJZzaqKixqKtus7yk416"}'
+```
+
+---
+
+## TypeScript SDK & MCP Server
+
+The repository ships two workspace packages built directly from TypeScript source (they are **not published to the public npm registry** yet, so build them locally from the repo root):
+
+- [`sdk/`](sdk/) (`@sieralabsthehouse/sdk`) — Typed `HouseClient` and `createHouseClient` ([`sdk/README.md`](sdk/README.md)) wrapping `watchlist()`, `tokens()`, `weekly()`, and `wallet(address)` with `https://the-house.sieralabs.com` as default base URL.
+- [`mcp/`](mcp/) (`@sieralabsthehouse/mcp`) — Newline-delimited JSON-RPC stdio server (`the-house-mcp`, [`mcp/README.md`](mcp/README.md)) supporting MCP `2025-06-18` & `2024-11-05` with 4 read-only tools: `watchlist`, `tokens`, `weekly`, and `wallet`.
+
+### Build & Run from Source
+
+```bash
+npm ci
+npm run sdk:build
+npm run mcp:build
+
+# Run the live SDK example against the-house.sieralabs.com
+npm --prefix sdk run example
+```
+
+Stdio MCP client configuration:
+
+```json
+{
+  "mcpServers": {
+    "the-house": {
+      "command": "node",
+      "args": ["/path/to/the-house/mcp/dist/index.js"],
+      "env": {
+        "HOUSE_BASE_URL": "https://the-house.sieralabs.com"
+      }
+    }
+  }
+}
+```
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Offline["Operator Refresh (Outside PR CI)"]
+    CG["CoinGecko Pro Onchain API"] -->|"Megafilter + Top Traders + OHLCV"| Job["scripts/run-snapshot.mts"]
+    Job -->|"Schema v2 Validator + flock"| File["latest.json (or src/data/snapshot.ts)"]
+  end
+
+  subgraph Web["Next.js 16 App Router (:3011)"]
+    File -->|"Read-only Parse"| API["REST API + OpenAPI 3.0.3 (/api/*)"]
+    API --> UI["Workspace / Wallet / Token / Docs / Pitch"]
+    API -->|"Built Packages"| Clients["@sieralabsthehouse/sdk & /mcp"]
+    KS["SQLite Keystore + Billing Meter"] --> API
+  end
+
+  subgraph Solana["On-Demand & Billing Solana Flows"]
+    UI -->|"On-Click POST /api/wallet/rpc"| Helius["Helius JSON-RPC & Enhanced Txs"]
+    UI -->|"Ed25519 SIWS + USDC Intent"| Mainnet["Solana Mainnet USDC Verification"]
+    Mainnet --> KS
+  end
+```
+
+```text
+the-house/
+├── src/
+│   ├── app/
+│   │   ├── page.tsx                         # Investigation workspace homepage
+│   │   ├── weekly/page.tsx                  # Bounded window summary & coverage gaps
+│   │   ├── methodology/page.tsx             # Qualification criteria, sensitivity & bounds
+│   │   ├── docs/                            # Technical Handbook + docs.css
+│   │   ├── sdk-mcp/                         # SDK & MCP interactive hub
+│   │   ├── pitch/                           # 10-slide 16:9 interactive pitch deck
+│   │   ├── pricing/ & dashboard/            # Tiers overview, SIWS login, API key & USDC checkout
+│   │   ├── wallet/[address]/ & token/[mint]/# Wallet verdict/RPC audit & token drill-downs
+│   │   └── api/                             # watchlist, tokens, weekly, wallet/*, billing/*, docs, health
+│   ├── components/                          # HeroThreeCanvas, InvestigationWorkspace, BillingConsole, ApiPlayground
+│   ├── data/snapshot.ts                     # Checked-in offline fallback fixture
+│   └── lib/
+│       ├── analytics.ts & pipeline/         # Deduplication, N>=3 ranking, overlap graph, Q3+3×IQR cutoff
+│       └── server/                          # coingecko.ts, live-snapshot.ts, helius-wallet.ts, billing/*
+├── sdk/                                     # @sieralabsthehouse/sdk source & live example
+├── mcp/                                     # @sieralabsthehouse/mcp stdio JSON-RPC server
+├── scripts/                                 # run-snapshot.mts, validate-snapshot.mts, monitor-snapshot.mjs, e2e-smoke.mjs
+├── deploy/                                  # systemd unit templates (web, snapshot timer, monitor timer)
+└── tests/                                   # 17 Vitest suites (123 tests) + 2 Node security smoke tests
+```
+
+---
+
+## Setup from Zero
+
+Requirements: **Node.js `^22.13.0 || >=23.4.0`** (or `>=22.12.0` / `23.0–23.3` with `NODE_OPTIONS="--experimental-sqlite"` for the SQLite billing keystore) and **npm** (`run-snapshot.mts` uses native `--experimental-strip-types`).
+
+```bash
+git clone https://github.com/sieralabs/the-house.git
 cd the-house
 npm ci
 cp .env.example .env
 npm run dev
 ```
 
-Open <http://localhost:3000>. The app uses the checked-in fixture when `SNAPSHOT_PATH` is unset or when the configured snapshot is missing or invalid. The fixture address shown by the UI is `11111111111111111111111111111111`.
+Open <http://localhost:3000>. With `COINGECKO_API_KEY` empty and no valid snapshot file at `SNAPSHOT_PATH` (default `/var/lib/the-house/snapshots/latest.json`), the app serves the checked-in fixture (`11111111111111111111111111111111`); pass `SNAPSHOT_PATH=/nonexistent` to force fixture mode when a local snapshot already exists. See [`.env.example`](.env.example) for server-only `COINGECKO_API_KEY`, `WALLET_SIGNIN_SECRET`, and `SNAPSHOT_PATH` variables.
 
-`.env.example` contains names and safe defaults only. Copy it to `.env` for local configuration, keep real credentials out of Git, and never expose `COINGECKO_API_KEY` through a `NEXT_PUBLIC_*` variable. Fixture-only development does not need a CoinGecko key.
-
-For a local Docker run:
+Local Docker smoke run:
 
 ```bash
 cp .env.example .env
 mkdir -p var/lib/the-house/snapshots
-docker compose up --build
-curl --fail http://127.0.0.1:3000/api/health
+SNAPSHOT_DIR=./var/lib/the-house/snapshots docker compose up -d --build
+until curl --fail --silent http://127.0.0.1:3000/api/health; do sleep 1; done
 ```
 
-The app reads `SNAPSHOT_PATH`, which defaults to `/var/lib/the-house/snapshots/latest.json`. Runtime snapshots are not committed.
-
-## Architecture
-
-```text
-Browser
-  ├─ Next.js dashboard and wallet-check form
-  └─ POST /api/wallet/check
-          │
-          ▼
-  Snapshot loader
-  ├─ valid JSON at SNAPSHOT_PATH → parsed snapshot
-  └─ missing or invalid file      → checked-in fixture
-          │
-          ├─ GET /api/health
-          └─ read-only UI metrics, wallet evidence, and verdict
-
-Operator-run snapshot job (outside PR CI)
-  └─ optional CoinGecko request → validated latest.json
-```
-
-The main routes are:
-
-- `/` renders the dashboard from the loaded snapshot.
-- `/weekly` renders the latest evidence report and coverage gaps without inventing week-over-week history.
-- `/wallet/[address]` renders a shareable read-only wallet card.
-- `GET /api/health` reports snapshot availability, source, and generation time.
-- `POST /api/wallet/check` accepts `{ "address": "..." }`, validates the address, and returns `qualified-exit-liquidity`, `not-qualified`, or `insufficient-data`.
-
-The contract parser rejects malformed snapshot fields instead of coercing them. The loader falls back to the fixture when a runtime snapshot cannot be parsed.
-
-## Public read API, SDK, and MCP
-
-The public API is read-only and serves the already loaded snapshot; it does not call CoinGecko or another provider at request time. Every response carries `generatedAt`, `source`, `analysisWindow`, and `coverage`.
-
-- `GET /api/watchlist` returns the qualified repeat-winner rows shown on the homepage.
-- `GET /api/tokens` supports `search`, `page`, and `pageSize` and reports token evidence coverage counts.
-- `GET /api/weekly` returns the weekly evidence report data and summarized coverage gaps.
-- `GET /api/wallet/<address>` returns wallet ranking state, verdict, and validated per-token evidence rows.
-
-`winRatePercent` is always `null` in public API responses because the current snapshot does not support a complete per-wallet outcome denominator. Token evidence is partial and must be rendered honestly; in the 13 December 2026 schema-version-2 snapshot, House-sold coverage is `0/300`, so clients must not infer or fabricate that metric.
-
-The typed TypeScript client lives in [`sdk/`](sdk/) as `@sieralabsthehouse/sdk`. It defaults to `https://the-house.sieralabs.com` and exposes `watchlist()`, `tokens()`, `weekly()`, and `wallet(address)` methods. Build it with `npm run sdk:build`; see [`sdk/README.md`](sdk/README.md) for the live example.
-
-The stdio MCP server lives in [`mcp/`](mcp/) as `@sieralabsthehouse/mcp`. It answers `initialize` and `tools/list` and exposes read-only `watchlist`, `tokens`, `weekly`, and `wallet` tools. Build it with `npm run mcp:build`; see [`mcp/README.md`](mcp/README.md) for client configuration. The published package metadata contains no `workspace:*` dependency. The `/sdk-mcp` page in the app summarizes the same public interfaces and their evidence limits.
-
-## CoinGecko API usage
-
-CoinGecko Onchain is the live ingestion source for an operator-run snapshot refresh. The server client allowlists these HTTPS endpoints:
-
-- `/api/v3/onchain/pools/megafilter` and network pool lists for a bounded Solana token universe.
-- `/api/v3/onchain/networks/{network}/tokens/{token}/top_traders` for repeat-winner evidence.
-- `/api/v3/onchain/wallets/{address}/pnl` and `/api/v3/onchain/networks/{network}/wallets/{address}/trades` for the read-only wallet flow.
-- Token holder charts, top holders, and OHLCV endpoints for token evidence panels.
-
-The client sends `COINGECKO_API_KEY` in the server-side `x-cg-pro-api-key` header. It enforces an HTTPS base URL, an allowlisted path, a request timeout, bounded concurrency, page limits, and a hard call budget. Request failures are redacted before they reach callers.
-
-PR CI and local fixture tests never call CoinGecko. Live refresh belongs outside CI in the separately configured snapshot job. With `COINGECKO_API_KEY` set and no offline input override, the default runner builds the bounded Solana universe, fetches top traders, reports coverage gaps, and writes validated JSON to its configured output path. Offline input variables remain available for tests and controlled replays. The wrapper preserves the previous snapshot when publication fails.
-
-Live refresh also enables bounded wallet PnL/trades enrichment for up to 25 observed wallets and token OHLCV/holder enrichment across the validated token universe, bounded by the snapshot call budget. Set `ENRICH_WALLETS=0` or `ENRICH_TOKENS=0` for a controlled replay; unavailable provider endpoints remain coverage gaps and are never replaced with fabricated values.
-
-## Solana usage
-
-The app uses Solana addresses as identifiers. It validates canonical base58 public keys as 32-byte values before a wallet check. It does not connect to Solana RPC, read chain state, submit transactions, request signatures, or handle private keys.
+---
 
 ## Testing and CI
 
-Install dependencies and run the same checks used by CI:
+Run the full CI and package verification suite locally using checked-in fixtures (zero external API secrets required):
 
 ```bash
 npm run lint
 npm run typecheck
 npm test
 npm run build
+npm run sdk:build
+npm run mcp:build
+npx playwright install --with-deps chromium
+npm run e2e
 npm run e2e-smoke
 ```
 
-`npm test` runs Vitest unit and contract tests plus Node smoke tests. The suite reads only checked-in fixtures and temporary local files. It covers snapshot parsing, deterministic ranking and metric invariants, malformed-data rejection, unknown-wallet no-result behavior, route validation, secret non-exposure, and atomic snapshot publication.
+- `npm test` runs **17 Vitest files (123 tests)** plus **2 Node smoke tests** covering schema parsing, deterministic ranking, `Q3 + 3×IQR` outlier filtering, unknown-wallet non-fabrication, OpenAPI schema integrity, billing/SIWS logic, Helius closed-swap pairing, and secret isolation.
+- `npx playwright install --with-deps chromium && npm run e2e` runs the full Playwright browser suite matching `.github/workflows/ci.yml`; `npm run e2e-smoke` starts a local server against the production build and verifies HTTP routes including `/`, `/weekly`, `/methodology`, `/docs`, `/sdk-mcp`, `/pitch`, `/pricing`, `/dashboard`, `/api/docs`, `/api/docs/json`, and `/api/health`.
+- `.github/workflows/ci.yml` never stores or uses live API keys.
 
-`npm run e2e-smoke` builds the production app, starts a separate local production server, checks the homepage, weekly report, methodology, health endpoint, and invalid wallet input, then terminates the server process.
+---
 
-CI runs dependency installation, lint, typecheck, tests, and build without API secrets. It must never be changed to call CoinGecko, Solana RPC, or another live service. If a test needs external data, add a reviewed fixture or cached snapshot instead of adding a network call.
+## Limitations & Analytical Scope
 
-The same checks run on every pull request before a release is merged.
+- **Bounded Window:** Results apply strictly to the analyzed snapshot window (`30 days`) and top-`300` Solana token cohort — not the entire Solana market.
+- **No Inferred Win Rates or Holdback Scores:** Aggregate CoinGecko rows do not supply a losing-swap denominator (`winRatePercent` remains `null` unless the user explicitly runs on-click Helius RPC verification), and `House-sold %` remains `unavailable` (`0/300`) when absent.
+- **Not Investment Advice or Causality:** Exit-liquidity overlap shows historical co-occurrence in snapshot data, never causality, copy-trade signals, or financial advice.
 
-## Demo walkthrough
+---
 
-1. Run `npm ci` and `npm run dev`.
-2. Open `/` and confirm the badge says `Fixture demo` or `Not live`.
-3. Review the analysis window, wallet count, token count, and evidence-row count.
-4. Paste the complete fixture wallet address `11111111111111111111111111111111` into the wallet-check panel and select **Check wallet**.
-5. Confirm that the result shows the fixture source and the declared analysis window.
-6. Try an unknown valid address to see `insufficient-data`; no fabricated verdict is produced.
-7. Use `curl --fail http://localhost:3000/api/health` for a local development health check.
+## Snapshot & VPS Deployment
 
-The dashboard also links to the weekly report, methodology, business model, token evidence, and read-only Phantom/Solflare connection flow.
+Production runs at [`the-house.sieralabs.com`](https://the-house.sieralabs.com/) behind a TLS reverse proxy forwarding to port `3011`.
 
-## Limitations
+### VPS Provisioning & Release Setup
 
-- The fixture is demonstration data, not live analytics.
-- A runtime snapshot covers only its declared wallets, tokens, method, and analysis window.
-- CoinGecko market context does not prove wallet profit or wallet ownership.
-- Realized PnL depends on the upstream snapshot and its declared method.
-- Missing evidence returns an empty or insufficient state instead of an inferred score.
-- The wallet check is read-only and does not establish causality between a user's exit and another wallet's gain.
-- This product is research evidence, not financial advice, a buy signal, or a copy-trading service.
+1. Install Node.js `^22.13.0 || >=23.4.0` (or add `NODE_OPTIONS=--experimental-sqlite` on `22.12` / `23.0–23.3`) and **Python 3** (`python3`, required by `scripts/snapshot-job.sh` on subsequent refreshes), create distinct `the-house-web` and `the-house-refresh` service users plus a shared `the-house-data` group, and make both users members of that group. Create `/var/lib/the-house/snapshots` owned by `the-house-refresh:the-house-data` (`0750`) so the web service has read/search access only, and create `/var/lib/the-house/billing` owned by `the-house-web:the-house-data` (`0700`) so only the web service identity can access billing SQLite state under `ReadWritePaths`. Keep `/etc/the-house` owned by `root:root` (`0755`).
+2. Copy the CI-verified release into an immutable release directory (`/opt/the-house/releases/<commit>`), run `npm ci && npm run build`, and point `/opt/the-house/current` to the active release (`ln -sfn`).
+3. Copy [`.env.example`](.env.example) to `/etc/the-house/the-house.env` for the snapshot writer and set a non-empty `COINGECKO_API_KEY` there before the first snapshot run (without it, the snapshot job fails rather than writing a fixture). Copy [`deploy/the-house-web.env.example`](deploy/the-house-web.env.example) to `/etc/the-house/the-house-web.env` with a strong `WALLET_SIGNIN_SECRET` plus `HELIUS_API_KEY` (required for `/wallet/[address]` on-click live RPC audits and Mainnet USDC tx confirmation; never copy `COINGECKO_API_KEY` into the web env). Keep both files `root:root` mode `0600`.
+4. Install `deploy/the-house.service` into `/etc/systemd/system/`, run `sudo systemctl daemon-reload`, `sudo systemctl enable --now the-house.service`, then `sudo systemctl restart the-house.service` after updating `/opt/the-house/current` (so an already running process loads the new release), and verify `curl --fail http://127.0.0.1:3011/api/health` behind TLS.
 
-## VPS deployment
+### Daily Snapshot Job & Monitor
 
-Live demo: [the-house.sieralabs.com](https://the-house.sieralabs.com/). The public reverse proxy forwards to the application on port 3011; ports 3000 and 3010 belong to other services and are left untouched.
+- **Snapshot Refresh (`scripts/snapshot-job.sh`):** Install `deploy/the-house-snapshot.service` and `deploy/the-house-snapshot.timer` into `/etc/systemd/system/`, run `sudo systemctl daemon-reload`, and run `sudo systemctl enable --now the-house-snapshot.timer`. Enabling the timer schedules the daily run without triggering an immediate refresh, and `/api/health` still returns HTTP `200` with `"source": "fixture"` until the first snapshot publishes — ensure `COINGECKO_API_KEY` is set in `/etc/the-house/the-house.env`, ensure `/run/lock` is writable by `the-house-refresh` (or add a systemd `RuntimeDirectory=the-house-snapshot` / matching `ReadWritePaths=` drop-in override under `ProtectSystem=strict` and set `SNAPSHOT_LOCK_PATH` inside it), run `sudo systemctl start the-house-snapshot.service`, and verify `/api/health` reports `"source": "coingecko"`. Uses `flock`, validates JSON (`validate-snapshot.mts`), and atomically renames to `latest.json` while keeping `latest.json.previous` and preserving `latest.json.schema1` before the first v2 upgrade.
+- **Health Monitor (`scripts/monitor-snapshot.mjs`):** Install `deploy/the-house-monitor.service` and `deploy/the-house-monitor.timer` into `/etc/systemd/system/`, run `sudo systemctl daemon-reload`, and run `sudo systemctl enable --now the-house-monitor.timer` to check `/api/health`, snapshot freshness, and coverage status every 15 minutes without accessing CoinGecko keys.
 
-1. Install Node.js >=22.12.0, create separate `the-house-web` and `the-house-refresh` service users plus a `the-house-data` group, and make both users members of that group. Create `/var/lib/the-house/snapshots` owned by `the-house-refresh:the-house-data` with mode `0750`, giving the web service group read/search access. Keep `/etc/the-house` owned by `root:root` (mode `0755`), and keep both environment files owned by `root:root` (mode `0600`); systemd reads them before switching to the distinct `User=` identities.
-2. Copy the release to a new immutable directory such as `/opt/the-house/releases/<commit>`. Run `npm ci --omit=dev` only after the release has passed CI. Keep `/opt/the-house/current` as a symlink to the active release.
-3. Copy `.env.example` to `/etc/the-house/the-house.env` for the snapshot writer, retaining `COINGECKO_API_KEY` only there, then run `sudo chown root:root /etc/the-house/the-house.env && sudo chmod 0600 /etc/the-house/the-house.env`. Copy `deploy/the-house-web.env.example` to `/etc/the-house/the-house-web.env`, set a long random `WALLET_SIGNIN_SECRET`, and never copy `COINGECKO_API_KEY` into the web environment. Keep both files `root:root` mode `0600`. For the systemd units, keep `SNAPSHOT_DIR=/var/lib/the-house/snapshots`, `SNAPSHOT_LOCK_PATH=/run/lock/the-house-snapshot.lock`, and the published filename `latest.json`. If a non-default snapshot directory is required, set the same `SNAPSHOT_DIR` in the writer environment and add a systemd drop-in granting the snapshot unit write access and the web unit read access to that exact directory; if a non-default filename is required, put only the matching `SNAPSHOT_PATH` in the web file. Never give the web service writer credentials. Do not put secrets in Git, Docker image layers, or CI logs.
-4. Install `deploy/the-house.service` into `/etc/systemd/system/`, then run `sudo systemctl daemon-reload`, `sudo systemctl enable --now the-house.service`, and `curl --fail http://127.0.0.1:3011/api/health`.
-5. Put a reverse proxy and TLS termination in front of port 3011. Expose only the proxy port to the public network.
+### Rollback Procedure
 
-## Repository notes
+- **Application Rollback:** Repoint `/opt/the-house/current` to the previous release directory and run `sudo systemctl restart the-house.service`. If rolling back to a pre-schema-v2 web release, first stop `the-house-snapshot.timer` and `the-house-snapshot.service`, wait for the service to stop, restore `latest.json.schema1` to `latest.json` via atomic `mv`, then start the older web release.
+- **Snapshot Rollback (Schema-v2 Readers):** Stop both `the-house-snapshot.timer` and `the-house-snapshot.service` and wait for the service to finish stopping. Inspect `schemaVersion` in `latest.json.previous` (`node -p "JSON.parse(require('node:fs').readFileSync('/var/lib/the-house/snapshots/latest.json.previous','utf8')).schemaVersion"`): if it is `2`, atomically `mv` `latest.json.previous` back to `latest.json` (never edit `latest.json` in place while running) and verify `/api/health`, keeping `the-house-snapshot.timer` stopped until the refresh issue is resolved (re-enabling `Persistent=true` too early can trigger a catch-up refresh and overwrite the restored snapshot); if `latest.json.previous` is still schema `1` (the first v2 upgrade backup), note that schema-v2 web readers withhold legacy live wallet evidence on schema-v1 artifacts—so either retain a known-good v2 snapshot or roll the web release back to the matching pre-v2 release using `latest.json.schema1`.
 
-`src/data/snapshot.ts` is the checked-in fallback used by the application. `src/fixtures/pipeline.json` is a small parser/pipeline fixture used by tests. `scripts/snapshot-job.sh` and the files under `deploy/` describe the operator-managed refresh path; they are intentionally separate from PR CI.
-
-## Snapshot job
-
-Snapshot refresh is intentionally separate from PR CI. `scripts/snapshot-job.sh` is the validated daily snapshot wrapper; start it through systemd with `sudo systemctl start the-house-snapshot.service` so `/etc/the-house/the-house.env` is loaded. The unit executes `/opt/the-house/current/scripts/snapshot-job.sh` directly so each release carries the matching validator and rollback behavior; do not copy the wrapper to a separate stale system path. By default the wrapper runs `node --no-warnings --experimental-strip-types /opt/the-house/current/scripts/run-snapshot.mts` (or the `SNAPSHOT_APP_DIR` release path); `SNAPSHOT_JOB_COMMAND` is available for controlled operations and tests. A failed command keeps the previous snapshot and exits non-zero. The command must write JSON to `SNAPSHOT_OUTPUT_PATH` and must not fabricate data.
-
-For a daily systemd run:
-
-```bash
-sudo install -m 0644 deploy/the-house-snapshot.service /etc/systemd/system/
-sudo install -m 0644 deploy/the-house-snapshot.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now the-house-snapshot.timer
-systemctl list-timers the-house-snapshot.timer
-```
-
-The job uses `flock` to prevent overlap. It validates JSON, writes to a temporary file, and atomically renames it to `latest.json`. A failed command leaves the previous snapshot in place. Schema-version-2-capable web releases can read legacy schema-version-1 artifacts, but unchecked legacy live wallet evidence is withheld until the first version-2 refresh; token market context remains available. New refreshes publish schema version 2. Before the first schema-version-2 publication, the wrapper preserves an existing schema-version-1 artifact as `latest.json.schema1`; that file is never overwritten by later refreshes. Keep the previous snapshot until the new file has passed application health checks; delete it only after a successful deployment window.
-
-The production monitor is separate from the writer. Install `deploy/the-house-monitor.service` and `deploy/the-house-monitor.timer` to check `/api/health`, snapshot freshness, non-empty token/wallet evidence, and declared coverage gaps every 15 minutes. Partial coverage produces a warning in the systemd journal; stale, empty, malformed, or unavailable snapshots produce a non-zero result. The monitor never reads or sends the CoinGecko key.
-
-## Rollback
-
-For an application rollback, point `/opt/the-house/current` to the previous release and run `sudo systemctl restart the-house.service`. Roll back the refresh wrapper and timer with the same release; the snapshot unit intentionally follows `/opt/the-house/current`, so do not mix a `SNAPSHOT_APP_DIR` override or custom `SNAPSHOT_JOB_COMMAND` from a different release. When rolling back across the schema-version-2 boundary, first stop the snapshot timer and service, restore the preserved `latest.json.schema1` to `latest.json` with an atomic `mv`, then start the older web release; pre-version-2 readers cannot read version-2 artifacts. Verify a route supported by that release, then inspect `sudo journalctl -u the-house.service -n 100`; do not require `/api/health` when rolling back to a release that predates that route.
-
-For a snapshot rollback under a schema-version-2-capable web release, stop both the timer and `the-house-snapshot.service`, wait for the service to stop, restore `latest.json.previous` to `latest.json` with an atomic `mv`, verify `/api/health`, then start the timer again. Version-2-capable readers accept both version-1 and version-2 artifacts. Never edit `latest.json` in place while the service is running. The production monitor must report the same live source and generation time as the restored file before the rollback is considered complete.
-
-## CI and secrets policy
-
-`.github/workflows/ci.yml` is limited to dependency installation, lint, typecheck, unit tests, and build. It has no secret context and must not be changed to call live APIs. Live snapshot refresh, if enabled later, must remain an operator-controlled workflow or VPS timer outside PR CI.
-
-Do not commit `.env`, credentials, runtime snapshots, or owner-restricted media. Replace the screenshot, banner, and demo-video placeholders only with approved assets.
+See [`docs/deployment-proof.md`](docs/deployment-proof.md) and [`deploy/`](deploy/) for all systemd unit files and environment templates.
