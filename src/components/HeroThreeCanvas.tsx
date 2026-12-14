@@ -66,9 +66,9 @@ export function HeroThreeCanvas() {
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        alpha: true,
+        alpha: false,
         antialias: true,
-        powerPreference: "high-performance",
+        powerPreference: "default",
       });
     } catch {
       return;
@@ -80,7 +80,8 @@ export function HeroThreeCanvas() {
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(initialW, initialH, false);
-    renderer.setClearColor(0x000000, 0);
+    // Opaque obsidian clear color prevents Wayland/GPU alpha-canvas compositor flashes.
+    renderer.setClearColor(0x120e0b, 1);
     renderer.domElement.className = "hero-three-webgl";
     renderer.domElement.setAttribute("aria-hidden", "true");
     host.appendChild(renderer.domElement);
@@ -327,6 +328,8 @@ export function HeroThreeCanvas() {
 
     const clock = new THREE.Clock();
     let rafId = 0;
+    let isVisible = true;
+    let disposed = false;
 
     const renderFrame = (elapsed: number) => {
       leftHub.hub.rotation.y = elapsed * 0.14;
@@ -352,18 +355,56 @@ export function HeroThreeCanvas() {
       renderer.render(scene, camera);
     };
 
-    if (reduceMotion) {
-      renderFrame(0.6);
-    } else {
-      const animate = () => {
+    const cancelNext = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const scheduleNext = () => {
+      if (disposed || reduceMotion || !isVisible || document.hidden || rafId !== 0) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        if (disposed || !isVisible || document.hidden) return;
         renderFrame(clock.getElapsedTime());
-        rafId = window.requestAnimationFrame(animate);
-      };
-      rafId = window.requestAnimationFrame(animate);
-    }
+        scheduleNext();
+      });
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        cancelNext();
+      } else {
+        scheduleNext();
+      }
+    };
+
+    const observer =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (entries) => {
+              isVisible = entries.some((entry) => entry.isIntersecting);
+              if (!isVisible) {
+                cancelNext();
+              } else {
+                scheduleNext();
+              }
+            },
+            { threshold: 0.02 },
+          )
+        : null;
+    observer?.observe(host);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    renderFrame(0.6);
+    scheduleNext();
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      disposed = true;
+      cancelNext();
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("resize", onResize);
       for (const item of disposables) {

@@ -368,12 +368,7 @@ h1, h2, h3, p {
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  mask-image: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0.92) 0%,
-    rgba(0, 0, 0, 0.98) 76%,
-    transparent 100%
-  );
+  transform: translateZ(0);
 }
 
 .hero-three-webgl,
@@ -403,12 +398,14 @@ h1, h2, h3, p {
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: radial-gradient(
-    ellipse 52% 68% at 50% 45%,
-    rgba(15, 12, 9, 0.72) 0%,
-    rgba(15, 12, 9, 0.34) 66%,
-    transparent 100%
-  );
+  background:
+    linear-gradient(to bottom, transparent 72%, var(--char-950) 100%),
+    radial-gradient(
+      ellipse 52% 68% at 50% 45%,
+      rgba(15, 12, 9, 0.72) 0%,
+      rgba(15, 12, 9, 0.34) 66%,
+      transparent 100%
+    );
 }
 
 .hero-live-pill {
@@ -606,8 +603,7 @@ button.share-button:hover:not(:disabled) {
   text-align: left;
   border-radius: 16px;
   border: 1px solid var(--ember-line);
-  background: linear-gradient(180deg, rgba(255, 150, 64, 0.08) 0%, rgba(20, 16, 13, 0.92) 48%);
-  backdrop-filter: blur(8px);
+  background: linear-gradient(180deg, rgba(255, 150, 64, 0.08) 0%, rgba(18, 14, 11, 0.96) 48%);
   box-shadow: var(--shadow-soft);
   display: grid;
   gap: 10px;
@@ -3001,7 +2997,7 @@ button.share-button:hover:not(:disabled) {
 }
 
 @keyframes heroWordEnter {
-  0% { opacity: 0; transform: translateY(10px); }
+  0% { opacity: 0.72; transform: translateY(5px); }
   100% { opacity: 1; transform: translateY(0); }
 }
 

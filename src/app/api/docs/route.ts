@@ -4,12 +4,12 @@ export const dynamic = "force-dynamic";
 
 export function renderSwaggerHtml(): string {
   return `<!doctype html>
-<html lang="en">
+<html lang="en" style="background:#0b0907;color:#f7f1e8;color-scheme:dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
     <title>The House — OpenAPI / Swagger UI</title>
-    <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.18.2/swagger-ui.css" crossorigin="anonymous" />
     <style>
       :root {
         color-scheme: dark;
@@ -21,6 +21,9 @@ export function renderSwaggerHtml(): string {
         color: #f7f1e8;
         font-family: Inter, system-ui, -apple-system, sans-serif;
       }
+    </style>
+    <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.18.2/swagger-ui.css" crossorigin="anonymous" />
+    <style>
       .house-sw-bar {
         position: sticky;
         top: 0;
