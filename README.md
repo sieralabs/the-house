@@ -1,3 +1,5 @@
+<p align="center">Demo video: <a href="https://youtu.be/2kRyeg9gf_k">https://youtu.be/2kRyeg9gf_k</a></p>
+
 <div align="center">
 
 <h1>The House</h1>
@@ -42,25 +44,24 @@ Built by **SIERA Labs** for the **Superteam × CoinGecko Analytics Track**, **Th
 | Research Capability | Standard DEX Trackers | Copy-Trade / Signal Bots | The House (SIERA Labs) |
 | :--- | :--- | :--- | :--- |
 | **Multi-Token Persistence** | Ranks single-token leaderboard hits | Cherry-picks isolated high-ROI screenshots | Requires **`N >= 3` distinct positive mints** plus positive aggregate PnL across covered pools |
-| **Bot & Outlier Hygiene** | Mixes MEV, routers, and survivorship spikes | Inflates average returns with extreme outliers | Filters tagged infrastructure/automation rows and withholds **`> Q3 + 3×IQR`** statistical outliers (`32` wallets) |
+| **Bot & Outlier Hygiene** | Mixes MEV, routers, and survivorship spikes | Inflates average returns with extreme outliers | Filters tagged infrastructure/automation rows and withholds **`> Q3 + 3×IQR`** statistical outliers (`30` wallets) |
 | **Win-Rate Integrity** | Claims unverified win percentages from profit-only feeds | Fabricates missing denominator outcomes | Keeps snapshot `winRatePercent: null`; audits closed swap round-trips **on click via Helius RPC** |
-| **Gap & Boundary Disclosure** | Silently drops failed endpoints | Hides missing token history | Declares exact partial coverage (`257/300` OHLCV, `0/300` House-sold kept `null`) on snapshot read endpoints (`GET /api/watchlist`, `/api/tokens`, `/api/weekly`, `/api/wallet/:address`) |
+| **Gap & Boundary Disclosure** | Silently drops failed endpoints | Hides missing token history | Declares exact partial coverage (`235/300` OHLCV, `0/300` House-sold kept `null`) on snapshot read endpoints (`GET /api/watchlist`, `/api/tokens`, `/api/weekly`, `/api/wallet/:address`) |
 | **Programmatic Access** | Unversioned web scraping | Closed paywalls or Telegram-only alerts | OpenAPI 3.0.3 (`/api/docs`), `/dashboard` SIWS + USDC API keys, typed SDK, and stdio MCP server |
 
 ---
 
 ## Snapshot Benchmarks
 
-Figures below record the point-in-time historical schema-version-2 CoinGecko snapshot captured on **December 13, 2026** (`generatedAt: 2026-12-13T06:10:18.547Z`, `30 days` analysis window); query [`/api/weekly`](https://the-house.sieralabs.com/api/weekly) and [`/api/watchlist`](https://the-house.sieralabs.com/api/watchlist) for the latest refresh served by [`the-house.sieralabs.com`](https://the-house.sieralabs.com):
+Figures below record the point-in-time schema-version-2 CoinGecko snapshot captured on **December 14, 2026** (`generatedAt: 2026-12-14T03:28:13.798Z`, `30 days` analysis window); query [`/api/weekly`](https://the-house.sieralabs.com/api/weekly) and [`/api/watchlist`](https://the-house.sieralabs.com/api/watchlist) for the latest refresh served by [`the-house.sieralabs.com`](https://the-house.sieralabs.com):
 
-| Metric | Captured Value (Dec 13, 2026) | Scope & Source |
+| Metric | Captured Value (Dec 14, 2026) | Scope & Source |
 | :--- | :--- | :--- |
-| **Wallets Screened** | `9,386` wallet records across `300` pools | `340` Solana pool candidates across `17` CoinGecko pages (`candidateCount: 340`, `validatedTokenCount: 300`; `/api/weekly`) |
-| **Qualified Repeat Winners (`N >= 3`)** | `521` wallets | `>= 3` distinct positive-PnL tokens with positive aggregate PnL (`/api/watchlist`, `totalQualified: 521`) |
-| **Statistical Outliers Withheld** | `32` wallets (`> Q3 + 3×IQR`, `$5,365` cutoff) | Excluded from rankings and public verdicts pending independent verification (`/api/watchlist`, `/weekly`) |
-| **#01 Repeat Winner (Recurrence)** | [`proj...k416`](https://the-house.sieralabs.com/wallet/projjosVCPQH49d5em7VYS7fJZzaqKixqKtus7yk416) — `36` positive tokens, `$1,487.73` PnL | Raw PnL rank `#983` (`0.3%` top-trader profit share; `36` validated evidence rows in snapshot) |
-| **Entity Overlap Graph** | `15,756` shared wallet-to-wallet links | Pairwise edges across qualified repeat winners sharing validated Solana token mints (`#workspace`) |
-| **Token Context Coverage** | `257/300` OHLCV paths · `255/300` top-holder snapshots | Missing pools declared explicitly (`43` OHLCV gaps, `45` holder gaps: `43` endpoint unavailable + `2` missing holder evidence, `20` tokens had bot/router rows filtered; `House-sold` `0/300` kept `null`) |
+| **Wallets Screened** | `9,593` wallet records across `300` pools | `360` Solana pool candidates across `18` CoinGecko pages (`candidateCount: 360`, `validatedTokenCount: 300`; `/api/weekly`) |
+| **Qualified Repeat Winners (`N >= 3`)** | `657` wallets | `>= 3` distinct positive-PnL tokens with positive aggregate PnL (`/api/watchlist`, `totalQualified: 657`) |
+| **Statistical Outliers Withheld** | `30` wallets (`> Q3 + 3×IQR`) | Excluded from rankings and public verdicts pending independent verification (`/api/watchlist`, `excludedOutliers: 30`) |
+| **Strongest Qualified Wallet (PnL)** | [`Djpy...mbCk`](https://the-house.sieralabs.com/wallet/DjpyhY3sYqA1t9kN64LZ1dgkDABVmVjPa55YxALgmbCk) — `5` positive tokens, `$16,123` realized PnL | Qualified repeat winner in the Dec 14 snapshot; snapshot `winRatePercent` stays `null`, win rate is verified on demand via live RPC (demo shows `23.1%` for the recurrence leader) |
+| **Token Context Coverage** | `235/300` OHLCV paths · `235/300` top-holder snapshots | Missing coverage declared explicitly (`65` OHLCV gaps, `65` top-holder gaps, `27` token entries with automated/infrastructure rows excluded; `House-sold` `0/300` kept `null`) |
 
 > **Fixture-First Safety:** Local clones, tests, and PR CI never require live CoinGecko or Helius credentials — when `SNAPSHOT_PATH` is unset, the server checks `/var/lib/the-house/snapshots/latest.json` and automatically falls back to the checked-in fixture [`src/data/snapshot.ts`](src/data/snapshot.ts) (`11111111111111111111111111111111`) whenever that file is absent or invalid (set `SNAPSHOT_PATH=/nonexistent` to force fixture mode if a runtime file already exists at the default path).
 
@@ -89,17 +90,17 @@ Figures below record the point-in-time historical schema-version-2 CoinGecko sna
   <tr>
     <td width="50%">
       <a href="docs/screenshots/01-hero-proof.png"><img src="docs/screenshots/01-hero-proof.png" alt="The House Hero and Verified Snapshot Proof" /></a>
-      <br /><sub><strong>1. Hero &amp; Verified Snapshot Proof Card</strong> — Instant wallet lookup bar backed by real cohort proof (<code>proj...k416</code>, <code>521</code> qualified wallets of <code>9,386</code> screened) and explicit profit-row disclosure.</sub>
+      <br /><sub><strong>1. Hero &amp; Verified Snapshot Proof Card</strong> — Instant wallet lookup bar backed by real cohort proof (<code>657</code> qualified wallets of <code>9,593</code> screened, strongest qualified wallet <code>$16,123</code>) and explicit profit-row disclosure.</sub>
     </td>
     <td width="50%">
       <a href="docs/screenshots/02-workspace-network.png"><img src="docs/screenshots/02-workspace-network.png" alt="Solana 3-Panel Investigation Workspace" /></a>
-      <br /><sub><strong>2. 3-Panel Investigation Workspace</strong> — Sortable Repeat-Winner Watchlist (by recurrence or PnL), interactive <code>15,756</code>-link Entity Overlap Network, and <code>300</code>-token Concentration Matrix (20/page).</sub>
+      <br /><sub><strong>2. 3-Panel Investigation Workspace</strong> — Sortable Repeat-Winner Watchlist (by recurrence or PnL), interactive Entity Overlap Network, and <code>300</code>-token Concentration Matrix (20/page).</sub>
     </td>
   </tr>
   <tr>
     <td width="50%">
       <a href="docs/screenshots/03-wallet-verdict-rpc.png"><img src="docs/screenshots/03-wallet-verdict-rpc.png" alt="Wallet Verdict and On-Click Solana RPC Panel" /></a>
-      <br /><sub><strong>3. Wallet Verdict &amp; On-Click Live RPC Audit</strong> — Full rank context (<code>#1</code> recurrence vs raw <code>#983</code>), on-demand Helius round-trip audit trigger, and aligned mint-tagged token ledger.</sub>
+      <br /><sub><strong>3. Wallet Verdict &amp; On-Click Live RPC Audit</strong> — Full rank context, on-demand Helius round-trip audit trigger, and aligned mint-tagged token ledger.</sub>
     </td>
     <td width="50%">
       <a href="docs/screenshots/04-dashboard-console.png"><img src="docs/screenshots/04-dashboard-console.png" alt="Developer Console and Mainnet USDC Billing" /></a>
@@ -119,7 +120,7 @@ CoinGecko Pro Onchain API powers offline snapshot builds ([`src/lib/server/coing
 | **1. Solana Pool Discovery** | `GET /api/v3/onchain/pools/megafilter` (fallback `GET /api/v3/onchain/networks/{network}/pools`) | Discovers a bounded Solana universe (`MAX_UNIVERSE_LIMIT = 300` validated mints, max `20` pages via `COINGECKO_MAX_PAGES`). |
 | **2. Top-Trader Evidence** | `GET /api/v3/onchain/networks/{network}/tokens/{token}/top_traders` (`traders=max`, `sort=realized_pnl_usd_desc`, `include_address_label=true`) | Pulls top-trader profit rows per token and filters infrastructure/automated account labels (`20` tokens trimmed in active snapshot). |
 | **3. Bounded Wallet Enrichment** | `GET /api/v3/onchain/wallets/{address}/pnl` & `GET /api/v3/onchain/networks/{network}/wallets/{address}/trades` | Optional enrichment across up to `25` observed wallets (`ENRICH_WALLETS=0` disables for offline/fast replays). |
-| **4. Token Market & Holder Context** | `.../ohlcv/{timeframe}`, `.../top_holders`, `.../holders_chart` | Supplies token prices, 24h changes, candle paths (`257/300`), and top-holder share summaries (`255/300`); unavailable endpoints stay explicit gaps. |
+| **4. Token Market & Holder Context** | `.../ohlcv/{timeframe}`, `.../top_holders`, `.../holders_chart` | Supplies token prices, 24h changes, candle paths (`235/300`), and top-holder share summaries (`235/300`); unavailable endpoints stay explicit gaps. |
 | **5. Security & Budget Controls** | Server header `x-cg-pro-api-key` | Enforces HTTPS origin lock, path allowlist, `10s` default timeout (`<= 30s`), `MAX_CONCURRENCY = 8`, `MAX_RETRIES = 2`, and `HARD_CALL_BUDGET = 5000` (`CoinGeckoRefreshBudget`) with redacted error output. |
 
 ---

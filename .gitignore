@@ -42,3 +42,6 @@ mcp/node_modules/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# internal runbook (kept off the public repo)
+RUNBOOK.md
