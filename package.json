@@ -19,8 +19,8 @@
   },
   "dependencies": {
     "@solana/spl-token": "^0.4.15",
-    "@solana/web3.js": "^1.99.0",
-    "next": "^16.5.0",
+    "@solana/web3.js": "^3.2.1",
+    "next": "^16.5.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "three": "^0.187.0"
