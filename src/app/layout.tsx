@@ -34,8 +34,20 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${dispFont.variable} ${sansFont.variable} ${monoFont.variable}`}
+      style={{
+        backgroundColor: "#120e0b",
+        color: "#f7f1e8",
+        colorScheme: "dark",
+      }}
     >
-      <body>{children}</body>
+      <head>
+        <meta name="color-scheme" content="dark" />
+        <meta name="theme-color" content="#120e0b" />
+        <style>{`html,body{background-color:#120e0b;color:#f7f1e8;color-scheme:dark;}`}</style>
+      </head>
+      <body style={{ backgroundColor: "#120e0b", color: "#f7f1e8" }}>
+        {children}
+      </body>
     </html>
   );
 }
