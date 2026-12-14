@@ -18,13 +18,14 @@ https://github.com/user-attachments/assets/3e77a450-54d9-4ccf-a071-1b0f6ea58151
   <a href="https://www.coingecko.com/en/api"><img src="https://img.shields.io/badge/Data-CoinGecko_Onchain_API-8DC63F?style=flat-square&logo=coingecko&logoColor=white" alt="CoinGecko API" /></a>
   <a href="https://solana.com"><img src="https://img.shields.io/badge/Solana-Mainnet_USDC_%2B_Helius_RPC-9945FF?style=flat-square&logo=solana&logoColor=white" alt="Solana" /></a>
   <a href="https://superteam.fun"><img src="https://img.shields.io/badge/Track-Superteam_x_CoinGecko_Analytics-ff9640?style=flat-square" alt="Superteam x CoinGecko Analytics Track" /></a>
-  <a href="#testing-and-ci"><img src="https://img.shields.io/badge/Tests-123_Vitest_%2B_2_Node_Passing-10b981?style=flat-square" alt="Tests Passing" /></a>
+  <a href="#testing-and-ci"><img src="https://img.shields.io/badge/Tests-129_Vitest_%2B_2_Node_Passing-10b981?style=flat-square" alt="Tests Passing" /></a>
   <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-16_+_TypeScript-3178c6?style=flat-square&logo=next.js&logoColor=white" alt="Next.js 16" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow?style=flat-square" alt="License: MIT" /></a>
 </p>
 
 <p>
   <a href="https://the-house.sieralabs.com">Live App</a> ·
+  <a href="#why-the-house">Why The House</a> ·
   <a href="#snapshot-benchmarks">Snapshot Benchmarks</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#how-coingecko-api-is-used">CoinGecko Pipeline</a> ·
@@ -82,6 +83,14 @@ Figures below record the point-in-time schema-version-2 CoinGecko snapshot captu
 | **API Key & USDC Console** | [`/dashboard`](https://the-house.sieralabs.com/dashboard) · [`/pricing`](https://the-house.sieralabs.com/pricing) | Passwordless Ed25519 SIWS login (Solflare / Phantom), self-serve API key workspace, 14-day Pro Trial, and Mainnet SPL USDC checkout |
 | **Interactive Pitch Deck** | [`/pitch`](https://the-house.sieralabs.com/pitch) | Fixed 16:9 10-slide architecture & hackathon presentation deck |
 | **Service Health Probe** | [`/api/health`](https://the-house.sieralabs.com/api/health) | Snapshot availability, `generatedAt`, and active `source` telemetry |
+
+---
+
+## Why The House
+
+- **Multi-Token Persistence Instead of Lucky Singletons:** Standard leaderboards spotlight one-hit wallets boosted by survivorship spikes or MEV bots. The House screens bounded `30`-day cohorts (`9,593` wallet records across `300` Solana pools) and qualifies only wallets with **`N >= 3` positive-PnL tokens** and positive aggregate PnL (`657` qualified wallets), while withholding `30` statistical outliers (`> Q3 + 3×IQR`).
+- **On-Demand Chain Verification Over Fabricated Win Rates:** CoinGecko top-trader tables report positive-pool realized profit without counterparty loss trades. The House keeps snapshot `winRatePercent: null` by default and verifies closed swap round-trips **live via Helius RPC only when clicked** on `/wallet/[address]`.
+- **Full Coverage & Gap Transparency:** Every snapshot response (`GET /api/watchlist`, `/api/tokens`, `/api/weekly`, `/api/wallet/:address`) explicitly surfaces exact partial coverage (`235/300` OHLCV paths, `235/300` top-holder snapshots, `House-sold` `0/300` kept `null`), alongside OpenAPI 3.0.3 Swagger docs (`/api/docs`), a typed SDK, and a stdio MCP server.
 
 ---
 
@@ -260,7 +269,7 @@ the-house/
 ├── mcp/                                     # @sieralabsthehouse/mcp stdio JSON-RPC server
 ├── scripts/                                 # run-snapshot.mts, validate-snapshot.mts, monitor-snapshot.mjs, e2e-smoke.mjs
 ├── deploy/                                  # systemd unit templates (web, snapshot timer, monitor timer)
-└── tests/                                   # 17 Vitest suites (123 tests) + 2 Node security smoke tests
+└── tests/                                   # 17 Vitest suites (129 tests) + 2 Node security smoke tests
 ```
 
 ---
@@ -306,7 +315,7 @@ npm run e2e
 npm run e2e-smoke
 ```
 
-- `npm test` runs **17 Vitest files (123 tests)** plus **2 Node smoke tests** covering schema parsing, deterministic ranking, `Q3 + 3×IQR` outlier filtering, unknown-wallet non-fabrication, OpenAPI schema integrity, billing/SIWS logic, Helius closed-swap pairing, and secret isolation.
+- `npm test` runs **17 Vitest files (129 tests)** plus **2 Node smoke tests** covering schema parsing, deterministic ranking, `Q3 + 3×IQR` outlier filtering, unknown-wallet non-fabrication, OpenAPI schema integrity, billing/SIWS logic, Helius closed-swap pairing, and secret isolation.
 - `npx playwright install --with-deps chromium && npm run e2e` runs the full Playwright browser suite matching `.github/workflows/ci.yml`; `npm run e2e-smoke` starts a local server against the production build and verifies HTTP routes including `/`, `/weekly`, `/methodology`, `/docs`, `/sdk-mcp`, `/pitch`, `/pricing`, `/dashboard`, `/api/docs`, `/api/docs/json`, and `/api/health`.
 - `.github/workflows/ci.yml` never stores or uses live API keys.
 
