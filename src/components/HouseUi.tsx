@@ -680,7 +680,8 @@ export function Dashboard({
               <p className="eyebrow">Public interfaces</p>
               <p>
                 Versioned read API, TypeScript SDK (<code>@sieralabsthehouse/sdk</code>),
-                and stdio MCP server (<code>@sieralabsthehouse/mcp</code>) all read
+                and MCP server (Streamable HTTP <code>/api/mcp</code> + stdio{" "}
+                <code>@sieralabsthehouse/mcp</code>) all read
                 the exact same snapshot.
               </p>
             </article>

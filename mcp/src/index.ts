@@ -38,6 +38,7 @@ export interface HouseMcpClient {
   tokens(query: { search?: string; page?: number; pageSize?: number }): Promise<unknown>;
   weekly(): Promise<unknown>;
   wallet(address: string): Promise<unknown>;
+  walletRpc(address: string): Promise<unknown>;
 }
 
 function jsonResult(id: JsonRpcId, result: unknown): JsonRpcSuccess {
@@ -82,13 +83,90 @@ export const toolDefinitions = [
       additionalProperties: false,
     },
   },
+  {
+    name: "wallet_rpc",
+    description: "Run an on-demand live Solana RPC inspection of closed swap round-trips and sampled closed win rate for a Solana address (5-minute server cache).",
+    inputSchema: {
+      type: "object",
+      properties: { address: { type: "string", minLength: 1, pattern: "\\S", description: "Canonical non-empty Solana wallet address." } },
+      required: ["address"],
+      additionalProperties: false,
+    },
+  },
 ] as const;
 
-async function fetchJson(baseUrl: string, path: string): Promise<unknown> {
-  const response = await fetch(`${baseUrl.replace(/\/+$/, "")}${path}`, {
-    headers: { accept: "application/json" },
-    signal: AbortSignal.timeout(10_000),
-  });
+function isAllowedKeyTransport(baseUrl: string): boolean {
+  try {
+    const parsed = new URL(baseUrl);
+    if (parsed.protocol === "https:") return true;
+    if (parsed.protocol !== "http:") return false;
+    const host = parsed.hostname.toLowerCase();
+    return host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]";
+  } catch {
+    return false;
+  }
+}
+
+const DEFAULT_FETCH_TIMEOUT_MS = 15_000;
+const WALLET_RPC_FETCH_TIMEOUT_MS = 40_000;
+
+async function fetchJson(
+  baseUrl: string,
+  path: string,
+  options: { method?: string; body?: string; apiKey?: string; timeoutMs?: number } = {},
+): Promise<unknown> {
+  const headers: Record<string, string> = { accept: "application/json" };
+  let method = options.method ?? "GET";
+  let body = options.body;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_FETCH_TIMEOUT_MS;
+  if (body !== undefined) headers["content-type"] = "application/json";
+  let targetUrl = `${baseUrl.replace(/\/+$/, "")}${path}`;
+  let response: Response;
+
+  if (options.apiKey) {
+    if (!isAllowedKeyTransport(baseUrl)) {
+      throw new Error("Refusing to send HOUSE_API_KEY over cleartext non-loopback HTTP URL.");
+    }
+    const configuredOrigin = new URL(baseUrl).origin;
+    headers["x-api-key"] = options.apiKey;
+    const signal = AbortSignal.timeout(timeoutMs);
+    let hops = 0;
+    while (true) {
+      response = await fetch(targetUrl, {
+        method,
+        headers,
+        body,
+        redirect: "manual",
+        signal,
+      });
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get("location");
+        await response.body?.cancel();
+        if (!location) throw new Error(`Redirect (${response.status}) missing Location header.`);
+        const nextUrl = new URL(location, targetUrl);
+        if (nextUrl.origin !== configuredOrigin || !isAllowedKeyTransport(nextUrl.href)) {
+          throw new Error("Refusing to forward HOUSE_API_KEY across origins or cleartext HTTP redirect.");
+        }
+        hops += 1;
+        if (hops > 3) throw new Error("Too many redirects from The House API.");
+        if (response.status === 303) {
+          method = "GET";
+          body = undefined;
+          delete headers["content-type"];
+        }
+        targetUrl = nextUrl.href;
+        continue;
+      }
+      break;
+    }
+  } else {
+    response = await fetch(targetUrl, {
+      method,
+      headers,
+      body,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  }
   let payload: unknown = null;
   try {
     payload = await response.json();
@@ -102,19 +180,29 @@ async function fetchJson(baseUrl: string, path: string): Promise<unknown> {
   return payload;
 }
 
-export function createHouseApiClient(baseUrl = DEFAULT_BASE_URL): HouseMcpClient {
+export function createHouseApiClient(
+  baseUrl = DEFAULT_BASE_URL,
+  apiKey = process.env.HOUSE_API_KEY?.trim() || undefined,
+): HouseMcpClient {
   return {
-    watchlist: () => fetchJson(baseUrl, "/api/watchlist"),
+    watchlist: () => fetchJson(baseUrl, "/api/watchlist", { apiKey }),
     tokens: (query) => {
       const params = new URLSearchParams();
       if (query.search !== undefined) params.set("search", query.search);
       if (query.page !== undefined) params.set("page", String(query.page));
       if (query.pageSize !== undefined) params.set("pageSize", String(query.pageSize));
       const serialized = params.toString();
-      return fetchJson(baseUrl, `/api/tokens${serialized ? `?${serialized}` : ""}`);
+      return fetchJson(baseUrl, `/api/tokens${serialized ? `?${serialized}` : ""}`, { apiKey });
     },
-    weekly: () => fetchJson(baseUrl, "/api/weekly"),
-    wallet: (address) => fetchJson(baseUrl, `/api/wallet/${encodeURIComponent(address)}`),
+    weekly: () => fetchJson(baseUrl, "/api/weekly", { apiKey }),
+    wallet: (address) => fetchJson(baseUrl, `/api/wallet/${encodeURIComponent(address)}`, { apiKey }),
+    walletRpc: (address) =>
+      fetchJson(baseUrl, "/api/wallet/rpc", {
+        method: "POST",
+        body: JSON.stringify({ address }),
+        apiKey,
+        timeoutMs: WALLET_RPC_FETCH_TIMEOUT_MS,
+      }),
   };
 }
 
@@ -153,6 +241,7 @@ function validateArgumentKeys(name: string, args: Record<string, unknown>): void
     tokens: ["search", "page", "pageSize"],
     weekly: [],
     wallet: ["address"],
+    wallet_rpc: ["address"],
   };
   for (const key of Object.keys(args)) {
     if (!allowed[name].includes(key)) throw new McpInvalidParamsError(`Unknown argument for ${name}: ${key}.`);
@@ -184,7 +273,9 @@ async function callTool(client: HouseMcpClient, params: unknown) {
     });
   }
   if (typeof args.address !== "string" || args.address.trim().length === 0) throw new McpInvalidParamsError("address must be a non-empty string.");
-  return client.wallet(args.address);
+  const address = args.address.trim();
+  if (name === "wallet_rpc") return client.walletRpc(address);
+  return client.wallet(address);
 }
 
 export async function handleMcpMessage(message: unknown, client: HouseMcpClient): Promise<JsonRpcResponse | null> {

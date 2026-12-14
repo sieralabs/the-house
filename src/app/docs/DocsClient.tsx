@@ -665,18 +665,24 @@ const walletReport = await house.wallet("${summary.sampleWallet}");`}
               </a>
             </h2>
             <p className="gb-lead">
-              <code>@sieralabsthehouse/mcp</code> runs a newline-delimited JSON-RPC stdio server
-              (MCP protocol versions <code>2025-06-18</code> and <code>2024-11-05</code>) exposing{" "}
-              <code>watchlist</code>, <code>tokens</code>, <code>weekly</code>, and{" "}
-              <code>wallet</code> tools.
+              Connect any MCP agent zero-install via Streamable HTTP at{" "}
+              <code>POST https://the-house.sieralabs.com/api/mcp</code>, or run{" "}
+              <code>@sieralabsthehouse/mcp</code> over stdio JSON-RPC (MCP{" "}
+              <code>2025-06-18</code> and <code>2024-11-05</code>). Exposes five read-only tools:{" "}
+              <code>watchlist</code>, <code>tokens</code>, <code>weekly</code>,{" "}
+              <code>wallet</code>, and <code>wallet_rpc</code>.
             </p>
             <CodeBlock
-              label="MCP client configuration"
+              label="Remote Streamable HTTP MCP command"
+              code={`claude mcp add --transport http the-house https://the-house.sieralabs.com/api/mcp`}
+            />
+            <CodeBlock
+              label="Local stdio MCP JSON configuration"
               code={`{
   "mcpServers": {
     "the-house": {
-      "command": "npx",
-      "args": ["@sieralabsthehouse/mcp"],
+      "command": "node",
+      "args": ["/path/to/the-house/mcp/dist/index.js"],
       "env": {
         "HOUSE_BASE_URL": "https://the-house.sieralabs.com"
       }

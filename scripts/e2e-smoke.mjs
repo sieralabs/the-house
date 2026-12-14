@@ -23,7 +23,11 @@ try {
   }
   const wallet = await fetch(`${base}/api/wallet/check`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: "not-a-wallet" }) });
   if (wallet.status !== 400) throw new Error(`/api/wallet/check invalid input returned ${wallet.status}`);
-  console.log(`E2E smoke passed: ${checks.join(", ")}`);
+  const mcpRes = await fetch(`${base}/api/mcp`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) });
+  if (mcpRes.status !== 200) throw new Error(`/api/mcp tools/list returned ${mcpRes.status}`);
+  const mcpJson = await mcpRes.json();
+  if (!Array.isArray(mcpJson?.result?.tools) || mcpJson.result.tools.length !== 5) throw new Error("/api/mcp did not list 5 tools");
+  console.log(`E2E smoke passed: ${checks.join(", ")}, /api/mcp`);
 } finally {
   child.kill("SIGTERM");
 }

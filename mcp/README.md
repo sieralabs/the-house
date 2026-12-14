@@ -2,12 +2,13 @@
 
 Stdio MCP server for The House public read-only snapshot API.
 
-The server answers MCP `initialize` and `tools/list` messages and exposes four read-only tools:
+The server answers MCP `initialize` and `tools/list` messages and exposes five read-only tools (also hosted zero-install at `POST https://the-house.sieralabs.com/api/mcp`):
 
 - `watchlist` — qualified repeat-winner rows from the current snapshot.
 - `tokens` — token evidence search and pagination.
 - `weekly` — weekly report data, coverage summary, and limitations.
 - `wallet` — wallet verdict and validated per-token evidence rows for a Solana address.
+- `wallet_rpc` — on-demand live Solana RPC inspection of closed swap round-trips and sampled closed win rate (5-minute cache).
 
 ## Run
 

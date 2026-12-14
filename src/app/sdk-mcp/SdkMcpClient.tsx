@@ -243,8 +243,8 @@ export default function SdkMcpClient({ summary }: { summary: SdkMcpSummary }) {
                 <span>Typed browser &amp; Node client defaulting to <span className="gb-nowrap">the-house.sieralabs.com</span>.</span>
               </a>
               <a className="gb-card" href="#mcp-server">
-                <b>3. @sieralabsthehouse/mcp{"\u00A0"}→</b>
-                <span>Newline-delimited JSON-RPC stdio server exposing 4 read-only tools.</span>
+                <b>3. MCP Server{"\u00A0"}→</b>
+                <span>Remote Streamable HTTP (/api/mcp) &amp; stdio server with 5 read-only tools.</span>
               </a>
               <a className="gb-card" href="#playground">
                 <b>4. Live Playground{"\u00A0"}→</b>
@@ -295,6 +295,10 @@ export default function SdkMcpClient({ summary }: { summary: SdkMcpSummary }) {
                     <td><code>POST /api/wallet/rpc</code></td>
                     <td>On-click live Solana RPC inspection of closed swap round-trips (5m server cache).</td>
                   </tr>
+                  <tr>
+                    <td><code>POST /api/mcp</code></td>
+                    <td>Zero-install remote Streamable HTTP MCP JSON-RPC endpoint (<code>2025-06-18</code> / <code>2024-11-05</code>).</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -333,15 +337,19 @@ const wallet = await house.wallet("${summary.sampleWallet}");`}
               </a>
             </h2>
             <p className="gb-lead">
-              Package: <code>@sieralabsthehouse/mcp</code>. Implements MCP stdio JSON-RPC (
-              <code>2025-06-18</code> / <code>2024-11-05</code>) with four read-only tools:{" "}
-              <code>watchlist</code>, <code>tokens</code>, <code>weekly</code>, and{" "}
-              <code>wallet</code>.
+              Available both as a zero-install Streamable HTTP endpoint (
+              <code>POST https://the-house.sieralabs.com/api/mcp</code>) and as a local stdio
+              package (<code>@sieralabsthehouse/mcp</code>, MCP <code>2025-06-18</code> /{" "}
+              <code>2024-11-05</code>) exposing five read-only tools: <code>watchlist</code>,{" "}
+              <code>tokens</code>, <code>weekly</code>, <code>wallet</code>, and{" "}
+              <code>wallet_rpc</code>.
             </p>
             <CodeBlock
               label="MCP server usage"
-              code={`npx @sieralabsthehouse/mcp
-# or inside repository:
+              code={`# Remote HTTP MCP (zero-install for Claude Code / Codex / Cursor)
+claude mcp add --transport http the-house https://the-house.sieralabs.com/api/mcp
+
+# Or build & run the stdio server from this repository
 npm run mcp:build && HOUSE_BASE_URL=https://the-house.sieralabs.com node mcp/dist/index.js`}
             />
           </section>

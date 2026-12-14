@@ -431,6 +431,37 @@ export function buildOpenApiSpec(baseUrl = "https://the-house.sieralabs.com"): O
             stats: { type: "object" },
           },
         },
+        McpJsonRpcRequest: {
+          type: "object",
+          required: ["jsonrpc", "method"],
+          properties: {
+            jsonrpc: { type: "string", enum: ["2.0"] },
+            id: { oneOf: [{ type: "string", nullable: true }, { type: "number" }] },
+            method: {
+              type: "string",
+              example: "tools/list",
+              description: "MCP JSON-RPC method (`initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`).",
+            },
+            params: { type: "object", additionalProperties: true },
+          },
+        },
+        McpJsonRpcResponse: {
+          type: "object",
+          required: ["jsonrpc"],
+          properties: {
+            jsonrpc: { type: "string", enum: ["2.0"] },
+            id: { oneOf: [{ type: "string", nullable: true }, { type: "number" }] },
+            result: { type: "object", additionalProperties: true },
+            error: {
+              type: "object",
+              properties: {
+                code: { type: "integer" },
+                message: { type: "string" },
+                data: { type: "object", additionalProperties: true },
+              },
+            },
+          },
+        },
       },
     },
     paths: {
@@ -548,6 +579,56 @@ export function buildOpenApiSpec(baseUrl = "https://the-house.sieralabs.com"): O
           },
         },
       },
+      "/api/mcp": {
+        post: {
+          tags: ["Public Snapshot API"],
+          summary: "Streamable HTTP MCP JSON-RPC endpoint (watchlist, tokens, weekly, wallet, wallet_rpc)",
+          description: "Zero-install remote MCP endpoint accepting single or batched JSON-RPC 2.0 requests (MCP 2025-06-18 / 2024-11-05). Supports optional X-API-Key or Bearer th_live_* metering on tools/call.",
+          security: [{}, { ApiKeyHeader: [] }, { BearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  oneOf: [
+                    { $ref: "#/components/schemas/McpJsonRpcRequest" },
+                    {
+                      type: "array",
+                      minItems: 1,
+                      maxItems: 20,
+                      items: { $ref: "#/components/schemas/McpJsonRpcRequest" },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          responses: {
+            "200": {
+              description: "JSON-RPC 2.0 MCP response (single object or batch array)",
+              content: {
+                "application/json": {
+                  schema: {
+                    oneOf: [
+                      { $ref: "#/components/schemas/McpJsonRpcResponse" },
+                      {
+                        type: "array",
+                        items: { $ref: "#/components/schemas/McpJsonRpcResponse" },
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+            "202": { description: "JSON-RPC notification accepted (no response body)" },
+            "400": jsonContent("#/components/schemas/McpJsonRpcResponse", "Malformed JSON, invalid batch, or unsupported MCP-Protocol-Version"),
+            "401": jsonContent("#/components/schemas/McpJsonRpcResponse", "Invalid or revoked API key"),
+            "403": jsonContent("#/components/schemas/McpJsonRpcResponse", "Disallowed Origin or Host header"),
+            "413": jsonContent("#/components/schemas/McpJsonRpcResponse", "Request body exceeds 16 KiB"),
+            "429": jsonContent("#/components/schemas/McpJsonRpcResponse", "Rate limit or monthly quota exceeded"),
+          },
+        },
+      },
       "/api/wallet/check": {
         post: {
           tags: ["Wallet Inspection"],
@@ -575,6 +656,7 @@ export function buildOpenApiSpec(baseUrl = "https://the-house.sieralabs.com"): O
         post: {
           tags: ["Wallet Inspection"],
           summary: "On-click live Solana RPC inspection of closed swap round-trips (5m cache)",
+          security: [{}, { ApiKeyHeader: [] }, { BearerAuth: [] }],
           requestBody: {
             required: true,
             content: {
@@ -590,7 +672,9 @@ export function buildOpenApiSpec(baseUrl = "https://the-house.sieralabs.com"): O
           responses: {
             "200": jsonContent("#/components/schemas/WalletRpcReport", "Live closed round-trip inspection report"),
             "400": errorResponse("Invalid JSON or Solana address"),
+            "401": errorResponse("Invalid or revoked API key"),
             "413": errorResponse("Request body exceeds 512 bytes"),
+            "429": errorResponse("Rate limit or monthly quota exceeded"),
             "502": errorResponse("Upstream Solana RPC unavailable"),
             "503": errorResponse("HELIUS_API_KEY not configured on server"),
           },

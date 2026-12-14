@@ -176,7 +176,7 @@ curl -sS -X POST "https://the-house.sieralabs.com/api/wallet/check" \
 The repository ships two workspace packages built directly from TypeScript source (they are **not published to the public npm registry** yet, so build them locally from the repo root):
 
 - [`sdk/`](sdk/) (`@sieralabsthehouse/sdk`) — Typed `HouseClient` and `createHouseClient` ([`sdk/README.md`](sdk/README.md)) wrapping `watchlist()`, `tokens()`, `weekly()`, and `wallet(address)` with `https://the-house.sieralabs.com` as default base URL.
-- [`mcp/`](mcp/) (`@sieralabsthehouse/mcp`) — Newline-delimited JSON-RPC stdio server (`the-house-mcp`, [`mcp/README.md`](mcp/README.md)) supporting MCP `2025-06-18` & `2024-11-05` with 4 read-only tools: `watchlist`, `tokens`, `weekly`, and `wallet`.
+- [`mcp/`](mcp/) (`@sieralabsthehouse/mcp`) — JSON-RPC stdio server (`the-house-mcp`, [`mcp/README.md`](mcp/README.md)) and hosted Streamable HTTP endpoint (`POST https://the-house.sieralabs.com/api/mcp`) supporting MCP `2025-06-18` & `2024-11-05` with 5 read-only tools: `watchlist`, `tokens`, `weekly`, `wallet`, and `wallet_rpc`.
 
 ### Build & Run from Source
 
@@ -189,7 +189,13 @@ npm run mcp:build
 npm --prefix sdk run example
 ```
 
-Stdio MCP client configuration:
+Remote Streamable HTTP MCP (zero-install for Claude Code / Cursor / Codex):
+
+```bash
+claude mcp add --transport http the-house https://the-house.sieralabs.com/api/mcp
+```
+
+Or stdio MCP client configuration from local source:
 
 ```json
 {

@@ -12,6 +12,10 @@ const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 
 const CACHE_TTL_MS = 5 * 60_000;
 const MAX_CACHE_ENTRIES = 200;
+const ANON_WINDOW_MS = 60_000;
+const ANON_RPC_PER_IP_PER_MIN = 6;
+const ANON_RPC_GLOBAL_PER_MIN = 20;
+const MAX_ANON_TRACKED_IPS = 500;
 const MAX_TX_PAGES = 2;
 const TX_PAGE_LIMIT = 100;
 const MIN_SOL_FLOW = 0.0005;
@@ -22,6 +26,7 @@ const EXACT_CLOSE_TOLERANCE = 1e-6;
 const INVENTORY_CLOSE_TOLERANCE = 0.05;
 
 export class HeliusConfigError extends Error {}
+export class HeliusRateLimitError extends Error {}
 
 export interface HeliusTokenBalanceChange {
   userAccount?: string | null;
@@ -443,9 +448,67 @@ async function fetchActiveTokenCount(apiKey: string, address: string): Promise<n
   return activeMints.size;
 }
 
+const anonIpHits = new Map<string, number[]>();
+let anonGlobalHits: number[] = [];
+
+function resolveCallerIp(request?: Request): string {
+  const forwarded = request?.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  const realIp = request?.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  return "anonymous";
+}
+
+function pruneWindow(timestamps: number[], cutoff: number): number[] {
+  return timestamps.filter((ts) => ts > cutoff);
+}
+
+function consumeAnonymousRpcQuota(request?: Request): void {
+  const now = Date.now();
+  const cutoff = now - ANON_WINDOW_MS;
+  anonGlobalHits = pruneWindow(anonGlobalHits, cutoff);
+  if (anonGlobalHits.length >= ANON_RPC_GLOBAL_PER_MIN) {
+    throw new HeliusRateLimitError(
+      "Anonymous live Solana RPC capacity reached. Pass an API key or retry in a minute.",
+    );
+  }
+
+  const caller = resolveCallerIp(request);
+  const existing = pruneWindow(anonIpHits.get(caller) ?? [], cutoff);
+  if (existing.length >= ANON_RPC_PER_IP_PER_MIN) {
+    anonIpHits.set(caller, existing);
+    throw new HeliusRateLimitError(
+      "Too many unauthenticated live Solana RPC lookups. Pass an API key or wait a minute.",
+    );
+  }
+
+  if (!anonIpHits.has(caller) && anonIpHits.size >= MAX_ANON_TRACKED_IPS) {
+    for (const [key, hits] of anonIpHits.entries()) {
+      if (pruneWindow(hits, cutoff).length === 0) anonIpHits.delete(key);
+    }
+    if (anonIpHits.size >= MAX_ANON_TRACKED_IPS) {
+      const oldest = anonIpHits.keys().next().value;
+      if (oldest) anonIpHits.delete(oldest);
+    }
+  }
+
+  existing.push(now);
+  anonIpHits.set(caller, existing);
+  anonGlobalHits.push(now);
+}
+
+export function resetAnonymousRpcLimiterForTests(): void {
+  anonIpHits.clear();
+  anonGlobalHits = [];
+}
+
 export async function inspectWalletViaHeliusRpc(
   address: string,
   env: NodeJS.ProcessEnv = process.env,
+  options: { authenticated?: boolean; request?: Request } = {},
 ): Promise<WalletRpcReport> {
   const apiKey = env.HELIUS_API_KEY?.trim();
   if (!apiKey) {
@@ -455,6 +518,10 @@ export async function inspectWalletViaHeliusRpc(
   const cached = rpcCache.get(address);
   if (cached && cached.expiresAt > Date.now()) {
     return { ...cached.data, cached: true };
+  }
+
+  if (options.authenticated !== true) {
+    consumeAnonymousRpcQuota(options.request);
   }
 
   const [balanceResult, activeTokenCount] = await Promise.all([
