@@ -93,8 +93,14 @@ export default async function WalletPage({
           snapshot={{
             ...walletVerdictFromSnapshot(walletForCard, snapshot.source),
             watchlistRank: unsupportedOutlier ? null : rankInfo?.watchlistRank ?? null,
+            pnlRank: unsupportedOutlier ? null : rankInfo?.pnlRank ?? null,
             totalQualified: rankInfo?.totalQualified ?? null,
             totalWallets: rankInfo?.totalWallets ?? snapshot.wallets.length,
+            excludedOutliers: snapshot.wallets.length
+              ? snapshot.wallets.filter((item) =>
+                  isWalletPnlStatisticalOutlier(item, outlierThreshold),
+                ).length
+              : 0,
             verdict: verdict.verdict,
             reason: verdict.reason,
             dataQualityNote: unsupportedOutlier

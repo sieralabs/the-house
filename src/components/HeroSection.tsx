@@ -148,7 +148,7 @@ export function HeroSection({
                 <i />
                 <i />
               </span>
-              VERIFIED SNAPSHOT PROOF · #01 BY RECURRENCE (N ≥ 3)
+              VERIFIED SNAPSHOT PROOF · #01 BY REALIZED PNL (N ≥ 3)
             </span>
             {proofWallet ? (
               <Link
@@ -195,7 +195,7 @@ export function HeroSection({
                 </strong>
                 <span className="hero-proof-sub">
                   of {walletsScreened.toLocaleString("en-US")} screened ·{" "}
-                  {excludedOutliers.toLocaleString("en-US")} &gt;$1M outliers withheld
+                  {excludedOutliers.toLocaleString("en-US")} statistical outliers withheld
                 </span>
               </div>
             </div>

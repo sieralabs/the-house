@@ -16,7 +16,7 @@ export default function DocsPage() {
   const snapshot = getSnapshot();
   const { qualified, excludedOutliers } = qualifiedRepeatWinnerList(
     snapshot,
-    "recurrence",
+    "pnl",
   );
   const ohlcvCount = snapshot.tokens.filter(
     (token) =>

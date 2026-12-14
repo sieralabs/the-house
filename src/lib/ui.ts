@@ -7,8 +7,10 @@ export interface WalletVerdictSnapshot {
   status: ViewState;
   rank?: number | null;
   watchlistRank?: number | null;
+  pnlRank?: number | null;
   totalQualified?: number | null;
   totalWallets?: number | null;
+  excludedOutliers?: number | null;
   realizedPnlUsd: number | null;
   winRatePercent: number | null;
   tokenCount: number | null;

@@ -14,7 +14,7 @@ export const metadata = {
 
 export default function SdkMcpPage() {
   const snapshot = getSnapshot();
-  const { qualified } = qualifiedRepeatWinnerList(snapshot, "recurrence");
+  const { qualified } = qualifiedRepeatWinnerList(snapshot, "pnl");
   const usableOhlcv = snapshot.tokens.filter(
     (token) =>
       (token.ohlcv?.length ?? 0) === 1 ||

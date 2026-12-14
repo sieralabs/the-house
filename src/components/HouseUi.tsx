@@ -133,14 +133,15 @@ export function WalletVerdictCard({ snapshot }: { snapshot: WalletVerdictSnapsho
     snapshot.watchlistRank !== null &&
     snapshot.watchlistRank !== undefined &&
     !snapshot.dataQualityNote;
+  const primaryQualifiedRank = snapshot.pnlRank ?? snapshot.watchlistRank ?? null;
   const resolvedSourceLabel =
     snapshot.source === "fixture" ? "Fixture demo" : "CoinGecko snapshot";
   return (
     <article className="verdict-card" aria-labelledby="verdict-title">
       <div className="verdict-topline">
         <p className="eyebrow">
-          {hasWatchlistRank
-            ? `Wallet verdict · N ≥ 3 Watchlist #${snapshot.watchlistRank}`
+          {hasWatchlistRank && primaryQualifiedRank !== null
+            ? `Wallet verdict · N ≥ 3 PnL #${primaryQualifiedRank}`
             : "Wallet verdict"}
         </p>
         {snapshot.verdict !== "insufficient-data" && !snapshot.dataQualityNote ? (
@@ -170,8 +171,9 @@ export function WalletVerdictCard({ snapshot }: { snapshot: WalletVerdictSnapsho
           {hasWatchlistRank ? (
             <>
               Ranked{" "}
-              <strong>#{snapshot.watchlistRank}</strong> by multi-token recurrence
-              among{" "}
+              <strong>#{primaryQualifiedRank}</strong> by qualified realized PnL
+              {snapshot.watchlistRank ? ` (recurrence #${snapshot.watchlistRank})` : ""}
+              {" "}among{" "}
               {snapshot.totalQualified
                 ? `${numberFormatter.format(snapshot.totalQualified)} qualified N ≥ 3 wallets`
                 : "N ≥ 3 repeat winners"}{" "}
@@ -179,7 +181,7 @@ export function WalletVerdictCard({ snapshot }: { snapshot: WalletVerdictSnapsho
               {snapshot.tokenCount === 1 ? "" : "s"} with{" "}
               {formatUsd(snapshot.realizedPnlUsd)} observed realized PnL
               {snapshot.rank && snapshot.totalWallets
-                ? ` (raw PnL rank #${numberFormatter.format(snapshot.rank)} of ${numberFormatter.format(snapshot.totalWallets)} total records — rows ahead hold only 1–2 tokens or 32 >$1M outliers excluded)`
+                ? ` (raw PnL rank #${numberFormatter.format(snapshot.rank)} of ${numberFormatter.format(snapshot.totalWallets)} total records — rows ahead hold only 1–2 tokens or ${snapshot.excludedOutliers ?? 0} statistical outliers excluded)`
                 : ""}
               . CoinGecko aggregate rows do not pair counterparty losses, so use
               the on-demand Solana RPC check below to verify multi-swap win rate.
@@ -217,15 +219,17 @@ export function WalletVerdictCard({ snapshot }: { snapshot: WalletVerdictSnapsho
                 <strong>{formatNumber(snapshot.winRatePercent, "%")}</strong>
                 <small>Fixture outcome denominator</small>
               </>
-            ) : hasWatchlistRank ? (
+            ) : hasWatchlistRank && primaryQualifiedRank !== null ? (
               <>
-                <span>Recurrence rank</span>
-                <strong>#{numberFormatter.format(snapshot.watchlistRank!)}</strong>
+                <span>Qualified PnL rank</span>
+                <strong>#{numberFormatter.format(primaryQualifiedRank)}</strong>
                 <small>
                   of{" "}
                   {snapshot.totalQualified
                     ? `${numberFormatter.format(snapshot.totalQualified)} qualified (N ≥ 3)`
-                    : "qualified"} · raw #{numberFormatter.format(snapshot.rank)}/
+                    : "qualified"}{" "}
+                  {snapshot.watchlistRank ? `· rec #${numberFormatter.format(snapshot.watchlistRank)} ` : ""}
+                  · raw #{numberFormatter.format(snapshot.rank)}/
                   {snapshot.totalWallets
                     ? numberFormatter.format(snapshot.totalWallets)
                     : ""}
@@ -311,6 +315,7 @@ export function Dashboard({
   );
   const { qualified: byPnl } = qualifiedRepeatWinnerList(snapshot, "pnl");
   const topWallets = byRecurrence.slice(0, 12);
+  const defaultTopWallet = byPnl[0] ?? byRecurrence[0] ?? null;
 
   const watchlistItems = topWallets.map((wallet, idx) => ({
     address: wallet.address,
@@ -401,15 +406,15 @@ export function Dashboard({
           updatedLabel={updated}
           walletsScreened={snapshot.wallets.length}
           sampleAddress={
-            topWallets[0]?.address ??
+            defaultTopWallet?.address ??
             (snapshot.source === "fixture" ? "11111111111111111111111111111111" : null)
           }
           proofWallet={
-            topWallets[0]
+            defaultTopWallet
               ? {
-                  address: topWallets[0].address,
-                  positiveTokenCount: positiveTokenCount(topWallets[0]),
-                  realizedPnlUsd: topWallets[0].realizedPnlUsd,
+                  address: defaultTopWallet.address,
+                  positiveTokenCount: positiveTokenCount(defaultTopWallet),
+                  realizedPnlUsd: defaultTopWallet.realizedPnlUsd,
                 }
               : null
           }
@@ -637,7 +642,7 @@ export function Dashboard({
         {/* Interactive Steward-Style Snapshot API Playground */}
         <ApiPlayground
           sampleWallet={
-            topWallets[0]?.address ?? "92L7sDvAz99hBhB4UMHDoUFbQDpMwry5JmW5eVnRikDR"
+            defaultTopWallet?.address ?? "92L7sDvAz99hBhB4UMHDoUFbQDpMwry5JmW5eVnRikDR"
           }
         />
 

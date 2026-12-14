@@ -29,7 +29,7 @@ export default function WeeklyReportPage() {
 
   const { qualified: repeatWinners, excludedOutliers } = qualifiedRepeatWinnerList(
     snapshot,
-    "recurrence",
+    "pnl",
   );
   const outlierThreshold = positivePnlOutlierThreshold(snapshot.wallets);
   const outlierThresholdDetail =
@@ -132,7 +132,7 @@ export default function WeeklyReportPage() {
           </article>
 
           <article>
-            <h2>Repeat-winner screen (N ≥ 3)</h2>
+            <h2>Repeat-winner screen (N ≥ 3 · by realized PnL)</h2>
             {winners.length ? (
               <div className="weekly-winner-list">
                 {winners.map((wallet, idx) => {

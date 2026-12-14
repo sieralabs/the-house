@@ -147,7 +147,7 @@ const DONUT_COLORS = [
 
 export function InvestigationWorkspace(props: WorkspaceProps) {
   const [filterText, setFilterText] = useState("");
-  const [sortMode, setSortMode] = useState<"recurrence" | "pnl">("recurrence");
+  const [sortMode, setSortMode] = useState<"recurrence" | "pnl">("pnl");
   const [hoveredNode, setHoveredNode] = useState<string | null>(null);
   const [hoveredWatchlist, setHoveredWatchlist] = useState<string | null>(null);
   const [cycleTick, setCycleTick] = useState(0);
@@ -350,18 +350,19 @@ export function InvestigationWorkspace(props: WorkspaceProps) {
             <div className="ws-sort-tabs" role="group" aria-label="Watchlist sort order">
               <button
                 type="button"
+                className={sortMode === "pnl" ? "active" : undefined}
+                onClick={() => setSortMode("pnl")}
+                title="Sort by observed realized PnL across N >= 3 positive tokens"
+              >
+                By realized PnL
+              </button>
+              <button
+                type="button"
                 className={sortMode === "recurrence" ? "active" : undefined}
                 onClick={() => setSortMode("recurrence")}
                 title="Sort by most distinct profitable tokens"
               >
                 By recurrence
-              </button>
-              <button
-                type="button"
-                className={sortMode === "pnl" ? "active" : undefined}
-                onClick={() => setSortMode("pnl")}
-              >
-                By realized PnL
               </button>
             </div>
           )}
