@@ -794,6 +794,7 @@ button.share-button:hover:not(:disabled) {
   letter-spacing: 0.1em;
   color: var(--cream-700);
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .sponsor-badge {
@@ -1459,7 +1460,7 @@ button.share-button:hover:not(:disabled) {
 .token-controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
+  align-items: center;
   gap: 10px;
   margin-bottom: 18px;
 }

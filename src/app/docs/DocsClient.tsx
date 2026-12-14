@@ -506,7 +506,7 @@ curl -s -X POST https://the-house.sieralabs.com/api/wallet/check \\
                   <tr>
                     <td>Snapshot Provenance</td>
                     <td>
-                      <code>{summary.source}</code> ({summary.generatedAt})
+                      <code>{summary.source}</code> (<span className="gb-nowrap">{summary.generatedAt}</span>)
                     </td>
                     <td>Falls back to checked-in fixture if <code>SNAPSHOT_PATH</code> is absent.</td>
                   </tr>
