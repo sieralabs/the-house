@@ -16,12 +16,8 @@ import {
   positivePnlOutlierThreshold,
 } from "@/lib/analytics";
 import { sanitizeDisplayText } from "@/lib/sanitize";
-import {
-  formatExactUsd,
-  formatRealizedUsd,
-  shortSolanaAddress,
-} from "@/lib/format";
-import { qualifiedRepeatWinnerRank } from "@/lib/public-api";
+import { formatExactUsd, formatRealizedUsd, shortSolanaAddress } from "@/lib/format";
+import { qualifiedRepeatWinnerList, qualifiedRepeatWinnerRank } from "@/lib/public-api";
 
 export const dynamic = "force-dynamic";
 
@@ -96,11 +92,7 @@ export default async function WalletPage({
             pnlRank: unsupportedOutlier ? null : rankInfo?.pnlRank ?? null,
             totalQualified: rankInfo?.totalQualified ?? null,
             totalWallets: rankInfo?.totalWallets ?? snapshot.wallets.length,
-            excludedOutliers: snapshot.wallets.length
-              ? snapshot.wallets.filter((item) =>
-                  isWalletPnlStatisticalOutlier(item, outlierThreshold),
-                ).length
-              : 0,
+            excludedOutliers: qualifiedRepeatWinnerList(snapshot, "pnl").excludedOutliers,
             verdict: verdict.verdict,
             reason: verdict.reason,
             dataQualityNote: unsupportedOutlier
