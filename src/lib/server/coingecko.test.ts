@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CoinGeckoRefreshBudget,
   createCoinGeckoRefreshBudget,
+  fetchNetworkTokensMulti,
   fetchSolanaPoolMegafilter,
   fetchTokenOhlcv,
   fetchTokenTopTraders,
@@ -104,5 +105,17 @@ describe("CoinGecko Onchain client", () => {
   it("uses the full safe page ceiling when pagination is not configured", () => {
     expect(getCoinGeckoConfig({ NODE_ENV: "test", COINGECKO_API_KEY: "secret" }).maxPages).toBe(20);
     expect(getCoinGeckoConfig({ NODE_ENV: "test", COINGECKO_API_KEY: "secret", COINGECKO_MAX_PAGES: "3" }).maxPages).toBe(3);
+  });
+
+  it("constructs batched tokens/multi requests and validates batch bounds", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(response([]));
+    await fetchNetworkTokensMulti("solana", ["Mint111", "Mint222"], config());
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      "https://example.test/api/v3/onchain/networks/solana/tokens/multi/Mint111,Mint222",
+    );
+    await expect(fetchNetworkTokensMulti("solana", [], config())).rejects.toThrow(/1 to 30/);
+    await expect(
+      fetchNetworkTokensMulti("solana", Array.from({ length: 31 }, (_, i) => `Mint${i}`), config()),
+    ).rejects.toThrow(/1 to 30/);
   });
 });

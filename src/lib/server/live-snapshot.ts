@@ -2,6 +2,7 @@ import { validCalendarTimestampString, type TokenSnapshot, type WalletTokenRecor
 import { buildUniverse, canonicalTokenId, HARD_CALL_BUDGET, MAX_RETRIES, type UniverseToken } from "../pipeline/index.ts";
 import {
   createCoinGeckoRefreshBudget,
+  fetchNetworkTokensMulti,
   fetchSolanaPoolMegafilter,
   fetchTokenTopTraders,
   fetchHoldersChart,
@@ -46,6 +47,11 @@ export interface LiveSnapshotData {
   coverage: LiveSnapshotCoverage;
   analysisWindow: string;
   walletEnrichment: Map<string, { pnlUsd: number | null; tradesAvailable: boolean }>;
+  tokenLogos: Record<string, string>;
+}
+
+function isUsableLogoUrl(value: unknown): value is string {
+  return typeof value === "string" && value.startsWith("https://") && !value.includes("missing");
 }
 
 function finiteNumber(value: unknown): number | null {
@@ -58,9 +64,11 @@ function nonEmptyString(value: unknown): string | null {
 }
 function tokenAddress(resource: CoinGeckoJsonApiResource): string | null {
   const attrs = resource.attributes;
-  for (const key of ["address", "token_address", "base_token_address"]) {
-    const value = nonEmptyString(attrs[key]);
-    if (value) return value;
+  if (attrs && typeof attrs === "object" && !Array.isArray(attrs)) {
+    for (const key of ["address", "token_address", "base_token_address"]) {
+      const value = nonEmptyString(attrs[key]);
+      if (value) return value;
+    }
   }
   const relationship = resource.relationships?.base_token;
   if (relationship && typeof relationship === "object" && !Array.isArray(relationship)) {
@@ -438,8 +446,111 @@ export async function buildLiveSolanaSnapshot(input: LiveSnapshotInput, config: 
   const tokenEnrichmentPromise = input.enrichTokens ? Promise.all(tokens.map(enrichToken)) : Promise.resolve([] as void[]);
   const walletEnrichment = await walletEnrichmentPromise;
   await tokenEnrichmentPromise;
+  const tokenLogos: Record<string, string> = {};
+  for (const row of includedRows) {
+    if (!row || typeof row !== "object") continue;
+    const attrs = (row as { attributes?: unknown }).attributes;
+    if (!attrs || typeof attrs !== "object" || Array.isArray(attrs)) continue;
+    const addr = tokenAddress(row);
+    const img = nonEmptyString((attrs as Record<string, unknown>).image_url);
+    if (addr && isUsableLogoUrl(img)) {
+      tokenLogos[addr] = img;
+    }
+  }
   const coverage: LiveSnapshotCoverage = { targetUniverse: limit, candidateCount: poolRows.length, validatedTokenCount: universe.length, pagesFetched, pageLimit, complete: universe.length >= limit && gaps.length === 0, gaps: [...gaps] };
-  return { universe, tokens, records, coverageGaps: gaps, coverage, analysisWindow: DEFAULT_ANALYSIS_WINDOW, walletEnrichment };
+  return { universe, tokens, records, coverageGaps: gaps, coverage, analysisWindow: DEFAULT_ANALYSIS_WINDOW, walletEnrichment, tokenLogos };
+}
+
+/**
+ * Best-effort batched logo lookup for live snapshots. Fetches up to 30 Solana
+ * mints per CoinGecko call and optionally checks Helius DAS image MIME assets
+ * for any remaining missing mints without failing snapshot publication.
+ */
+export async function collectSnapshotTokenLogos(
+  mints: string[],
+  seedLogos: Record<string, string>,
+  config: CoinGeckoConfig,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<Record<string, string>> {
+  const logos: Record<string, string> = {};
+  for (const [mint, url] of Object.entries(seedLogos)) {
+    if (isUsableLogoUrl(url)) logos[mint] = url;
+  }
+
+  const uniqueMints = [...new Set(mints.filter((mint) => Boolean(mint)))];
+  const pendingCg = uniqueMints.filter((mint) => !logos[mint]);
+  for (let i = 0; i < pendingCg.length; i += 30) {
+    const chunk = pendingCg.slice(i, i + 30);
+    if ((config.budget?.remaining ?? 1) < 1) break;
+    try {
+      const response = await fetchNetworkTokensMulti(SOLANA, chunk, config);
+      const rows = Array.isArray(response.data) ? response.data : [response.data];
+      for (const row of rows) {
+        const addr = tokenAddress(row);
+        const img = nonEmptyString(row.attributes?.image_url);
+        if (addr && isUsableLogoUrl(img)) {
+          logos[addr] = img;
+        }
+      }
+    } catch {
+      // Best-effort logo hydration must never block snapshot publishing.
+    }
+  }
+
+  const heliusKey = env.HELIUS_API_KEY?.trim();
+  const stillMissing = uniqueMints.filter((mint) => !logos[mint]);
+  if (heliusKey && stillMissing.length > 0) {
+    for (let i = 0; i < stillMissing.length; i += 100) {
+      const chunk = stillMissing.slice(i, i + 100);
+      try {
+        const response = await fetch(
+          `https://mainnet.helius-rpc.com/?api-key=${encodeURIComponent(heliusKey)}`,
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              jsonrpc: "2.0",
+              id: "house-logos",
+              method: "getAssetBatch",
+              params: { ids: chunk },
+            }),
+            cache: "no-store",
+            signal: AbortSignal.timeout(10_000),
+          },
+        );
+        if (!response.ok) continue;
+        const body = (await response.json()) as {
+          result?: Array<{
+            id?: unknown;
+            content?: {
+              files?: Array<{ mime?: unknown; cdn_uri?: unknown; uri?: unknown }>;
+            };
+          } | null>;
+        };
+        for (const item of body.result ?? []) {
+          if (!item || typeof item.id !== "string") continue;
+          const files = item.content?.files ?? [];
+          for (const file of files) {
+            const mime = typeof file.mime === "string" ? file.mime : "";
+            if (!mime.startsWith("image/")) continue;
+            const selected = isUsableLogoUrl(file.cdn_uri)
+              ? file.cdn_uri
+              : isUsableLogoUrl(file.uri)
+                ? file.uri
+                : null;
+            if (selected) {
+              logos[item.id] = selected;
+              break;
+            }
+          }
+        }
+      } catch {
+        // Ignore transient Helius logo lookup errors.
+      }
+    }
+  }
+
+  return logos;
 }
 
 function buildUniverseSafeCount(tokens: UniverseToken[]): number {

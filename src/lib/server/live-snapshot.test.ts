@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildLiveSolanaSnapshot } from "@/lib/server/live-snapshot";
+import { buildLiveSolanaSnapshot, collectSnapshotTokenLogos } from "@/lib/server/live-snapshot";
 import { createCoinGeckoRefreshBudget } from "@/lib/server/coingecko";
 
 const config = {
@@ -140,6 +140,47 @@ describe("live snapshot builder", () => {
     const result = await buildLiveSolanaSnapshot({ smallUniverse: false, universeLimit: 2 }, config);
     expect(result.universe).toHaveLength(2);
     expect(new Set(result.tokens.map((token) => token.mint?.toLowerCase())).size).toBe(2);
+  });
+
+  it("extracts usable included token logos passively and resolves missing logos via multi/Helius MIME checks", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(json({
+        data: [{ id: "POOL-1", type: "pool", attributes: { base_token_price_usd: "1.25" }, relationships: { base_token: { data: { id: "tok-1" } } } }],
+        included: [
+          { id: "tok-malformed", type: "token", attributes: null },
+          { id: "tok-1", type: "token", attributes: { address: "MintInc", symbol: "INC", name: "Included", image_url: "https://cdn.example/inc.png" } },
+        ],
+      }))
+      .mockResolvedValueOnce(json({ data: { id: "traders", type: "top_traders", attributes: { traders: [] } } }));
+    const built = await buildLiveSolanaSnapshot({ smallUniverse: true, universeLimit: 1 }, config);
+    expect(built.tokenLogos).toEqual({ MintInc: "https://cdn.example/inc.png" });
+
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(json({
+        data: [
+          { id: "t-cg", type: "token", attributes: { address: "MintCg", image_url: "https://coin-images.coingecko.com/cg.png" } },
+          { id: "t-miss", type: "token", attributes: { address: "MintMiss", image_url: "https://assets.coingecko.com/missing.png" } },
+        ],
+      }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        result: [
+          { id: "MintMiss", content: { files: [{ mime: "text/html", uri: "https://x.com/bad" }, { mime: "image/webp", cdn_uri: "https://cdn.helius.test/miss.webp" }] } },
+          { id: "MintUriFallback", content: { files: [{ mime: "image/png", cdn_uri: "", uri: "https://fallback.helius.test/uri.png" }] } },
+        ],
+      }), { status: 200, headers: { "content-type": "application/json" } }));
+
+    const resolved = await collectSnapshotTokenLogos(
+      ["MintInc", "MintCg", "MintMiss", "MintUriFallback"],
+      built.tokenLogos,
+      config,
+      { NODE_ENV: "test", HELIUS_API_KEY: "helius-secret" },
+    );
+    expect(resolved).toEqual({
+      MintInc: "https://cdn.example/inc.png",
+      MintCg: "https://coin-images.coingecko.com/cg.png",
+      MintMiss: "https://cdn.helius.test/miss.webp",
+      MintUriFallback: "https://fallback.helius.test/uri.png",
+    });
   });
 
 });

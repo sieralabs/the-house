@@ -109,6 +109,23 @@ export async function fetchHoldersChart(network: string, tokenAddress: string, c
 export async function fetchTopHolders(network: string, tokenAddress: string, config: CoinGeckoConfig = getCoinGeckoConfig()): Promise<CoinGeckoOnchainResponse> { return fetchOnchain(networkTokenPath(network, tokenAddress, "top_holders"), {}, config); }
 export async function fetchTokenOhlcv(network: string, tokenAddress: string, timeframe = "day", config: CoinGeckoConfig = getCoinGeckoConfig()): Promise<CoinGeckoOnchainResponse> { if (!/^(second|minute|hour|day)$/.test(timeframe)) throw new Error("CoinGecko OHLCV timeframe is invalid."); return fetchOnchain(`${networkTokenPath(network, tokenAddress, `ohlcv/${timeframe}`)}`, {}, config); }
 
+export async function fetchNetworkTokensMulti(
+  network: string,
+  tokenAddresses: string[],
+  config: CoinGeckoConfig = getCoinGeckoConfig(),
+): Promise<CoinGeckoOnchainResponse> {
+  if (tokenAddresses.length === 0 || tokenAddresses.length > 30) {
+    throw new Error("CoinGecko tokens/multi requires 1 to 30 token addresses.");
+  }
+  const joined = tokenAddresses.map((address) => pathPart(address, "token address")).join(",");
+  return fetchOnchain(
+    `${ONCHAIN_ROOT}/networks/${pathPart(network, "network")}/tokens/multi/${joined}`,
+    {},
+    config,
+    true,
+  );
+}
+
 export async function fetchCoinGeckoSimplePrice(coinIds: string[], config: CoinGeckoConfig = getCoinGeckoConfig()): Promise<CoinGeckoSimplePriceResponse> { if (coinIds.length === 0) return {}; if (coinIds.length > MAX_REQUESTS_PER_PAGE) throw new Error(`CoinGecko request exceeds page limit ${MAX_REQUESTS_PER_PAGE}.`); return parseCoinGeckoSimplePriceResponse(await request("/api/v3/simple/price", { ids: coinIds.join(","), vs_currencies: "usd", include_24hr_change: "true", include_market_cap: "true" }, config)); }
 export async function fetchCoinGeckoMarkets(page: number, config: CoinGeckoConfig = getCoinGeckoConfig()): Promise<unknown[]> { validatePage(page, config); const response = await request("/api/v3/coins/markets", { vs_currency: "usd", page: String(page), per_page: String(MAX_REQUESTS_PER_PAGE), order: "market_cap_desc" }, config); if (!Array.isArray(response)) throw new Error("CoinGecko response shape was invalid."); return response; }
 export { HARD_CALL_BUDGET };

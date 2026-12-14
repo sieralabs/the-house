@@ -22,13 +22,15 @@ fi
 previous="$snapshot_dir/latest.json"
 backup="$snapshot_dir/latest.json.previous"
 schema1_backup="$snapshot_dir/latest.json.schema1"
+logos_target="$snapshot_dir/token-logos.json"
 schema1_temporary="$schema1_backup.tmp.$$"
 backup_temporary="$backup.tmp.$$"
 temporary="$snapshot_dir/latest.json.tmp.$$"
-cleanup() { rm -f "$temporary" "$schema1_temporary" "$backup_temporary"; }
+temporary_logos="$snapshot_dir/token-logos.json.tmp.$$"
+cleanup() { rm -f "$temporary" "$temporary_logos" "$schema1_temporary" "$backup_temporary"; }
 trap cleanup EXIT
 
-SNAPSHOT_OUTPUT_PATH="$temporary" bash -c "$job_command"
+SNAPSHOT_OUTPUT_PATH="$temporary" SNAPSHOT_LOGOS_OUTPUT_PATH="$temporary_logos" bash -c "$job_command"
 [[ -s "$temporary" ]] || { echo "Snapshot command produced no output; retaining the previous snapshot." >&2; exit 1; }
 chmod 0644 -- "$temporary"
 node --no-warnings --experimental-strip-types "$app_dir/scripts/validate-snapshot.mts" "$temporary"
@@ -62,6 +64,10 @@ if [[ -f "$backup_temporary" ]]; then
 fi
 mv -f -- "$temporary" "$previous"
 chmod 0644 -- "$previous"
+if [[ -s "$temporary_logos" ]] && node -e "JSON.parse(require('node:fs').readFileSync(process.argv[1],'utf8'))" "$temporary_logos" 2>/dev/null; then
+  chmod 0644 -- "$temporary_logos"
+  mv -f -- "$temporary_logos" "$logos_target"
+fi
 if [[ -f "$backup" ]]; then
   echo "Published snapshot to $previous; rollback copy retained at $backup"
 else
