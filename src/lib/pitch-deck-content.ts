@@ -1,4 +1,5 @@
 import type { SnapshotSource } from "@/lib/contracts";
+import { formatRealizedUsd } from "@/lib/format";
 import { API_TIERS } from "@/lib/server/billing/constants";
 
 export interface PitchSnapshotStats {
@@ -6,6 +7,7 @@ export interface PitchSnapshotStats {
   walletsScreened: number;
   qualifiedCount: number;
   excludedOutliers: number;
+  outlierThresholdUsd?: number | null;
   ohlcvCount: number;
   topHoldersCount: number;
   houseSoldCount: number;
@@ -25,6 +27,7 @@ const DEFAULT_PITCH_SNAPSHOT_STATS: Required<PitchSnapshotStats> = {
   walletsScreened: 9386,
   qualifiedCount: 521,
   excludedOutliers: 32,
+  outlierThresholdUsd: null,
   ohlcvCount: 257,
   topHoldersCount: 255,
   houseSoldCount: 0,
@@ -175,6 +178,10 @@ export function buildPitchSlides(
     source: stats?.source ?? DEFAULT_PITCH_SNAPSHOT_STATS.source,
     analysisWindow:
       stats?.analysisWindow ?? DEFAULT_PITCH_SNAPSHOT_STATS.analysisWindow,
+    outlierThresholdUsd:
+      stats?.outlierThresholdUsd !== undefined
+        ? stats.outlierThresholdUsd
+        : DEFAULT_PITCH_SNAPSHOT_STATS.outlierThresholdUsd,
     topWallet:
       stats?.topWallet !== undefined
         ? stats.topWallet
@@ -182,6 +189,14 @@ export function buildPitchSlides(
   };
   const pageCount = Math.max(1, Math.ceil(s.validatedTokenCount / 20));
   const tokenUnit = s.validatedTokenCount === 1 ? "token" : "tokens";
+  const outlierScope =
+    s.outlierThresholdUsd != null
+      ? `above ${formatRealizedUsd(s.outlierThresholdUsd)} (Q3 + 3×IQR) outliers withheld`
+      : "Q3 + 3×IQR statistical outliers withheld";
+  const outlierCutoffNote =
+    s.outlierThresholdUsd != null
+      ? `> ${formatRealizedUsd(s.outlierThresholdUsd)} (Q3 + 3×IQR)`
+      : "Q3 + 3×IQR cutoff";
 
   return [
   {
@@ -200,7 +215,7 @@ export function buildPitchSlides(
       subline: `${fmt(s.validatedTokenCount)} Solana ${tokenUnit} · ${fmt(s.walletsScreened)} wallets screened`,
       metric: fmt(s.qualifiedCount),
       metricUnit: "QUALIFIED",
-      badge: `N ≥ 3 positive mints · ${fmt(s.excludedOutliers)} >$1M outliers withheld`,
+      badge: `N ≥ 3 positive mints · ${fmt(s.excludedOutliers)} ${outlierScope}`,
       checks: [
         "Positive realized PnL required across ≥ 3 distinct Solana mints",
         "Automated, MEV, and infrastructure wallets excluded in schema v2",
@@ -235,7 +250,7 @@ export function buildPitchSlides(
       {
         kicker: "FAILURE 02 · INFRASTRUCTURE NOISE",
         title: "MEV, Bots & Outliers Skew Metrics",
-        body: "Market makers, arbitrage routers, and unverified >$1M statistical outliers distort cohort rankings and top-trader profit share unless explicitly excluded.",
+        body: "Market makers, arbitrage routers, and statistical Q3 + 3×IQR outliers distort cohort rankings and top-trader profit share unless explicitly excluded.",
         code: "schemaVersion: 2 · automated exclusion",
         tone: "ember",
       },
@@ -308,7 +323,7 @@ export function buildPitchSlides(
       { label: "Distinct positive mints", points: "N ≥ 3", outcome: "Default repeat-winner threshold (N = 2 / 3 / 5)", tone: "sage" },
       { label: "Aggregate realized PnL", points: "> $0", outcome: "Positive net snapshot realized PnL required", tone: "sage" },
       { label: "Bot / MEV / router filter", points: "EXCLUDE", outcome: "Automated & infra rows stripped in v2 pipeline", tone: "ember" },
-      { label: "Statistical >$1M outliers", points: "WITHHELD", outcome: "Excluded from watchlist & wallet evidence", tone: "clay" },
+      { label: "Statistical Q3 + 3×IQR outliers", points: "WITHHELD", outcome: "Excluded from watchlist & wallet evidence", tone: "clay" },
       { label: "Snapshot winRatePercent", points: "null", outcome: "Never guessed; computed only via on-click RPC", tone: "ember" },
     ],
     formulaNote:
@@ -334,8 +349,8 @@ export function buildPitchSlides(
       },
       {
         symbol: "HELD BACK",
-        name: ">$1M Statistical Outliers",
-        mintShort: "Pending audit",
+        name: "Statistical Outliers",
+        mintShort: outlierCutoffNote,
         scoreLabel: `${fmt(s.excludedOutliers)} wallets`,
         verdict: "Withheld",
         note: "Excluded from rank #1",
@@ -352,7 +367,7 @@ export function buildPitchSlides(
       },
     ],
     speakerNote:
-      `Show judges why transparency beats marketing hype: we explicitly withhold ${fmt(s.excludedOutliers)} >$1M outliers and show winRatePercent=null until real on-chain round-trips are audited.`,
+      `Show judges why transparency beats marketing hype: we explicitly withhold ${fmt(s.excludedOutliers)} ${outlierScope} and show winRatePercent=null until real on-chain round-trips are audited.`,
   },
   {
     id: "coingecko-pipeline",
@@ -599,7 +614,7 @@ export function buildPitchSlides(
     proofMetrics: [
       { label: "OPENAPI PATHS", value: "20 routes (100% tested)", tone: "sage" },
       { label: "TEST SUITE", value: "120+ tests green", tone: "sage" },
-      { label: "OUTLIERS HELD", value: `${fmt(s.excludedOutliers)} >$1M filtered`, tone: "ember" },
+      { label: "OUTLIERS HELD", value: `${fmt(s.excludedOutliers)} Q3+3×IQR filtered`, tone: "ember" },
       { label: "CODE AUDIT", value: "CodeRabbit CLI verified", tone: "neutral" },
     ],
     speakerNote:

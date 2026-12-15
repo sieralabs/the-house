@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { SiteNavbar, SiteFooter } from "@/components/SiteChrome";
 import { PitchDeckClient } from "@/components/pitch/PitchDeckClient";
-import { labelCoverage, positiveTokenOutcomeCount } from "@/lib/analytics";
+import {
+  labelCoverage,
+  positivePnlOutlierThreshold,
+  positiveTokenOutcomeCount,
+} from "@/lib/analytics";
 import {
   buildPitchSlides,
   type PitchSnapshotStats,
@@ -40,6 +44,7 @@ export default function PitchPage() {
     walletsScreened: snapshot.wallets.length,
     qualifiedCount: qualified.length,
     excludedOutliers,
+    outlierThresholdUsd: positivePnlOutlierThreshold(snapshot.wallets),
     ohlcvCount: coverageCounts.ohlcvPaths,
     topHoldersCount: coverageCounts.topHolderSnapshots,
     houseSoldCount: coverageCounts.houseSold,

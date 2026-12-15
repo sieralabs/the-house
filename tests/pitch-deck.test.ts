@@ -37,6 +37,7 @@ describe("The House pitch deck content invariants", () => {
       walletsScreened: 9654,
       qualifiedCount: 545,
       excludedOutliers: 37,
+      outlierThresholdUsd: 1_250_000,
       ohlcvCount: 239,
       topHoldersCount: 229,
       houseSoldCount: 0,
@@ -58,7 +59,9 @@ describe("The House pitch deck content invariants", () => {
     if (cover?.layout === "cover") {
       expect(cover.highlightProof.subline).toBe("300 Solana tokens · 9,654 wallets screened");
       expect(cover.highlightProof.metric).toBe("545");
-      expect(cover.highlightProof.badge).toContain("37 >$1M outliers withheld");
+      expect(cover.highlightProof.badge).toContain(
+        "37 above $1,250,000 (Q3 + 3×IQR) outliers withheld",
+      );
     }
 
     const scoring = slides.find((s) => s.id === "qualification");
@@ -68,7 +71,8 @@ describe("The House pitch deck content invariants", () => {
       expect(scoring.benchmarks[0].note).toBe("300 validated tokens");
       expect(scoring.benchmarks[1].scoreLabel).toBe("545 wallets");
       expect(scoring.benchmarks[2].scoreLabel).toBe("37 wallets");
-      expect(scoring.speakerNote).toContain("37 >$1M outliers");
+      expect(scoring.benchmarks[2].mintShort).toBe("> $1,250,000 (Q3 + 3×IQR)");
+      expect(scoring.speakerNote).toContain("37 above $1,250,000 (Q3 + 3×IQR)");
     }
 
     const pipeline = slides.find((s) => s.id === "coingecko-pipeline");
@@ -102,7 +106,7 @@ describe("The House pitch deck content invariants", () => {
     const moat = slides.find((s) => s.id === "moat-proof");
     expect(moat?.layout).toBe("moat-proof");
     if (moat?.layout === "moat-proof") {
-      expect(moat.proofMetrics[2].value).toBe("37 >$1M filtered");
+      expect(moat.proofMetrics[2].value).toBe("37 Q3+3×IQR filtered");
     }
 
     const roadmap = slides.find((s) => s.id === "roadmap-cta");
