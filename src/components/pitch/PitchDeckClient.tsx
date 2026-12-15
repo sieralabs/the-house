@@ -5,14 +5,18 @@ import Link from "next/link";
 import "./pitch.css";
 import { PITCH_DECK_META, PITCH_SLIDES, type PitchSlide } from "@/lib/pitch-deck-content";
 
-export function PitchDeckClient() {
+export function PitchDeckClient({
+  slides = PITCH_SLIDES,
+}: {
+  slides?: readonly PitchSlide[];
+}) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [viewMode, setViewMode] = useState<"stage" | "all">("stage");
   const [showNotes, setShowNotes] = useState(false);
   const [copiedCurl, setCopiedCurl] = useState(false);
 
-  const total = PITCH_SLIDES.length;
-  const activeSlide = PITCH_SLIDES[activeIndex] ?? PITCH_SLIDES[0];
+  const total = slides.length;
+  const activeSlide = slides[activeIndex] ?? slides[0];
 
   const goTo = useCallback(
     (index: number, preserveSlideControlFocus?: "prev" | "next") => {
@@ -20,7 +24,7 @@ export function PitchDeckClient() {
       setActiveIndex(clamped);
       if (typeof window !== "undefined") {
         window.requestAnimationFrame(() => {
-          const nextSlide = PITCH_SLIDES[clamped];
+          const nextSlide = slides[clamped];
           const section = nextSlide ? document.getElementById(`slide-${nextSlide.id}`) : null;
           if (!section) return;
           const isNarrowViewport = window.matchMedia("(max-width: 1080px)").matches;
@@ -50,7 +54,7 @@ export function PitchDeckClient() {
         });
       }
     },
-    [total],
+    [slides, total],
   );
 
   useEffect(() => {
@@ -529,7 +533,7 @@ export function PitchDeckClient() {
 
       {viewMode === "stage" && (
         <nav className="deck-slide-pills no-print" aria-label="Slide selector">
-          {PITCH_SLIDES.map((slide, idx) => (
+          {slides.map((slide, idx) => (
             <button
               key={slide.id}
               type="button"
@@ -545,7 +549,7 @@ export function PitchDeckClient() {
       )}
 
       <div className={viewMode === "all" ? "deck-all-slides" : "deck-stage-list"}>
-        {PITCH_SLIDES.map((slide, idx) => renderSlideFrame(slide, idx, idx === activeIndex))}
+        {slides.map((slide, idx) => renderSlideFrame(slide, idx, idx === activeIndex))}
       </div>
 
       {viewMode === "stage" && showNotes && (

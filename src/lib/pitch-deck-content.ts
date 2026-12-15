@@ -1,4 +1,48 @@
+import type { SnapshotSource } from "@/lib/contracts";
+import { formatRealizedUsd } from "@/lib/format";
 import { API_TIERS } from "@/lib/server/billing/constants";
+
+export interface PitchSnapshotStats {
+  validatedTokenCount: number;
+  walletsScreened: number;
+  qualifiedCount: number;
+  excludedOutliers: number;
+  outlierThresholdUsd?: number | null;
+  ohlcvCount: number;
+  topHoldersCount: number;
+  houseSoldCount: number;
+  labelledCount?: number;
+  generatedAt?: string | null;
+  source?: SnapshotSource;
+  analysisWindow?: string;
+  topWallet?: {
+    rank: number;
+    positiveTokenCount: number;
+    realizedPnlUsd: number | null;
+  } | null;
+}
+
+const DEFAULT_PITCH_SNAPSHOT_STATS: Required<PitchSnapshotStats> = {
+  validatedTokenCount: 300,
+  walletsScreened: 9386,
+  qualifiedCount: 521,
+  excludedOutliers: 32,
+  outlierThresholdUsd: null,
+  ohlcvCount: 257,
+  topHoldersCount: 255,
+  houseSoldCount: 0,
+  labelledCount: 300,
+  generatedAt: "2026-12-13T06:10:18.547Z",
+  source: "coingecko",
+  analysisWindow: "30 days",
+  topWallet: {
+    rank: 1,
+    positiveTokenCount: 36,
+    realizedPnlUsd: 1488.42,
+  },
+};
+
+const fmt = (value: number) => value.toLocaleString("en-US");
 
 export interface PitchStatPill {
   label: string;
@@ -117,7 +161,44 @@ export const PITCH_DECK_META = {
   totalSlides: 10,
 } as const;
 
-export const PITCH_SLIDES: readonly PitchSlide[] = [
+export function buildPitchSlides(
+  stats?: PitchSnapshotStats,
+): readonly PitchSlide[] {
+  const s: Required<PitchSnapshotStats> = {
+    ...DEFAULT_PITCH_SNAPSHOT_STATS,
+    ...stats,
+    labelledCount:
+      stats?.labelledCount ??
+      stats?.validatedTokenCount ??
+      DEFAULT_PITCH_SNAPSHOT_STATS.labelledCount,
+    generatedAt:
+      stats?.generatedAt !== undefined
+        ? stats.generatedAt
+        : DEFAULT_PITCH_SNAPSHOT_STATS.generatedAt,
+    source: stats?.source ?? DEFAULT_PITCH_SNAPSHOT_STATS.source,
+    analysisWindow:
+      stats?.analysisWindow ?? DEFAULT_PITCH_SNAPSHOT_STATS.analysisWindow,
+    outlierThresholdUsd:
+      stats?.outlierThresholdUsd !== undefined
+        ? stats.outlierThresholdUsd
+        : DEFAULT_PITCH_SNAPSHOT_STATS.outlierThresholdUsd,
+    topWallet:
+      stats?.topWallet !== undefined
+        ? stats.topWallet
+        : DEFAULT_PITCH_SNAPSHOT_STATS.topWallet,
+  };
+  const pageCount = Math.max(1, Math.ceil(s.validatedTokenCount / 20));
+  const tokenUnit = s.validatedTokenCount === 1 ? "token" : "tokens";
+  const outlierScope =
+    s.outlierThresholdUsd != null
+      ? `above ${formatRealizedUsd(s.outlierThresholdUsd)} (Q3 + 3×IQR) outliers withheld`
+      : "Q3 + 3×IQR statistical outliers withheld";
+  const outlierCutoffNote =
+    s.outlierThresholdUsd != null
+      ? `> ${formatRealizedUsd(s.outlierThresholdUsd)} (Q3 + 3×IQR)`
+      : "Q3 + 3×IQR cutoff";
+
+  return [
   {
     id: "cover",
     number: "01",
@@ -131,10 +212,10 @@ export const PITCH_SLIDES: readonly PitchSlide[] = [
     highlightProof: {
       label: "LATEST SNAPSHOT SCREEN",
       headline: "The House",
-      subline: "300 Solana tokens · 9,386 wallets screened",
-      metric: "521",
+      subline: `${fmt(s.validatedTokenCount)} Solana ${tokenUnit} · ${fmt(s.walletsScreened)} wallets screened`,
+      metric: fmt(s.qualifiedCount),
       metricUnit: "QUALIFIED",
-      badge: "N ≥ 3 positive mints · 32 >$1M outliers withheld",
+      badge: `N ≥ 3 positive mints · ${fmt(s.excludedOutliers)} ${outlierScope}`,
       checks: [
         "Positive realized PnL required across ≥ 3 distinct Solana mints",
         "Automated, MEV, and infrastructure wallets excluded in schema v2",
@@ -169,7 +250,7 @@ export const PITCH_SLIDES: readonly PitchSlide[] = [
       {
         kicker: "FAILURE 02 · INFRASTRUCTURE NOISE",
         title: "MEV, Bots & Outliers Skew Metrics",
-        body: "Market makers, arbitrage routers, and unverified >$1M statistical outliers distort cohort rankings and top-trader profit share unless explicitly excluded.",
+        body: "Market makers, arbitrage routers, and statistical Q3 + 3×IQR outliers distort cohort rankings and top-trader profit share unless explicitly excluded.",
         code: "schemaVersion: 2 · automated exclusion",
         tone: "ember",
       },
@@ -242,7 +323,7 @@ export const PITCH_SLIDES: readonly PitchSlide[] = [
       { label: "Distinct positive mints", points: "N ≥ 3", outcome: "Default repeat-winner threshold (N = 2 / 3 / 5)", tone: "sage" },
       { label: "Aggregate realized PnL", points: "> $0", outcome: "Positive net snapshot realized PnL required", tone: "sage" },
       { label: "Bot / MEV / router filter", points: "EXCLUDE", outcome: "Automated & infra rows stripped in v2 pipeline", tone: "ember" },
-      { label: "Statistical >$1M outliers", points: "WITHHELD", outcome: "Excluded from watchlist & wallet evidence", tone: "clay" },
+      { label: "Statistical Q3 + 3×IQR outliers", points: "WITHHELD", outcome: "Excluded from watchlist & wallet evidence", tone: "clay" },
       { label: "Snapshot winRatePercent", points: "null", outcome: "Never guessed; computed only via on-click RPC", tone: "ember" },
     ],
     formulaNote:
@@ -251,26 +332,26 @@ export const PITCH_SLIDES: readonly PitchSlide[] = [
       {
         symbol: "SCREENED",
         name: "Solana Trader Cohort",
-        mintShort: "30 days",
-        scoreLabel: "9,386 wallets",
+        mintShort: s.analysisWindow,
+        scoreLabel: `${fmt(s.walletsScreened)} wallets`,
         verdict: "Universe",
-        note: "300 validated tokens",
+        note: `${fmt(s.validatedTokenCount)} validated ${tokenUnit}`,
         tone: "ember",
       },
       {
         symbol: "QUALIFIED",
         name: "Repeat Winners (N ≥ 3)",
         mintShort: "Non-outlier",
-        scoreLabel: "521 wallets",
+        scoreLabel: `${fmt(s.qualifiedCount)} wallets`,
         verdict: "Active Cohort",
         note: "Ranked by mints & PnL",
         tone: "sage",
       },
       {
         symbol: "HELD BACK",
-        name: ">$1M Statistical Outliers",
-        mintShort: "Pending audit",
-        scoreLabel: "32 wallets",
+        name: "Statistical Outliers",
+        mintShort: outlierCutoffNote,
+        scoreLabel: `${fmt(s.excludedOutliers)} wallets`,
         verdict: "Withheld",
         note: "Excluded from rank #1",
         tone: "clay",
@@ -286,7 +367,7 @@ export const PITCH_SLIDES: readonly PitchSlide[] = [
       },
     ],
     speakerNote:
-      "Show judges why transparency beats marketing hype: we explicitly withhold 32 >$1M outliers and show winRatePercent=null until real on-chain round-trips are audited.",
+      `Show judges why transparency beats marketing hype: we explicitly withhold ${fmt(s.excludedOutliers)} ${outlierScope} and show winRatePercent=null until real on-chain round-trips are audited.`,
   },
   {
     id: "coingecko-pipeline",
@@ -315,7 +396,7 @@ export const PITCH_SLIDES: readonly PitchSlide[] = [
       {
         kicker: "COVERAGE ACCOUNTING",
         title: "Partial Gaps Surfaced Honestly",
-        body: "Current snapshot tracks 257/300 OHLCV paths, 255/300 top-holder snapshots, and 0/300 house-sold values — omitted fields stay unavailable.",
+        body: `Current snapshot tracks ${fmt(s.ohlcvCount)}/${fmt(s.validatedTokenCount)} OHLCV paths, ${fmt(s.topHoldersCount)}/${fmt(s.validatedTokenCount)} top-holder snapshots, and ${fmt(s.houseSoldCount)}/${fmt(s.validatedTokenCount)} house-sold values — omitted fields stay unavailable.`,
         code: "GET /api/tokens · coverageCounts",
         tone: "neutral",
       },
@@ -328,8 +409,8 @@ export const PITCH_SLIDES: readonly PitchSlide[] = [
       },
     ],
     bounds: [
-      { label: "SOLANA TOKENS", value: "300 validated", tone: "sage" },
-      { label: "OHLCV PATHS", value: "257 / 300 live", tone: "ember" },
+      { label: "SOLANA TOKENS", value: `${fmt(s.validatedTokenCount)} validated`, tone: "sage" },
+      { label: "OHLCV PATHS", value: `${fmt(s.ohlcvCount)} / ${fmt(s.validatedTokenCount)} live`, tone: "ember" },
       { label: "CG CALLS AT VIEW", value: "0 / request", tone: "sage" },
       { label: "RPC CACHE TTL", value: "5 minutes", tone: "neutral" },
     ],
@@ -356,8 +437,8 @@ export const PITCH_SLIDES: readonly PitchSlide[] = [
       {
         kicker: "PAGINATED ANALYTICS",
         title: "20-Per-Page Token Concentration Matrix",
-        body: "Explores all 300 covered tokens 20 per page with numbered pagination aligned alongside shared-mint wallet edges.",
-        code: "15 pages · 300 labelled mints",
+        body: `Explores all ${fmt(s.validatedTokenCount)} covered ${tokenUnit} 20 per page with numbered pagination aligned alongside shared-mint wallet edges.`,
+        code: `${fmt(pageCount)} ${pageCount === 1 ? "page" : "pages"} · ${fmt(s.labelledCount)} labelled ${s.labelledCount === 1 ? "mint" : "mints"}`,
         tone: "sage",
       },
       {
@@ -414,26 +495,35 @@ export const PITCH_SLIDES: readonly PitchSlide[] = [
       },
     ],
     curlCommand: `curl -s "https://the-house.sieralabs.com/api/watchlist?limit=2"`,
-    sampleJson: `{
-  "generatedAt": "2026-12-13T06:10:18.547Z",
-  "source": "coingecko",
-  "analysisWindow": "30 days",
-  "qualification": {
-    "minimumPositiveTokens": 3,
-    "positiveAggregatePnlRequired": true,
-    "statisticalOutliersExcluded": true
-  },
-  "totalQualified": 521,
-  "excludedOutliers": 32,
-  "wallets": [
-    {
-      "rank": 1,
-      "positiveTokenCount": 36,
-      "realizedPnlUsd": 1488.42,
-      "winRatePercent": null
-    }
-  ]
-}`,
+    sampleJson: JSON.stringify(
+      {
+        generatedAt: s.generatedAt,
+        source: s.source,
+        analysisWindow: s.analysisWindow,
+        qualification: {
+          minimumPositiveTokens: 3,
+          positiveAggregatePnlRequired: true,
+          statisticalOutliersExcluded: true,
+        },
+        totalQualified: s.qualifiedCount,
+        excludedOutliers: s.excludedOutliers,
+        wallets: s.topWallet
+          ? [
+              {
+                rank: s.topWallet.rank,
+                positiveTokenCount: s.topWallet.positiveTokenCount,
+                realizedPnlUsd:
+                  s.topWallet.realizedPnlUsd !== null
+                    ? Number(s.topWallet.realizedPnlUsd.toFixed(2))
+                    : null,
+                winRatePercent: null,
+              },
+            ]
+          : [],
+      },
+      null,
+      2,
+    ),
     speakerNote:
       "Highlight the developer stack: Swagger UI (/api/docs), GitBook handbook (/docs), /sdk-mcp playground, @sieralabsthehouse/sdk on npm, and @sieralabsthehouse/mcp.",
   },
@@ -524,7 +614,7 @@ export const PITCH_SLIDES: readonly PitchSlide[] = [
     proofMetrics: [
       { label: "OPENAPI PATHS", value: "20 routes (100% tested)", tone: "sage" },
       { label: "TEST SUITE", value: "120+ tests green", tone: "sage" },
-      { label: "OUTLIERS HELD", value: "32 >$1M filtered", tone: "ember" },
+      { label: "OUTLIERS HELD", value: `${fmt(s.excludedOutliers)} Q3+3×IQR filtered`, tone: "ember" },
       { label: "CODE AUDIT", value: "CodeRabbit CLI verified", tone: "neutral" },
     ],
     speakerNote:
@@ -543,7 +633,7 @@ export const PITCH_SLIDES: readonly PitchSlide[] = [
       {
         kicker: "LIVE IN PRODUCTION",
         title: "v2 Snapshot + 3-Panel Workspace + Helius RPC",
-        body: "Screens 9,386 wallets across 300 Solana tokens with interactive overlap network, 20/page concentration matrix, and on-click RPC round-trip checks.",
+        body: `Screens ${fmt(s.walletsScreened)} wallets across ${fmt(s.validatedTokenCount)} Solana ${tokenUnit} with interactive overlap network, 20/page concentration matrix, and on-click RPC round-trip checks.`,
         tone: "sage",
       },
       {
@@ -576,4 +666,7 @@ export const PITCH_SLIDES: readonly PitchSlide[] = [
     speakerNote:
       "Close clearly: The House is live today at the-house.sieralabs.com with verifiable snapshot screening, on-click Solana RPC checks, full OpenAPI/Swagger docs, SDK/MCP, and Mainnet USDC billing.",
   },
-];
+  ];
+}
+
+export const PITCH_SLIDES: readonly PitchSlide[] = buildPitchSlides();
